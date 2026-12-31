@@ -3,6 +3,7 @@ package com.builder.htmlapp.access
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.LinkedHashMap
 
 /**
  * The Labs grid. One tile per tool, every tile says in one Arabic line what it does and what it
@@ -36,6 +37,11 @@ internal object Labs {
         Tool("activities", "فتح أي شاشة", "Activities Launcher", "يفتح أي شاشة جوه أي تطبيق مباشرة، حتى لو مش ظاهرة في التطبيق.", "مفيش تغيير دائم: بيفتح شاشة وبس.", "اسم الحزمة/الشاشة", true),
         Tool("files", "ملفات التطبيقات", "Files", "يعرض مجلدات التطبيقات على التخزين المشترك بأحجامها.", "مفيش تغيير: عرض بس."),
         Tool("device", "معلومات الجهاز", "Device info", "يعرض الموديل، إصدار أندرويد، المعالج، الرام، والمساحة.", "مفيش تغيير: عرض بس."),
+        Tool("theme", "مظهر نوفا", "Nova theme", "يعرض المظاهر المتاحة أو يغيّر ألوان واجهة نوفا ويحفظ الاختيار.", "ارجع للوضع الحالي باستخدام classic.", "معرّف الخلفية أو list", false),
+        Tool("selflog", "سجل أخطاء نوفا", "Nova error log", "يعرض آخر تقرير فحص ذاتي محفوظ على الجهاز.", "مفيش تغيير: قراءة بس."),
+        Tool("ram", "محلل الرام", "RAM analyzer", "يقرأ تقرير أندرويد الحقيقي ويرتب أعلى التطبيقات حسب PSS.", "مفيش تغيير: قراءة بس."),
+        Tool("force_stop", "تحرير الرام", "Free memory", "يقفل تطبيقًا عاديًا تختاره بعد موافقتك، ويحمي نوفا وتطبيقات النظام.", "افتح التطبيق مرة أخرى.", "اسم الحزمة", true),
+        Tool("selftest", "فحص نوفا الذاتي", "Nova self-test", "يفحص الجسر والرام والتطبيقات والخلفيات والتخزين والصوت المحلي.", "مفيش تغيير: فحص بس."),
         Tool("autostart", "التشغيل التلقائي", "Autostart", "يعرض التطبيقات اللي بتفتح نفسها لوحدها مع تشغيل الموبايل.", "مفيش تغيير: عرض بس."),
         Tool("hidea11y", "إخفاء إمكانية الوصول", "Hide accessibility", "يخفي خدمة إمكانية الوصول من قايمة الإعدادات.", "بيرجّعها بقيمة 0."),
         Tool("darkmode", "الوضع الليلي الإجباري", "Force dark mode", "يجبر كل التطبيقات على الوضع الليلي، حتى اللي مش بتدعمه.", "يرجّع الوضع العادي."),
@@ -59,6 +65,10 @@ internal object Labs {
         "appops" to "read",
         "files" to "read",
         "device" to "read",
+        "ram" to "read",
+        "selftest" to "read",
+        "selflog" to "read",
+        "force_stop" to "change",
         "autostart" to "read",
         "log" to "read",
         "wifi" to "read",
@@ -134,6 +144,11 @@ internal object Labs {
                 shellOut(ctx, "getprop dalvik.vm.heapgrowthlimit"),
                 shellOut(ctx, "wm size")
             ).joinToString("\n").trim()
+            "ram" -> memoryReport(ctx)
+            "force_stop" -> forceStopUserApp(ctx, a)
+            "selftest" -> selfTest(ctx)
+            "selflog" -> readSelfLog(ctx)
+            "theme" -> setTheme(ctx, a)
             "autostart" -> shellOut(ctx, "dumpsys package")
                 .lineSequence().filter { it.contains("BOOT_COMPLETED") }.take(40).joinToString("\n").ifBlank { "مفيش نتايج" }
             "hidea11y" -> shellOut(ctx, "settings put secure accessibility_enabled 0")
@@ -150,6 +165,114 @@ internal object Labs {
             "freeze" -> need(a) { shellOut(ctx, "pm disable-user $a") }
             else -> "أداة مش معروفة"
         }.ifBlank { "تم" }
+    }
+
+    private fun memoryReport(ctx: Context): String {
+        val raw = shellOut(ctx, "dumpsys meminfo")
+        val labels = LinkedHashMap<String, String>()
+        try {
+            for (info in ctx.packageManager.getInstalledApplications(0)) {
+                val label = try { ctx.packageManager.getApplicationLabel(info).toString() } catch (_: Throwable) { info.packageName }
+                val protectedApp = (info.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+                labels[info.packageName] = if (protectedApp) label + " [تطبيق نظام محمي]" else label
+            }
+        } catch (_: Throwable) {}
+        return MemoryReport.render(raw, labels)
+    }
+
+    private fun forceStopUserApp(ctx: Context, pkg: String): String {
+        if (!Regex("^[A-Za-z0-9_.]{3,255}$").matches(pkg)) return "اسم حزمة التطبيق غير صالح."
+        if (pkg == ctx.packageName) return "مش هقفل نوفا نفسها."
+        val info = try { ctx.packageManager.getApplicationInfo(pkg, 0) } catch (_: Throwable) { null }
+            ?: return "التطبيق مش متثبت أو أندرويد مش سامح بعرضه."
+        val system = (info.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or
+            android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+        if (system) return "حماية نوفا: مش هقفل تطبيق نظام."
+        val label = try { ctx.packageManager.getApplicationLabel(info).toString() } catch (_: Throwable) { pkg }
+        val result = shellOut(ctx, "am force-stop " + pkg)
+        if (result.contains("not allowed", ignoreCase = true) || result.contains("error", ignoreCase = true) || result.contains("رفض"))
+            return "ماقدرتش أقفل " + label + ": " + result
+        return "أرسلت لأندرويد أمر إيقاف " + label + ". دي قراءة الرام بعد المحاولة:\n" + memoryReport(ctx)
+    }
+
+    private fun selfTest(ctx: Context): String {
+        val out = StringBuilder("سجل فحص نوفا الذاتي\n")
+        fun row(name: String, ok: Boolean, detail: String) {
+            out.append(if (ok) "PASS" else "FAIL").append(" | ").append(name).append(" | ").append(detail).append('\n')
+        }
+        val model = try { shellOut(ctx, "getprop ro.product.model").trim() } catch (_: Throwable) { "" }
+        row("جسر أوامر النظام", model.isNotBlank() && !model.contains("رفض"), if (model.isBlank()) "لم يصل رد من الجسر" else model)
+        val ram = try { shellOut(ctx, "dumpsys meminfo") } catch (_: Throwable) { "" }
+        val hasRam = ram.contains("Total RAM:", ignoreCase = true)
+        row("قراءة الرام", hasRam, if (hasRam) "أندرويد رجّع ملخص الذاكرة" else "تعذر قراءة ملخص الرام")
+        val apps = try { ctx.packageManager.getInstalledApplications(0).size } catch (_: Throwable) { 0 }
+        row("قائمة التطبيقات", apps > 0, if (apps > 0) apps.toString() + " تطبيق ظاهر للنظام" else "قائمة التطبيقات غير متاحة")
+        val themeCount = try { com.builder.htmlapp.theme.NovaThemes.all().size } catch (_: Throwable) { 0 }
+        val themeOk = themeCount >= 1 && com.builder.htmlapp.theme.NovaThemes.has(com.builder.htmlapp.theme.NovaThemes.DEFAULT)
+        row("سجل الخلفيات", themeOk, themeCount.toString() + " خلفية مسجلة")
+        val disk = try {
+            val stat = android.os.StatFs(ctx.filesDir.absolutePath)
+            stat.availableBytes to stat.totalBytes
+        } catch (_: Throwable) { 0L to 0L }
+        row("مساحة التخزين", disk.second > 0L, if (disk.second > 0L) "متاح " + disk.first / 1048576L + " MB من " + disk.second / 1048576L + " MB" else "تعذر قياس التخزين")
+        val voice = try {
+            val v = com.builder.htmlapp.engine.tts.TtsPins.default()
+            val dir = java.io.File(ctx.filesDir, v.dir)
+            val present = v.files.count { java.io.File(dir, it.name).isFile }
+            Triple(v.label, present, v.files.size) to (present == v.files.size)
+        } catch (_: Throwable) { Triple("غير معروف", 0, 0) to false }
+        row("ملفات الصوت المحلي", voice.second, voice.first.first + ": " + voice.first.second + "/" + voice.first.third + " ملف موجود")
+        val engine = try { com.builder.htmlapp.localbrain.EngineChoice.get(ctx) } catch (_: Throwable) { com.builder.htmlapp.localbrain.EngineKind.GGUF }
+        val modelCheck = try {
+            when (engine) {
+                com.builder.htmlapp.localbrain.EngineKind.GGUF -> {
+                    val pin = com.builder.htmlapp.localbrain.GgufBrain.chosen(ctx)
+                    val file = com.builder.htmlapp.localbrain.GgufBrain.modelFile(ctx, pin)
+                    val ready = file.isFile && com.builder.htmlapp.localbrain.GgufBrain.isComplete(ctx, pin)
+                    ready to (pin.label + " — " + if (ready) "ملف مكتمل" else "الموديل غير مثبت أو غير مكتمل")
+                }
+                com.builder.htmlapp.localbrain.EngineKind.LITERTLM -> {
+                    val install = com.builder.htmlapp.localbrain.BrainModelInstall(ctx).state()
+                    install.ready to (engine.label + " — " + install.label)
+                }
+            }
+        } catch (t: Throwable) { false to ("تعذر فحص الموديل: " + (t.message ?: t.javaClass.simpleName)) }
+        row("محرك وموديل العقل المحلي", modelCheck.first, engine.label + " — " + modelCheck.second)
+        out.append("ملاحظة: الفحص يراجع وجود ملفات المحرك وسلامتها، لكنه لا يشغّل توليدًا ولا يبدّل اختيارك.")
+        val report = out.toString()
+        try {
+            val file = java.io.File(ctx.filesDir, "nova-self-test.log")
+            if (file.length() > 262144L) file.writeText("")
+            file.appendText("\n[" + System.currentTimeMillis() + "]\n" + report + "\n")
+        } catch (_: Throwable) {}
+        return report + "\nتم حفظ التقرير في سجل نوفا الداخلي."
+    }
+
+    private fun readSelfLog(ctx: Context): String {
+        val file = java.io.File(ctx.filesDir, "nova-self-test.log")
+        if (!file.isFile || file.length() == 0L) return "لسه مفيش تقرير محفوظ. شغّل فحص نوفا الذاتي الأول."
+        return try { file.readText().takeLast(12000) } catch (t: Throwable) { "تعذر قراءة سجل الأخطاء: " + (t.message ?: t.javaClass.simpleName) }
+    }
+
+    private fun setTheme(ctx: Context, requested: String): String {
+        val id = requested.trim()
+        if (id.isBlank() || id.equals("list", ignoreCase = true) || id == "القائمة") {
+            val current = com.builder.htmlapp.theme.NovaThemeStore.id(ctx)
+            return com.builder.htmlapp.theme.NovaThemes.all().joinToString("\n") {
+                (if (it.id == current) "✓ " else "") + it.id + " — " + it.nameAr
+            } + "\nالخلفية الحالية: " + current
+        }
+        if (!com.builder.htmlapp.theme.NovaThemes.has(id)) {
+            return "معرّف الخلفية مش موجود. قول list عشان أعرض الخلفيات المتاحة."
+        }
+        val saved = com.builder.htmlapp.theme.NovaThemeStore.set(ctx, id)
+        val actual = com.builder.htmlapp.theme.NovaThemeStore.id(ctx)
+        return if (saved && actual == id) {
+            val theme = com.builder.htmlapp.theme.NovaThemes.get(id)
+            "تم حفظ مظهر نوفا: " + theme.nameAr + ". افتح شاشة المحادثة من جديد لو اللون ما اتحدّثش فورًا."
+        } else {
+            "فشل تغيير الخلفية؛ الاختيار المحفوظ ما اتغيرش."
+        }
     }
 
     fun undo(ctx: Context, id: String, arg: String): String {

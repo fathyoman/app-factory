@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 /**
- * The one theme registry. Six skins plus the look the app already ships, which stays the default so
+ * The one theme registry. Ten skins plus the look the app already ships, which stays the default so
  * an install that never opens the picker renders exactly what it renders today.
  *
  * Adding a skin: append a theme() call, add its id to the page's picker list is NOT needed - the page
@@ -30,6 +30,14 @@ public final class NovaThemes {
                 t("accent-ink", "#3f57c8", "bar-text", "#1b2233", "bar-dim", "#5a6478", "bg", "#eef1f9", "bar", "rgba(255,255,255,.62)", "surface", "rgba(255,255,255,.66)", "surface-2", "rgba(255,255,255,.5)", "line", "rgba(255,255,255,.9)", "text", "#1b2233", "dim", "#5a6478", "accent", "#7d9bff", "accent2", "#b98cff", "on-accent", "#101828", "radius", "20px", "radius-sm", "14px", "pill", "999px", "send-r", "50%", "font", "system-ui,'Segoe UI',sans-serif", "title", "system-ui,sans-serif", "fs", "15px", "border-w", "1px", "shadow", "0 10px 26px rgba(90,110,160,.18)", "ic-w", "1.7", "ic-cap", "round", "ic-join", "round", "motion", "220ms", "glow", "radial-gradient(46% 34% at 88% -6%,#bcd0ff,transparent 70%),radial-gradient(46% 34% at 6% 92%,#ffd3e6,transparent 70%),radial-gradient(40% 30% at 84% 60%,#c7f0ff,transparent 70%)", "tile", "rgba(255,255,255,.7)", "tile-r", "12px"));
         theme("6-precision", "دقّة", "Precision", 0xFF000000, 0xFF000000, 0xFF000000,
                 t("accent-ink", "#ffffff", "bar-text", "#ffffff", "bar-dim", "#9a9a9a", "bg", "#000000", "bar", "#000000", "surface", "#0a0a0a", "surface-2", "#000000", "line", "#1c1c1c", "text", "#f4f4f4", "dim", "#8f8f8f", "accent", "#ffffff", "accent2", "#cfcfcf", "on-accent", "#000000", "radius", "0px", "radius-sm", "0px", "pill", "0px", "send-r", "0px", "font", "ui-monospace,'Droid Sans Mono',monospace,system-ui,sans-serif", "title", "ui-monospace,'Droid Sans Mono',monospace,system-ui,sans-serif", "fs", "14px", "border-w", "1px", "shadow", "none", "ic-w", "1.1", "ic-cap", "butt", "ic-join", "miter", "motion", "0ms", "glow", "none", "tile", "transparent", "tile-r", "0px"));
+        theme("7-aurora", "الشفق القطبي", "Aurora", 0xFF071326, 0xFF071326, 0xFF071326,
+                t("accent-ink", "#8ef5df", "bar-text", "#e5fff9", "bar-dim", "#8baeb2", "bg", "#071326", "bar", "#0b1b31", "surface", "#10243a", "surface-2", "#0b1b31", "line", "rgba(142,245,223,.20)", "text", "#e5fff9", "dim", "#8baeb2", "accent", "#8ef5df", "accent2", "#b69cff", "on-accent", "#071326", "radius", "24px", "radius-sm", "16px", "pill", "999px", "send-r", "50%", "font", "system-ui,sans-serif", "title", "system-ui,sans-serif", "fs", "15.5px", "border-w", "1px", "shadow", "0 10px 32px rgba(0,0,0,.24)", "ic-w", "1.6", "ic-cap", "round", "ic-join", "round", "motion", "260ms", "glow", "radial-gradient(80% 40% at 10% 0%,rgba(0,220,180,.28),transparent 70%),radial-gradient(70% 42% at 90% 10%,rgba(140,90,255,.30),transparent 70%),radial-gradient(80% 45% at 50% 100%,rgba(30,110,190,.20),transparent 72%)", "tile", "rgba(142,245,223,.10)", "tile-r", "50%"));
+        theme("8-sand", "رمال الغروب", "Desert Dusk", 0xFF211A24, 0xFF211A24, 0xFF211A24,
+                t("accent-ink", "#f2c88f", "bar-text", "#fff0dc", "bar-dim", "#b69b86", "bg", "#211a24", "bar", "#2b2028", "surface", "#342630", "surface-2", "#281f29", "line", "rgba(242,200,143,.22)", "text", "#fff0dc", "dim", "#b69b86", "accent", "#f2c88f", "accent2", "#e58b79", "on-accent", "#211a24", "radius", "20px", "radius-sm", "13px", "pill", "999px", "send-r", "50%", "font", "'Cairo',system-ui,sans-serif", "title", "'Cairo',system-ui,sans-serif", "fs", "16px", "border-w", "1px", "shadow", "0 10px 28px rgba(0,0,0,.24)", "ic-w", "1.7", "ic-cap", "round", "ic-join", "round", "motion", "220ms", "glow", "radial-gradient(90% 44% at 50% 0%,rgba(229,139,121,.24),transparent 70%),radial-gradient(70% 38% at 0% 100%,rgba(242,200,143,.12),transparent 70%)", "tile", "rgba(242,200,143,.10)", "tile-r", "14px"));
+        theme("9-forest", "غابة ليلية", "Night Forest", 0xFF091A18, 0xFF091A18, 0xFF091A18,
+                t("accent-ink", "#9ce6b4", "bar-text", "#e1f6e8", "bar-dim", "#88aa98", "bg", "#091a18", "bar", "#10231f", "surface", "#142d26", "surface-2", "#0e211c", "line", "rgba(156,230,180,.18)", "text", "#e1f6e8", "dim", "#88aa98", "accent", "#9ce6b4", "accent2", "#b7d88b", "on-accent", "#091a18", "radius", "22px", "radius-sm", "14px", "pill", "999px", "send-r", "50%", "font", "system-ui,sans-serif", "title", "system-ui,sans-serif", "fs", "15.5px", "border-w", "1px", "shadow", "0 10px 30px rgba(0,0,0,.25)", "ic-w", "1.7", "ic-cap", "round", "ic-join", "round", "motion", "240ms", "glow", "radial-gradient(85% 42% at 10% 0%,rgba(60,170,120,.20),transparent 70%),radial-gradient(75% 38% at 100% 100%,rgba(100,160,90,.14),transparent 72%)", "tile", "rgba(156,230,180,.10)", "tile-r", "50%"));
+        theme("10-rose", "وردي ليلي", "Midnight Rose", 0xFF21131D, 0xFF21131D, 0xFF21131D,
+                t("accent-ink", "#ffb4d0", "bar-text", "#ffe8f1", "bar-dim", "#bd91a3", "bg", "#21131d", "bar", "#2c1a27", "surface", "#382231", "surface-2", "#2a1925", "line", "rgba(255,180,208,.20)", "text", "#ffe8f1", "dim", "#bd91a3", "accent", "#ffb4d0", "accent2", "#d6a7ff", "on-accent", "#21131d", "radius", "26px", "radius-sm", "17px", "pill", "999px", "send-r", "50%", "font", "'Cairo',system-ui,sans-serif", "title", "'Cairo',system-ui,sans-serif", "fs", "16px", "border-w", "1px", "shadow", "0 12px 32px rgba(0,0,0,.30)", "ic-w", "1.7", "ic-cap", "round", "ic-join", "round", "motion", "260ms", "glow", "radial-gradient(90% 45% at 50% 0%,rgba(255,100,160,.20),transparent 70%)", "tile", "rgba(255,180,208,.10)", "tile-r", "18px"));
     }
 
     private static Map<String, String> t(String... kv) {
@@ -51,5 +59,7 @@ public final class NovaThemes {
     public static NovaTheme get(String id) {
         NovaTheme t = id == null ? null : BY_ID.get(id);
         return t == null ? BY_ID.get(DEFAULT) : t;
+
+
     }
 }
