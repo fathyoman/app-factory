@@ -1,5 +1,14 @@
 package com.builder.htmlapp.localbrain
 
+/**
+ * What the owner said about a call that needs permission.
+ *
+ * Three outcomes, not two: a refused call is a decision, and a call nobody answered is **not** one.
+ * Treating "nobody answered" as a refusal is how the app ends up telling the owner his request was
+ * denied while the question is still on his screen (٣١ ديسمبر).
+ */
+enum class Approval { APPROVED, DENIED, NO_ANSWER }
+
 /** A tool the loop may run. Same shape as the agent's `ToolSkill`, kept here so this file needs no Android. */
 interface QwenSkill {
     val id: String
@@ -21,7 +30,7 @@ interface QwenSkill {
 class QwenToolLoop(
     private val generate: (String) -> String,
     skills: List<QwenSkill>,
-    private val approve: (String) -> Boolean = { false },
+    private val approve: (String) -> Approval = { Approval.DENIED },
     private val log: (String) -> Unit = {},
     private val maxSteps: Int = 4,
     private val system: String? = null
@@ -58,27 +67,45 @@ class QwenToolLoop(
                     /* كل نداء في الخطوة بيتنفّذ بالترتيب، مش الأول بس: «افتح واتساب وابعت لسلمى»
                        بيرجع نداءين في خطوة واحدة، وكان التاني بيتشال بلا ما الموديل يعرف —
                        فالتطبيق بيفتح واتساب ويسكت، وفتحي مستني الاتنين (٣١ ديسمبر). */
-                    for (call in out.calls) runOne(call, n)
+                    for (call in out.calls) {
+                        val stopped = runOne(call, n)
+                        if (stopped != null) return stopped
+                    }
                     step = chat.next()
                 }
             }
         }
     }
 
-    /** One tool call: unknown, unapproved or crashed ends as a result the model can read, not as silence. */
-    private fun runOne(call: QwenToolCall, step: Int) {
+    /**
+     * One tool call. Returns the sentence to stop the loop with, or null to carry on.
+     *
+     * Unknown, denied and crashed calls end as a result the model can read, not as silence. A call
+     * waiting for the owner's answer **stops the loop**: the request stays unanswered on his screen,
+     * and a late tap must not run a tool inside a conversation that has moved on (٣١ ديسمبر).
+     */
+    private fun runOne(call: QwenToolCall, step: Int): String? {
         val args = argsOf(call.arg("args") ?: call.arguments.values.firstOrNull())
         val shown = args.entries.joinToString(", ") { it.key + "=" + it.value }
         val skill = skillMap[call.name]
         if (skill == null) {
             log("step $step: unknown tool " + call.name)
             chat.toolResult(call.name, "أداة مش موجودة: " + call.name + ". اختار من الأدوات المتاحة.")
-            return
+            return null
         }
-        if (skill.needsApproval(args) && !approve(skill.id + " " + shown)) {
-            log("step $step: denied " + skill.id)
-            chat.toolResult(call.name, "الأداة " + skill.id + " محتاجة موافقة، والموافقة مش موجودة.")
-            return
+        if (skill.needsApproval(args)) {
+            when (approve(skill.id + " " + shown)) {
+                Approval.DENIED -> {
+                    log("step $step: denied " + skill.id)
+                    chat.toolResult(call.name, "الأداة " + skill.id + " محتاجة موافقة، والموافقة اترفضت.")
+                    return null
+                }
+                Approval.NO_ANSWER -> {
+                    log("step $step: waiting for the owner on " + skill.id)
+                    return waitingFor(skill.id)
+                }
+                Approval.APPROVED -> Unit
+            }
         }
         val (ok, text) = try {
             skill.execute(args)
@@ -87,7 +114,15 @@ class QwenToolLoop(
         }
         log("step $step: " + skill.id + " ok=" + ok)
         chat.toolResult(call.name, text)
+        return null
     }
+
+    /**
+     * What the owner reads while his answer is still missing: the action by name, where to answer,
+     * and that a late tap needs the request again — no tool runs behind his back.
+     */
+    private fun waitingFor(id: String): String =
+        "مستني موافقتك على «" + id + "» — دوس من الإشعار. لو ردت بعد كده، اكتب الطلب تاني وأنا أنفّذه." 
 
     /**
      * The last step. A task that needs more steps than the ceiling used to end on a sentence of

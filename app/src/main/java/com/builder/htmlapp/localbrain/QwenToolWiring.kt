@@ -54,7 +54,9 @@ object LocalQwenTools {
                 }
             },
             skills = skills.map { ToolSkillAdapter(it) },
-            approve = approve,
+            /* الجواب لسه boolean من برّه؛ الحلقة بقت بتفرّق بين «مرفوض» و«محدش رد»،
+               فبنحوّل هنا لحد ما مسار الموافقة الحقيقي يتوصل (الكوميت اللي بعده). */
+            approve = { label -> if (approve(label)) Approval.APPROVED else Approval.DENIED },
             log = log,
             maxSteps = maxSteps,
             system = SYSTEM

@@ -97,11 +97,72 @@ class QwenToolLoopTest {
                     ran = true; return true to "sent"
                 }
             }),
-            approve = { false },
+            approve = { Approval.DENIED },
             log = {}
         )
         assertEquals("مش هينفع.", loop.run("ابعت رسالة"))
         assertTrue(!ran)
+    }
+
+    /* ٣١ ديسمبر: الأداة اللي مالهاش عاقبة مابتسألش حد. فتحي بيكره يدوس، ولو كل أداة سألت
+       هيبقى بيدوس ٢٠ مرة في المحادثة — وده أسوأ من إن الأدوات مش شغالة. */
+    @Test
+    fun aSafeToolRunsWithoutAskingTheOwner() {
+        val clock = Clock()
+        var asked = 0
+        val loop = QwenToolLoop(
+            generate = { p -> if (p.contains("<tools>")) callClock else "الساعة ٩." },
+            skills = listOf(clock),
+            approve = { asked++; Approval.DENIED },
+            log = {}
+        )
+        assertEquals("الساعة ٩.", loop.run("كام الساعة؟"))
+        assertEquals("مفيش سؤال للمالك على أداة مالهاش عاقبة", 0, asked)
+        assertEquals(1, clock.runs)
+    }
+
+    @Test
+    fun anApprovedToolRunsOnce() {
+        val clock = Clock()
+        var asked = 0
+        val loop = QwenToolLoop(
+            generate = { p -> if (p.contains("<tools>")) callClock else "الساعة ٩." },
+            skills = listOf(Approving(clock)),
+            approve = { asked++; Approval.APPROVED },
+            log = {}
+        )
+        assertEquals("الساعة ٩.", loop.run("كام الساعة؟"))
+        assertEquals(1, asked)
+        assertEquals("الأداة اتنفّذت مرة واحدة بس", 1, clock.runs)
+    }
+
+    /** أداة بتقول إنها محتاجة موافقة، وبتنفّذ اللي جواها. */
+    private class Approving(private val inner: Clock) : QwenSkill {
+        override val id = inner.id
+        override val description = inner.description
+        override fun needsApproval(args: Map<String, String>) = true
+        override fun execute(args: Map<String, String>) = inner.execute(args)
+    }
+
+    /* ٣١ ديسمبر: «مفيش جواب» مش رفض. الحلقة بتقف وتقول للمالك يستنى إيه وفين يدوس، ومفيش تنفيذ
+       وراه لو رد متأخر. */
+    @Test
+    fun noAnswerStopsTheLoopAndSaysWhereToAnswer() {
+        val clock = Clock()
+        val prompts = ArrayList<String>()
+        val loop = QwenToolLoop(
+            generate = { p -> prompts.add(p); callClock },
+            skills = listOf(Approving(clock)),
+            approve = { Approval.NO_ANSWER },
+            log = {},
+            maxSteps = 8
+        )
+        val out = loop.run("كام الساعة؟")
+        assertTrue("الرسالة بتقول إننا مستنيين", out.startsWith("مستني موافقتك"))
+        assertTrue("الرسالة بتسمّي الفعل", out.contains("clock"))
+        assertTrue("الرسالة بتقول يدوس من الإشعار", out.contains("الإشعار"))
+        assertEquals("الأداة ماتنفّذتش", 0, clock.runs)
+        assertEquals("الحلقة وقفت عند أول طلب موافقة", 1, prompts.size)
     }
 
     @Test
