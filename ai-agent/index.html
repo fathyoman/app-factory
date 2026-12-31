@@ -3893,10 +3893,14 @@ function nvPerfLine(){
   return 'أرقام آخر رد: تحميل الموديل '+Math.round(l.loadMs)+'ms · أول توكن '+Math.round(l.firstMs)+'ms · الرد كامل '+Math.round(l.totalMs)+'ms · '+(l.tps?l.tps+' توكن/ث':'سرعة مش متاحة')+' · رام '+(l.pssMb||0)+'MB'+
     '\nمتوسط '+a.length+' رد: تحميل '+avg('loadMs')+'ms · أول توكن '+avg('firstMs')+'ms · كامل '+avg('totalMs')+'ms';
 }
+/* رقم الجلسة: بيتولّد مرة كل تحميل. المهمة اللي جاية من جلسة قديمة بتتقاعد في التطبيق فورًا بدل
+   ما الشات الجديد يستنى شغل صفحة اتقفلت. */
+var NV_PAGE_SESSION=(function(){try{return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);}catch(e){return 's0';}})();
 function offlineJob(kind,system,user,ms){
   var b=brainB();
   if(!b||!b.jobStart||!b.jobPoll){return Promise.resolve({ok:false,kind:'NOJOB'});}
   var st=null;
+  try{if(b.jobSession){b.jobSession(NV_PAGE_SESSION);}}catch(e){}
   try{st=JSON.parse(b.jobStart(kind,system||'',user||''));}catch(e){return Promise.resolve({ok:false,kind:'BRIDGE'});}
   if(!st){return Promise.resolve({ok:false,kind:'BRIDGE'});}
   /* The app says how long the running job has been going: a refusal from a job that has outlived

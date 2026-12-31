@@ -34,6 +34,21 @@ object GgufBrain {
 
     fun epoch(): Int = epochBox.ticket()
 
+    /**
+     * التذكرة اللي التوليد الجاي بيشتغل بيها.
+     *
+     * بتتقرا في أول `generate`، **مش** وقت بناء الـmanager: التذكرة القديمة كانت بتتحفظ جوه الـengine
+     * وقت البناء، فأي `cancelGeneration` بعد كده كان بيلغيها للأبد والـengine يفضل يرمي `Cancelled`
+     * في أول توليد على طول — عيب حقيقي اتشاف ٣١ ديسمبر.
+     */
+    @Volatile private var genAt: Int = 0
+
+    /** يفتح تذكرة جديدة للتوليد اللي لسه بادي، وبيمسح علم الإلغاء القديم. */
+    fun beginGeneration() {
+        genAt = epochBox.ticket()
+        try { com.builder.htmlapp.engine.LlamaNative.clearCancel() } catch (_: Throwable) {}
+    }
+
     /** Called when the owner cancels or changes something the running model was planned around. */
     fun cancelGeneration() {
         epochBox.cancel()
@@ -259,9 +274,8 @@ object GgufBrain {
             val again = manager
             if (again != null && managerTier == pin.tier) return again
             again?.unload()
-            /* The epoch this manager belongs to: a tier change or an unload moves it, and the engine
-               then refuses to open the model again for a wish the owner has already withdrawn. */
-            val at = epochBox.ticket()
+            /* التذكرة بقت بتتقرا في أول كل توليد (`beginGeneration`)، مش هنا: الـengine بيقارن
+               `genAt` اللي بيتحدّث، فإلغاء قديم مابيسمّمش التوليد الجاي. */
             val refusal = tierRefusal(app)
             val fresh = LocalBrainManager(
                 engineFactory = {
@@ -270,7 +284,7 @@ object GgufBrain {
                     /* The phone's memory is read at the moment the engine is used, not once at start:
                        the context ceiling is computed from it, because growing the context on a phone
                        eats the same RAM the model sits in. */
-                    GgufEngine(pin, stillWanted = { epochBox.stillWanted(at) }, freeRamBytes = { AndroidProbes.availRamBytes(app) })
+                    GgufEngine(pin, stillWanted = { epochBox.stillWanted(genAt) }, freeRamBytes = { AndroidProbes.availRamBytes(app) })
                 },
                 modelFile = { modelFile(app, pin) },
                 cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
