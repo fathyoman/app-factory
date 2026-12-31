@@ -77,7 +77,8 @@ class EngineHangTest {
         assertTrue(late is GenResult.Failed)
         val failed = late as GenResult.Failed
         assertEquals(FailureKind.ENGINE, failed.kind)
-        assertTrue("الرسالة لازم تقول إن المحرك علّق: ${failed.reason}", failed.reason.contains("علّق"))
+        assertTrue("الرسالة لازم تقول إنه ممكن يكون لسه شغال: ${failed.reason}", failed.reason.contains("ممكن يكون لسه شغال"))
+        assertTrue("وممنوع تدّعي إنه مات أو تبدأ رد تاني: ${failed.reason}", failed.reason.contains("مش هبدأ رد تاني"))
         assertTrue("الحجز لازم يفضل محجوز", slot.isHeld())
         assertEquals("مفيش نداء native تاني", 1, engine.generates)
         assertTrue("الحالة بتقول علّق", m.isStalled(now))
@@ -124,7 +125,7 @@ class EngineHangTest {
         now = 1_000L + 1_000L + StalledEngine.GRACE_MS + 1
         assertTrue(retiring.hung(now))
         val r = retiring.refusal(now)
-        assertTrue("الرفض بيقول علّق: ${r?.reason}", r != null && r.reason.contains("علّق"))
+        assertTrue("الرفض بيقول إنه ممكن يكون لسه شغال: ${r?.reason}", r != null && r.reason.contains("ممكن يكون لسه شغال"))
         assertTrue("الحجز لسه محجوز وقت الرسالة", slot.isHeld())
 
         engine.release.countDown()
@@ -133,5 +134,36 @@ class EngineHangTest {
         assertNull(retiring.held())
         assertNull("مفيش إعادة تانية", retiring.cleanupFinished())
         assertFalse(slot.isHeld())
+    }
+
+    @Test fun aSecondRetiringManagerDoesNotReplaceTheFirst() {
+        /* بيان، ٣١ ديسمبر: `hold` كان بيستبدل المرجع، فالمرجع الأول بيتوه وده بالظبط التسريب اللي
+           الكلاس موجود عشانه. الاتنين بيتحفظوا، والاتنين بيتنضفوا لما يخلصوا. */
+        val e1 = HangingEngine(); val s1 = HeavyModelSlot()
+        val m1 = manager(e1, { 1_000L }, s1)
+        val t1 = start(e1, m1)
+        m1.unload()
+
+        val e2 = HangingEngine(); val s2 = HeavyModelSlot()
+        val m2 = manager(e2, { 1_000L }, s2)
+        val t2 = start(e2, m2)
+        m2.unload()
+
+        val retiring = RetiringManager()
+        retiring.hold(m1)
+        retiring.hold(m2)
+        assertEquals("الاتنين محفوظين، مفيش استبدال", 2, retiring.heldAll().size)
+        assertTrue(retiring.heldAll().any { it === m1 })
+        assertTrue(retiring.heldAll().any { it === m2 })
+
+        e1.release.countDown(); t1.join(5000)
+        val cleaned1 = retiring.cleanupFinished()
+        assertSame("الأول اتنضف", m1, cleaned1)
+        assertEquals("والتاني لسه محفوظ", 1, retiring.heldAll().size)
+
+        e2.release.countDown(); t2.join(5000)
+        assertSame("بعدها التاني", m2, retiring.cleanupFinished())
+        assertTrue("مفيش حاجة فضلت", retiring.heldAll().isEmpty())
+        assertFalse(s1.isHeld()); assertFalse(s2.isHeld())
     }
 }

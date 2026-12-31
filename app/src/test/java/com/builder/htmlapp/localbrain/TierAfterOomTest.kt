@@ -72,4 +72,14 @@ class TierAfterOomTest {
         assertEquals("medium", got)
         assertTrue(got != "large")
     }
+
+    @Test fun theSmallestTierFailingNeverPromotesToALargerOne() {
+        /* بيان، ٣١ ديسمبر: from=small و excluded={small}. مفيش تير أصغر، والطلوع لتير أكبر ممنوع —
+           فالنتيجة null، والنداء بيرجّع سبب حقيقي بدل ما يحمّل تير أكبر من اللي وقع. */
+        assertNull(TierAfterOom.pick(order, setOf("small"), "small") { true })
+        assertNull(TierAfterOom.pick(order, setOf("small", "medium"), "small") { true })
+        /* النزول لسه شغال: الرفض مش تعطيل للنزول. */
+        assertEquals("medium", TierAfterOom.pick(order, setOf("large"), "large") { true })
+        assertEquals("small", TierAfterOom.pick(order, setOf("large", "medium"), "medium") { true })
+    }
 }

@@ -37,7 +37,7 @@ object GgufBrain {
     fun retiringManager(): LocalBrainManager? = retiring.held()
 
     /** رسالة «المحرك علّق» لو فيه عامل اتأخر — الشاشة بتعرضها **قبل** تحرير الحجز. */
-    fun hungMessage(): String? = if (retiring.hung()) retiring.held()?.stalledMessage() else null
+    fun hungMessage(): String? = retiring.stalled()?.stalledMessage()
 
     private fun clockMs(): Long = System.nanoTime() / 1_000_000L
 
@@ -71,16 +71,19 @@ object GgufBrain {
         val app = ctx.applicationContext
         val all = pool(ctx)
         val complete = all.filter { pin -> File(modelFile(ctx, pin).path).isFile && isComplete(ctx, pin) }
-        return when {
-            complete.isEmpty() ->
-                "مفيش موديل مكتمل على الموبايل (" + all.joinToString(", ") { it.tier } + ") — نزّل موديل الأول."
-            complete.all { excluded.contains(it.tier) } ->
-                "كل تير على الجهاز فشل تحميله بالذاكرة في الجلسة دي (" + complete.joinToString(", ") { it.tier } +
-                    "). جرّب تاني بعد شوية، أو اقفل التطبيقات التانية."
-            else ->
-                "مفيش تير أقل من " + wanted.tier + " متاح ومكتمل على الجهاز دلوقتي (" +
-                    complete.joinToString(", ") { it.tier } + ")."
+        if (complete.isEmpty()) {
+            return "مفيش موديل مكتمل على الموبايل (" + all.joinToString(", ") { it.tier } + ") — نزّل موديل الأول."
         }
+        if (complete.all { excluded.contains(it.tier) }) {
+            return "كل تير على الجهاز فشل تحميله بالذاكرة في الجلسة دي (" + complete.joinToString(", ") { it.tier } +
+                "). جرّب تاني بعد شوية، أو اقفل التطبيقات التانية."
+        }
+        /* اللي فاضل بس: فيه تير مكتمل ومش مستبعد، لكن مفيش واحد **أصغر** من المطلوب. الطلوع لتير
+           أكبر ممنوع (بيان، ٣١ ديسمبر)، فالرفض بيقول السبب ده بالظبط. مفيش فرع تالت ميت. */
+        return "مفيش تير أصغر من " + wanted.tier + " متاح ومكتمل ومش مستبعد على الجهاز (" +
+            complete.joinToString(", ") { it.tier } + " · المستبعد: " +
+            (if (excluded.isEmpty()) "مفيش" else excluded.joinToString(", ")) +
+            "). الطلوع لتير أكبر ممنوع، فمفيش تحميل تاني."
     }
 
     /**
@@ -360,11 +363,6 @@ object GgufBrain {
             /* أول تحميل جديد: لو التفريغ المؤجل بقى ممكن (العامل خلص) بيتنفّذ هنا، فالمرجع
                مايتوهش والتنظيف بيتكرر بدل ما يضيع. */
             retiring.cleanupFinished()
-            /* الذاكرة ممكن تكون اتحسنت بعد مهلة. محاولة واحدة كل مهلة — مش حلقة تحميل: لو فشلت
-               تاني، التير بيتسجّل من جديد و`refusedAt` بيتحدّث. */
-            if (oom.retryDue(clockMs())) {
-                android.util.Log.i("NovaGgufBrain", "retry after OOM cooldown: memory may have recovered")
-            }
             val existing = manager
             if (existing != null && !retired(existing)) return existing
             if (existing != null) {
@@ -379,6 +377,11 @@ object GgufBrain {
                 managerTier = ""
             }
             val wanted = chosen(app)
+            /* الذاكرة ممكن تكون اتحسنت بعد مهلة — بشرط تحسّن **مقاس**: الرام الفاضية بقت تكفي
+               المطلوب، وفي سقف محاولات للجلسة. مش مجرد إن الوقت عدّى. */
+            if (oom.retryDue(clockMs(), AndroidProbes.availRamBytes(app), BrainPins.needBytes(wanted, modelFile(app, wanted)))) {
+                android.util.Log.i("NovaGgufBrain", "retry after OOM cooldown: memory improved (retries=" + oom.retriesUsed() + ")")
+            }
             val pin = if (oom.contains(wanted.tier)) {
                 val alt = altPresent(app, wanted, oom.snapshot())
                 if (alt == null) {
