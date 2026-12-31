@@ -1,0 +1,26 @@
+{
+  "id": "AUTH-2026-12-31-nova-notes-1447",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "95f3e2419c8636731d6136b89d29162291a9fd1e29c6cc3e933105e64667e855"
+  },
+  "reason": "بند NOVA_NOTES[1447] بس، أول الماب: أربع بنود بتوصف اللي دخل main بعد nova-1446 (زرار تنزيل الصوت، إصلاحات الثبات والذاكرة والخلفيات، مكان /no_think، وختم الحزمة الواحد). السبب: بوابة build-native بترفض البناء لنسخة ملهاش بنود، وبوابة build-nova-web بتطلب NOVA_NOTES[base] والـbase هيبقى 1447 بعد نشر الـAPK الجديد. مفيش أي تغيير تاني في الصفحة في الكوميت ده. الملف 2125406 بايت وsha256 95f3e241…",
+  "approval_message_id": "315874255",
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "owner_authorization": "فتحي طلب بنفسه: «شغّل البناء دلوقتي ونزّل لي نسخة» و«انشرها لي عشان تنزل من جوه التطبيق» — وبيان (main) أذن بتحريك base ونشر APK وحزمة.",
+  "verification_note": "بصمة الملف (95f3e241…) وطوله (2125406 بايت) محسوبين من الملف على الفرع.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M815981PQR3BXPQB3FJ9SQBX",
+  "reviewed_at": "2026-12-31T07:53:00+02:00",
+  "approved_at": "2026-12-31T07:53:00+02:00",
+  "expires_at": "2027-01-31T07:53:00+02:00",
+  "guard": false
+}
