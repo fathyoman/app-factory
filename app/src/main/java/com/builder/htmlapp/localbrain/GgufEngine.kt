@@ -166,8 +166,13 @@ class GgufEngine(
         TRIMMED_PROMPT("trimmed-prompt")
     }
 
-    /** The chain stopped because the owner cancelled, changed the tier, or the job ended. */
-    class Cancelled(message: String) : IllegalStateException(message)
+    /**
+     * The chain stopped because the owner cancelled, changed the tier, or the job ended.
+     *
+     * بيورّث [EngineCancelled] عشان المدير يمسك «وقف» بنفس الرسالة العربية والعدّاد النضيف على
+     * المحرك الافتراضي كمان، مش على LiteRT-LM بس (٣١ ديسمبر).
+     */
+    class Cancelled(message: String) : EngineCancelled(message)
 
     /** The native side dropped part of the question, so this reply is not an answer to it. */
     class Trimmed(val tokens: Int) : IllegalStateException("the native side dropped " + tokens + " prompt tokens to make room")
