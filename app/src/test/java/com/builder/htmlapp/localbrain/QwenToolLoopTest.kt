@@ -230,10 +230,17 @@ class QwenToolLoopTest {
     @Test
     fun theLoopStopsInsteadOfSpinningWhenTheModelKeepsAsking() {
         val clock = Clock()
-        val loop = QwenToolLoop(generate = { callClock }, skills = listOf(clock), log = {}, maxSteps = 2)
+        var step = 0
+        /* كل نداء بوسايط مختلفة: اللي بيتقاس هنا السقف، مش منع التكرار (ده له تست لوحده). */
+        val loop = QwenToolLoop(
+            generate = { callClockWith(step++) }, skills = listOf(clock), log = {}, maxSteps = 2)
         assertTrue(loop.run("كام الساعة؟").startsWith("وقفت بعد"))
         assertEquals(2, clock.runs)
     }
+
+    private fun callClockWith(n: Int) =
+        "<tool_call>\n<function=clock>\n<parameter=args>\n" +
+            "{\"n\":\"" + n + "\"}\n</parameter>\n</function>\n</tool_call>"
 
     /* ٣١ ديسمبر: «افتح واتساب وابعت لسلمى» بيرجع نداءين في خطوة واحدة. كان الأول بس بيتنفّذ
        والتاني بيتشال بلا ما الموديل يعرف، فالتطبيق يفتح واتساب ويسكت. */
