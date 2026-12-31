@@ -1,0 +1,25 @@
+{
+  "id": "AUTH-2026-12-31-local-engine-pinned",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "ai-agent/selfmap.json",
+    "SELF.md",
+    "ai-agent/local-engine-stays-loaded.test.mjs",
+    "ai-agent/local-tier-pinned.test.mjs"
+  ],
+  "accept": {
+    "ai-agent/index.html": "16fc9b465039c9ccb4326a0f22cf8af05af1f5f6a1e925cf6abea65c49d3ee0a",
+    "ai-agent/selfmap.json": "0443227c2de386112dd16a83019ddb294162503265b4646d99806c523ca3bcbf",
+    "SELF.md": "84d335f7a871ef67064e20e3b6b7eedff1bd3a8b49d2507f4a14899f27fe0eee",
+    "ai-agent/local-engine-stays-loaded.test.mjs": "c17c036239f1fb18b31b4ee53a5d01a57ec52f1902f6dd63adcd1c1d3542ad51",
+    "ai-agent/local-tier-pinned.test.mjs": "518d8d6f355cf54d55b84cd2f264a71f83ebda65ce1463c35a0dfdafa595bbe2"
+  },
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك عبر main (رسالة 7:00 م: ثبّت التير + preload + استنظار بعد الإلغاء + قياس)، مش توقيع المالك على التعديل",
+  "approved_at": "2026-12-31T19:00:00+02:00",
+  "expires_at": "2027-01-07T23:59:59+02:00",
+  "reason": "٣١ ديسمبر (فا: المحرك رجع LOADING في نفس الجلسة بعد ما كان شغال، ثم «لسه بيشحن» بعد الإلغاء): (١) GgufBrain.manager بقى يرجّع المحرك الموجود قبل أي إعادة حساب للتير — التير بيتثبت للجلسة، وإعادة البناء بقت بس بعد unload صريح (تغيير تير/نوع محرك/حذف موديل). (٢) عدّاد reloads + حقل brainReloads في statusJson + سطر «مرات تحميل المحرك» و«حكم الرام» في التشخيص. (٣) تفعيل «بدون نت» بيبدأ تحميل الموديل. (٤) بعد أي قطع، ميزانية السؤال الجديد بترتفع لـTEXTGEN_MS+BRAIN_LOAD_MS لمدة دقيقتين بدل ما يتقطع بدري. (٥) GgufCheck.structure مابيخزّنش فشل قراءة الهيدر (كان بيسوّد الملف للأبد)، وchosen بيعيد فحص الاكتمال مرة، وسطر قرار التير بقى في statusJson وبيتعرض في التشخيص."
+}
