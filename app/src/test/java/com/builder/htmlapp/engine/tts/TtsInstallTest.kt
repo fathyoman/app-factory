@@ -22,7 +22,10 @@ class TtsInstallTest {
         assertEquals("every file in the registry must appear once", model.files.size, plan.size)
         assertEquals(model.files.map { it.name }.toSet(), plan.map { it.file.name }.toSet())
         plan.forEach { step ->
-            assertTrue("${step.dest} must sit in the model's folder", step.dest.parentFile == TtsInstall.dirFor(base, model))
+            /* A pinned name can carry a folder of its own (onnx/model.onnx), so the destination has
+               to sit under the model's folder, not directly in it. */
+            val modelDir = TtsInstall.dirFor(base, model).absolutePath + File.separator
+            assertTrue("${step.dest} must sit under the model's folder", step.dest.absolutePath.startsWith(modelDir))
             assertTrue("the url must name the pinned commit: ${step.url}", step.url.contains(model.revision))
             assertTrue("and the repo: ${step.url}", step.url.contains(model.repo))
             assertTrue("and the file: ${step.url}", step.url.endsWith("/" + step.file.name))
