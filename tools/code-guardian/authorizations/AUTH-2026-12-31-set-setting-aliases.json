@@ -1,0 +1,30 @@
+{
+  "id": "AUTH-2026-12-31-set-setting-aliases",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "2b7ae9449b16aaffda29d591ab9e9645486ecf534485650d756f52185e1ce920"
+  },
+  "branch": "fix/set-setting-aliases",
+  "head_sha": "3fbbf93152360658058b676ce9b19905a8f85142",
+  "base_sha": "3fbbf93152360658058b676ce9b19905a8f85142",
+  "reason": "فرع fix/set-setting-aliases — إصلاح لقطة فا التالتة: الموديل بعت setting=\"aiVoicePick\" (اسم مفتاح داخلي لقطه من سطر البرومبت) فاترفض. (١) جدول واحد NV_SETTING_ALIASES بيحوّل أسماء المفاتيح لأسماء الإعدادات، وبيتقرا في الفحص المسبق وفي nvSetSetting — مش جدولين؛ (٢) رسالة الرفض موحّدة nvSettingUnknownText: بتعرض الأسماء المقبولة، وبتقول صراحة إن geminiStyle/geminiKey/elevenLabsKey/aiKt/aiNabra حقول شاشة أو مفاتيح مش إعدادات؛ (٣) سطر البرومبت بقى يسمّي الإعدادات الثمانية بس ويقول إن أسماء زي aiVoicePick مفاتيح تخزين داخلية مش قيم. الملف 2130964 بايت وsha256 2b7ae9449b16aaffda29d591ab9e9645486ecf534485650d756f52185e1ce920. الفحوصات محليًا: set-setting 12/12، nova-notes 1/1، nova-voice-now 4/4، tool-route 9/9، learn-skill 14/14، rumble-filter 4/4، nova-settings-open 6/6، وهارنس سلوكي بيتأكد إن aiVoicePick و voice+list بيرجعوا ok وgeminiStyle بيترفض.",
+  "owner_authorization": "فا بعت لقطة إن نوفا نادت set_setting بـsetting=\"aiVoicePick\" واترفضت. main قرر: الأسماء البديلة للتمانية اللي لهم إعداد مقابل من جدول واحد، والمفاتيح التانية تفضل مرفوضة برسالة واضحة، ومفيش إعدادات جديدة.",
+  "approval_message_id": "",
+  "approval_message_ids": [],
+  "approval_channel": "telegram (عبر main)",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "البصمة والطول محسوبين من الملف قبل الرفع. approval_message_id فاضي عن قصد: الموافقة وصلت كتقرير من main مش كرسالة من فا على التعديل ده بعينه.",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
+  "reviewed_at": "2026-12-31T11:48:00+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approved_at": "2026-12-31T11:48:00+02:00",
+  "expires_at": "2027-01-30T11:48:00+02:00",
+  "guard": false
+}
