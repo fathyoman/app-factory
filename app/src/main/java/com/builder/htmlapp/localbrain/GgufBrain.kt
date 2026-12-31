@@ -21,6 +21,9 @@ object GgufBrain {
 
     @Volatile private var manager: LocalBrainManager? = null
     @Volatile private var managerTier: String = ""
+    /** عدد مرات بناء المحرك من الأول — للتشخيص: التحميل مش المفروض يتكرر في نفس الجلسة. */
+    @Volatile private var reloads: Int = 0
+    fun reloadCount(): Int = reloads
 
     /**
      * Counts the moments the owner's wish changed: a tier picked, a job ended, the brain unloaded.
@@ -31,6 +34,9 @@ object GgufBrain {
 
     /** The last tier line that was logged, so the same line is not written on every read. */
     @Volatile private var lastTierLine: String = ""
+    /** آخر سطر قرار تير، للعرض في التشخيص: تير مطلوب/شغال/خطوة/سبب. مفيش نص سؤال ولا رد. */
+    @Volatile private var lastTierLineForStatus: String = ""
+    fun tierLine(): String = lastTierLineForStatus
 
     fun epoch(): Int = epochBox.ticket()
 
@@ -212,10 +218,13 @@ object GgufBrain {
         val app = ctx.applicationContext
         val held = pinForJob(app)
         val freeRam = AndroidProbes.availRamBytes(app)
+        /* ٣١ ديسمبر: قراءة الهيدر ممكن تفشل مرة واحدة (IO على eMMC). بنعيد المحاولة مرة قبل ما
+           نقول إن الملف مش مكتمل، عشان تير سليم مايتنزلش لتير تاني بسبب قراءة ضايعة. */
+        val certain = { p: GgufPin -> isComplete(app, p) || isComplete(app, p) }
         val r = TierFallback.resolve(
             held,
             exists = { File(modelFile(app, it).path).isFile },
-            certain = { isComplete(app, it) },
+            certain = certain,
             ramKnown = { BrainPins.ramFromFile(it, modelFile(app, it)) },
             freeRamBytes = freeRam,
             needOf = { BrainPins.needBytes(it, modelFile(app, it)) }
@@ -226,6 +235,8 @@ object GgufBrain {
                 " step=" + r.step.label + " | " + r.log.joinToString("; ")
             if (line != lastTierLine) {
                 lastTierLine = line
+                /* نفس السطر للتشخيص على الشاشة، مش اللوجات بس. */
+                lastTierLineForStatus = line
                 android.util.Log.i(TAG_TIER, line)
             }
         } else if (lastTierLine.isNotEmpty()) {
@@ -271,14 +282,20 @@ object GgufBrain {
 
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
-        /* The same tier the screen names, so the report and the running model cannot disagree. */
-        val pin = chosen(app)
+        /* ٣١ ديسمبر (فا: المحرك رجع LOADING في نفس الجلسة بعد ما كان شغال): التير بيتثبت للجلسة.
+           قبل كده كل نداء كان بيعيد `chosen(app)`، و`chosen` بيدخل فيه الرام الفاضي، والمحرك نفسه
+           ماسك ~٥٣٣ ميجا — فأي فرق في التير بين نداءين كان بيعمل unload ويعيد التحميل من الأول.
+           إعادة الحساب بقت بس بعد حدث صريح بينادي `unload()`: تبديل التير (NovaBrain.setTier)،
+           تبديل نوع المحرك (setEngineKind)، حذف موديل (deleteCatalog)، أو إعادة تحميل صريحة. */
         val existing = manager
-        if (existing != null && managerTier == pin.tier) return existing
+        if (existing != null) return existing
         synchronized(this) {
             val again = manager
-            if (again != null && managerTier == pin.tier) return again
-            again?.unload()
+            if (again != null) return again
+            val pin = chosen(app)
+            reloads++
+            val why = if (managerTier.isEmpty()) "first-use" else "tier-changed"
+            android.util.Log.i("NovaGgufBrain", "reload reason=" + why + " tier=" + pin.tier + " count=" + reloads)
             /* التذكرة بقت بتتقرا في أول كل توليد (`beginGeneration`)، مش هنا: الـengine بيقارن
                `genAt` اللي بيتحدّث، فإلغاء قديم مابيسمّمش التوليد الجاي. */
             val refusal = tierRefusal(app)
