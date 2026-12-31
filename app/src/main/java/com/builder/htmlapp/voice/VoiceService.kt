@@ -21,6 +21,11 @@ import com.builder.htmlapp.MainActivity
 import com.builder.htmlapp.engine.asr.MicOwner
 import com.builder.htmlapp.engine.asr.NovaAsr
 import com.builder.htmlapp.engine.wake.WakeTranscriber
+import com.builder.htmlapp.localbrain.EngineChoice
+import com.builder.htmlapp.localbrain.EngineKind
+import com.builder.htmlapp.localbrain.GenResult
+import com.builder.htmlapp.localbrain.GgufBrain
+import com.builder.htmlapp.localbrain.LocalBrain
 import com.builder.htmlapp.share.AsrModelInstall
 import com.builder.htmlapp.share.NawahAsr
 import org.json.JSONObject
@@ -181,6 +186,8 @@ class VoiceService : Service() {
 
     @Volatile private var running = false
     @Volatile private var speaking = false
+    /** توليد بتاعنا شغال دلوقتي: «إيقاف» بيلغيه بدل ما يكمّل في الخلفية. */
+    @Volatile private var thinking = false
     @Volatile private var lastActionAt = 0L
     @Volatile private var lastSpoken = ""
     @Volatile private var lastSpokenAt = 0L
@@ -418,9 +425,8 @@ class VoiceService : Service() {
         }
         val j = JSONObject(ArabicRouter.handle(this, text, ""))
         if (!j.optBoolean("matched")) {
-            /* الكلام عدّى البوابة بس الموزّع ما عرفوش. كان بيسكت، وده اللي فتحي شتم عليه:
-               بنقول اللي سمعناه ونطلب إعادة. */
-            speak("سمعتك بتقول «" + text + "» — مش فاهم أوامر فيها. قولها تاني.")
+            /* مش أمر معروف = سؤال أو كلام: يروح للموديل المحلي والرد يتقال بالصوت. */
+            answer(text)
             return
         }
         val reply = j.optString("reply")
@@ -432,6 +438,36 @@ class VoiceService : Service() {
         }
         lastActionAt = System.currentTimeMillis()
         speak(VoiceAsk.done(reply))
+    }
+
+    /** بتشتغل على خيط الحلقة، فالميك مقفول طول ما الموديل بيفكر. */
+    private fun answer(text: String) {
+        val reply = try {
+            val app = applicationContext
+            /* نفس المحرك اللي الشات المحلي بيستخدمه، عشان مايتحملش موديل تاني في الرام. */
+            val manager = if (EngineChoice.get(app) == EngineKind.LITERTLM) {
+                LocalBrain.manager(app)
+            } else {
+                GgufBrain.beginGeneration()
+                GgufBrain.manager(app)
+            }
+            /* الحجز ([HeavyModelSlot]) ومنع توليدين مع بعض جوه المدير المشترك: load() بيحجز،
+               وgenerate() بيرجّع BUSY على طول. حجز تاني من هنا كان هيخلّي المدير يرفض نفسه. */
+            speak(VoiceReply.waiting(manager.isReady))
+            thinking = true
+            when (val r = manager.generate(VoiceReply.SYSTEM, text)) {
+                is GenResult.Ok -> VoiceReply.spoken(r.text)
+                is GenResult.Failed -> VoiceReply.failure(r.kind.name)
+            }
+        } catch (t: Throwable) {
+            VoiceReply.FAILED
+        } finally {
+            thinking = false
+        }
+        /* «إيقاف» وهي بتفكر: الرد ما يتقالش بعد ما الخدمة وقفت. */
+        if (!running) return
+        lastActionAt = System.currentTimeMillis()
+        speak(reply)
     }
 
     /**
@@ -471,7 +507,7 @@ class VoiceService : Service() {
             if (speaking) {
                 speaking = false
             }
-        }, SPEAK_WATCHDOG_MS)
+        }, VoiceReply.watchdogMs(s, SPEAK_WATCHDOG_MS))
     }
 
     /**
@@ -530,6 +566,7 @@ class VoiceService : Service() {
 
     private fun shutdown() {
         running = false
+        if (thinking) GgufBrain.cancelGeneration()
         mic.close()
         loop?.interrupt()
         loop = null
@@ -541,6 +578,7 @@ class VoiceService : Service() {
 
     override fun onDestroy() {
         running = false
+        if (thinking) GgufBrain.cancelGeneration()
         mic.close()
         loop?.interrupt()
         loop = null
