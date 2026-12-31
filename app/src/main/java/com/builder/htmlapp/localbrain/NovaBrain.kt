@@ -107,13 +107,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     /** Moves when a job is retired, so its late result can never be read as the next answer. */
     private var jobGen = 0
     /**
-     * آخر جلسة بعتتها الصفحة.
-     *
-     * الصفحة بتولّد رقم عشوائي كل مرة تتحمّل، وأي مهمة من جلسة قديمة بتتقاعد في الدفاتر فورًا
-     * بدل ما الشات الجديد يستنى ٩٥ ثانية على شغل صفحة اتقفلت (٣١ ديسمبر).
-     */
-    private var pageSession = ""
-    /**
      * Set when the page stopped waiting for the current job.
      *
      * Native work keeps running because it cannot be interrupted. Its late result is dropped, but the
@@ -173,6 +166,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 }
                 jobGen++
                 jobDone = true
+                /* ٣١ ديسمبر: تقاعد المهمة القديمة لازم يرجّع الطريق العادي كمان. من غير السطر ده
+                   jobAbandoned بيفضل true بعد أي قطع، فكل jobStart بعدها بياخد tryAcquireWithin
+                   (١٥٠٠ مللي، من غير استيلاء بالعمر) ويرد busy للأبد لو النداء الـnative اتعلق. */
+                jobAbandoned = false
                 supersededJobs.incrementAndGet()
                 jobResult = "{\"ok\":false,\"kind\":\"TIMEOUT\",\"reason\":" +
                     JSONObject.quote(
@@ -180,8 +177,17 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                         else "the previous answer never finished"
                     ) + "}"
             }
-            /* الـslot مبيتاخدش هنا: خيط الويب مايقفش مستني ١٥٠٠ مللي والواجهة تتجمّد. الـworker
-               بياخده جوه خيط الـbridge، والرفض بقى «مستني دوره» بدل «مشغول» (٣١ ديسمبر). */
+            /* المهمة اللي الصفحة سابتها: بنستنى لحظة قصيرة بدل ما نرفض على طول. التوليد اللي جوّه
+               النيتف مابيتقطعش، بس بينتهي عادة في لحظة — فالسؤال اللي بعده بيبدأ تقريبًا فورًا
+               بدل ما يتزنق لحد ٩٥ ثانية. لو ماخلصش، الرفض بيقول السبب الحقيقي زي ما هو. */
+            val gotSlot = if (jobAbandoned) processNativeWorkSlot.tryAcquireWithin(claim, 1500L)
+                          else processNativeWorkSlot.tryAcquire(claim)
+            if (!gotSlot) {
+                val age = (System.currentTimeMillis() - processNativeWorkSlot.startedAtMillis()).coerceAtLeast(0L)
+                return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
+                    ",\"age\":" + (age / 1000L) + ",\"wedged\":" + wedgedNow(age, LocalProgress.tokens(), engineLoading()) +
+                    ",\"reason\":" + JSONObject.quote("previous native work is still running and cannot be safely interrupted") + "}"
+            }
             id = jobIds.incrementAndGet()
             jobId = id
             jobKind = k
@@ -195,17 +201,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         }
         try {
             bridge.execute {
-                if (!processNativeWorkSlot.tryAcquireWithin(claim, JOB_QUEUE_WAIT_MS)) {
-                    synchronized(jobLock) {
-                        if (jobId == id && jobGen == gen) {
-                            val age = (System.currentTimeMillis() - processNativeWorkSlot.startedAtMillis()).coerceAtLeast(0L)
-                            jobResult = "{\"ok\":false,\"kind\":\"QUEUED\",\"age\":" + (age / 1000L) +
-                                ",\"reason\":" + JSONObject.quote("the previous answer is still running; this one waited its turn and gave up") + "}"
-                            jobDone = true
-                        }
-                    }
-                    return@execute
-                }
                 try {
                     val out = try {
                         when (k) {
@@ -233,34 +228,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             }
         }
         return "{\"id\":" + id + ",\"kind\":" + JSONObject.quote(k) + "}"
-    }
-
-    /**
-     * رقم الجلسة اللي الصفحة الحالية شغالة بيه: {"session":"..."}.
-     *
-     * الصفحة بتناديه مرة واحدة كل تحميل. لو الرقم اتغيّر، أي مهمة شغالة بتتقاعد في الدفاتر فورًا
-     * (الشغل النيتف بيكمّل لأنه مش قابل للمقاطعة، بس نتيجته بتروح لصفحة مالهاش وجود). ومهمة صفحة
-     * حيّة مابتتقاعدش: الجلسة نفسها مابتتغيّرش وهي شغالة.
-     */
-    @JavascriptInterface
-    fun jobSession(session: String): String {
-        if (!trusted.ok()) return ""
-        val s = session.trim()
-        if (s.isEmpty()) return "{\"session\":\"\"}"
-        synchronized(jobLock) {
-            if (s == pageSession) return "{\"session\":" + JSONObject.quote(s) + ",\"same\":true}"
-            pageSession = s
-            if (!jobDone) {
-                jobGen++
-                jobDone = true
-                jobAbandoned = true
-                supersededJobs.incrementAndGet()
-                jobResult = "{\"ok\":false,\"kind\":\"SUPERSEDED\",\"reason\":" +
-                    JSONObject.quote("the page reloaded, so this answer belongs to a page that is gone") + "}"
-                try { GgufBrain.cancelGeneration() } catch (_: Throwable) {}
-            }
-        }
-        return "{\"session\":" + JSONObject.quote(s) + "}"
     }
 
     /**
@@ -1085,8 +1052,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         val started = System.currentTimeMillis()
         try {
             val pin = GgufBrain.chosen(app)
-            /* تذكرة الجيل بتتفتح هنا، قبل التوليد: أي إلغاء قديم مابيلغيش الرد ده. */
-            GgufBrain.beginGeneration()
             val mgr = engineManager()
             when (val r = mgr.generate(system.ifBlank { null }, user)) {
                 is GenResult.Ok -> {
@@ -1171,7 +1136,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             ctx = app,
             question = question,
             generate = { system, user ->
-                GgufBrain.beginGeneration()
                 when (val r = engineManager().generate(system.ifBlank { null }, user)) {
                     is GenResult.Ok -> { lastGen = r.metrics; r.text }
                     is GenResult.Failed -> throw IllegalStateException(r.reason)
@@ -1422,13 +1386,6 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
          * below the minutes a wedged engine can sit there.
          */
         const val JOB_STALE_MS = 95_000L
-        /**
-         * كم الـworker يستنى الـslot قبل ما يرد «مستني دوره».
-         *
-         * التوليد اللي جوّه النيتف مابيتقطعش، فالانتظار ده مش تجميد للواجهة: الـworker بيستنى
-         * على خيط الـbridge والصفحة بتـpoll زي ما هي (٣١ ديسمبر).
-         */
-        const val JOB_QUEUE_WAIT_MS = 45_000L
 
         /**
          * A job older than this has outlived every wait the page has, so a refusal to start the next
