@@ -1,0 +1,33 @@
+{
+  "id": "AUTH-2026-12-31-voice-v6",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "40656c2a4ed6acaeff2bb2d7252540e9fa1cf564b9f5e32049b4513e5dbee239"
+  },
+  "branch": "voice/v6",
+  "head_sha": "20634969b4b2480c78f5588051b3a1031e6dd4b9",
+  "base_sha": "0c4f8f7090fbe6110af2bf274892fd1aab3d38dd",
+  "reason": "فرع voice/v6 @ 20634969، نسخة معاد بناؤها على main 0c4f8f70 (rebase)، مراجعة مستقلة على الرأس ده. index.html اتدمج مع بنود NOVA_NOTES اللي دخلت main (1441 و1440) والبلوكات التلاتة موجودة: 1441 عند 7914 · 1440 عند 7919 · 1435 عند 7927. المحتوى المطلوب اتأكد بالأرقام على الملف نفسه: الأصوات التلاتة بس، vlList بترجّع ٣ من arzVoices والقايمة الاحتياطية tiny-voca-lv (افتراضي) · tiny-voca-sa · tiny-voca-arz، والافتراضي من TtsPins.DEFAULT_ID = LEVANTINE. مفيش KemeTone ولا Nabra ولا Gemini في القايمة: GVOICES=0 · id:'nb'=0 · NativeKemetone=0 · kemetoneOn stub=false · vpk() بتتجاهل nb وkt وgm وgm: · nbEn() بيرجّع false مهما كان اللي في المتصفح · nbEnabled=false · صفر كتابة لـaiNabra · مفيش نداء لـnbSpeak في speakReply (النداء الوحيد في vlPreview لاختيار nb اللي القايمة مابتعرضهوش). إعلان الحذف موجود: <!--NOVA-OTA {\"removed\":[...]}--> بنفس الـids والزرار الستة. باقي علامات الدفعة زي ما هي: st.temporary · NativeArz.ensure×5 · TtsChoice NONE · wasm.proxy=true · aiOrtProxy=0 · مفيش URL جديد ولا صلاحية جديدة في السطور المضافة. تشغيل محلي على 20634969: native-copy · bridge-registration · arz-speed · nova-arz-voice · nova-fullgate 33/33 · ota-compat-check مقابل v161 (حالتين) · gen-selfmap --check · static-check · download-entrypoints، كلهم نجحوا. حارس الكود بيسقط على index.html بس؛ MainActivity بصمته d1c8e02a زي ما هي ومغطاة بالإذن السابق AUTH-2026-12-30-tiny-voca-3-voices-v4. سياق مقصود: صوت Gemini لسه في أداة الفويس نوت (nvVoiceNote → gtFetch) وفي Gemini Live، وتفسير main إن «شيل Gemini» على قايمة أصوات الكلام مش على الأداة دي، فماتلمستش.",
+  "owner_authorization": "فا: «شيل كمتون خالص» + «شيل Gemini والفصحى» + «خلينا في الصوت اللي شغال دلوقتي واللبناني والسعودي» (تيليجرام ٣٠ ديسمبر).",
+  "approval_message_id": "314545136",
+  "approval_message_ids": [
+    "314545136",
+    "314542859"
+  ],
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "approval_message_ts فاضي عن قصد: معرّفات رسايل فا (314545136 · 314542859) وصلت من main، والمراجع ماعندهوش سجل قناة تيليجرام يتأكد منه وقت الرسالة. مفيش أمر جديد من فا في الجولة دي (rebase بس)، فالإذن ده على نفس الأمر. البصمة (40656c2a… · 2,120,013 بايت) حسبها المراجع بنفسه من الفرع.",
+  "reviewed_by": "مراجع مستقل (وكيل مهام) agent-01MB4CCEP0QP4MNW9JBRE7RYT5",
+  "reviewed_at": "2026-12-31T02:45:00+02:00",
+  "approved_by": "الوكيل (main)",
+  "approved_at": "2026-12-31T02:40:00+02:00",
+  "expires_at": "2027-01-31T02:40:00+02:00",
+  "guard": false
+}
