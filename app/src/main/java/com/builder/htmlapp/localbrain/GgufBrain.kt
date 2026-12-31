@@ -239,6 +239,16 @@ object GgufBrain {
      */
     fun generateRaw(ctx: Context, prompt: String): GenResult = manager(ctx).generate(null, prompt, raw = true)
 
+    /**
+     * The manager that is running right now, or null.
+     *
+     * Reading the status used to call [manager], which reads `chosen(app)` - and `chosen` depends on the
+     * free RAM and disk at that moment. A status read could therefore flip the tier, unload the running
+     * engine and build a fresh, NOT_LOADED one: the screen said "not loaded" while the old engine was
+     * still answering. Reading must never change what is running (31 December).
+     */
+    fun current(): LocalBrainManager? = manager
+
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
         /* The same tier the screen names, so the report and the running model cannot disagree. */

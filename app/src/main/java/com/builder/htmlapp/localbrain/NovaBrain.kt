@@ -569,7 +569,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                a tier that changed under the owner instead of hiding it. */
             val choice = GgufBrain.pick(app)
             val install = GgufBrainInstall(app, pin).state()
-            val mgr = engineManager()
+            val mgr = currentManager()
             val file = GgufBrain.modelFile(app, pin)
             out.put("model", Build.MODEL ?: "")
             out.put("sdk", Build.VERSION.SDK_INT)
@@ -643,9 +643,10 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             out.put("reason", install.reason)
             out.put("storedError", GgufBrain.prefs(app).getString("error", "") ?: "")
             out.put("fileBytes", if (file.isFile) file.length() else 0L)
-            out.put("engine", mgr.state.name)
+            /* مفيش manager = مفيش محرك محمّل. بنقولها كده بدل ما نبني واحد جديد لمجرد القراءة. */
+            out.put("engine", (mgr?.state ?: BrainState.NOT_LOADED).name)
             /* كم ثانية والمحرك بيحمّل: الشاشة بتعرض المرحلة دي بدل «BUSY» بلا رقم. */
-            out.put("loadingMs", if (mgr.state == BrainState.LOADING)
+            out.put("loadingMs", if (mgr?.state == BrainState.LOADING)
                 (System.currentTimeMillis() - loadStartedAt).coerceAtLeast(0L) else 0L)
             /* المحرك المختار نفسه — الشاشة لازم تقول أي محرك بيخدم، مش بس حالته. */
             val chosenEngine = EngineChoice.get(app)
@@ -665,8 +666,8 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             }
             /* الـbackend اللي بيشتغل فعلًا دلوقتي، من المحرك نفسه مش من إعداد. "none" معناها
                مفيش موديل محمّل، مش GPU — والفرق بينهم هو اللي الشاشة لازم تقوله. */
-            out.put("backendInUse", mgr.backendInUse())
-            out.put("lastError", mgr.lastError ?: "")
+            out.put("backendInUse", mgr?.backendInUse() ?: "none")
+            out.put("lastError", mgr?.lastError ?: "")
             /* القيم الشغالة فعلًا، عشان الشاشة تعرضها بدل ما تفترض إن اللي اتضغط هو اللي اشتغل. */
             out.put("genPenalty", GenTuning.penalty)
             out.put("genLastN", GenTuning.lastN)
@@ -686,14 +687,14 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 if (install.state == BrainModelState.FAILED) install.reason else "",
                 install.expectedBytes
             ))
-            out.put("engineReady", mgr.isReady)
-            val eng = mgr.lastReplyMetrics
+            out.put("engineReady", mgr?.isReady == true)
+            val eng = mgr?.lastReplyMetrics
             if (eng != null) {
                 out.put("lastMs", eng.totalMs)
                 out.put("firstMs", eng.firstChunkMs)
             }
-            out.put("pssMb", (mgr.lastReplyMetrics?.memory?.pssKb ?: mgr.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
-            out.put("lastModelLoadMs", mgr.lastLoadMetrics?.loadMs ?: -1L)
+            out.put("pssMb", (mgr?.lastReplyMetrics?.memory?.pssKb ?: mgr?.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
+            out.put("lastModelLoadMs", mgr?.lastLoadMetrics?.loadMs ?: -1L)
             /* How many processes of this app are running. A second copy holding the microphone is
                invisible from the page, so the report states the number instead of guessing. */
             try {
@@ -1026,6 +1027,18 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (EngineChoice.get(app) == EngineKind.LITERTLM) LocalBrain.manager(app)
         else GgufBrain.manager(app)
 
+    /**
+     * The engine that is running right now, or null - read-only.
+     *
+     * The status line must never build or switch a manager: `engineManager()` reads the live tier, and
+     * that read can flip the tier and unload the running engine, which is how the screen came to say
+     * NOT_LOADED while a generation was still answering (31 December).
+     */
+    private fun currentManager(): LocalBrainManager? =
+        try {
+            if (EngineChoice.get(app) == EngineKind.LITERTLM) LocalBrain.current() else GgufBrain.current()
+        } catch (_: Throwable) { null }
+
     /** A load in progress, so "still running" is not read as "stuck". */
     private fun engineLoading(): Boolean =
         try { engineManager().state == BrainState.LOADING } catch (_: Throwable) { false }
@@ -1057,7 +1070,15 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         } catch (t: Throwable) {
             try {
                 out.put("ok", false)
-                out.put("reason", t.javaClass.simpleName + ": " + (t.message ?: ""))
+                /* المحرك بيتلغي لما التير يتغيّر تحت الشغل. الرد لازم يقول كده بكلام، مش استثناء خام
+                   يسيب المستخدم مستني ردًا مستحيل (٣١ ديسمبر). */
+                if (t.javaClass.simpleName.contains("Cancelled")) {
+                    out.put("ok", false)
+                    out.put("kind", "CANCELLED")
+                    out.put("reason", "اتلغى الرد لأن الموديل اتغيّر وهو شغال — اسأل تاني")
+                } else {
+                    out.put("reason", t.javaClass.simpleName + ": " + (t.message ?: ""))
+                }
             } catch (_: Throwable) {}
         }
         try { out.put("elapsedMs", System.currentTimeMillis() - started) } catch (_: Throwable) {}

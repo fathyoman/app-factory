@@ -58,6 +58,9 @@ object LocalBrain {
         }
     }
 
+    /** The manager that is running right now, or null. Never builds one: reading must not change state. */
+    fun current(): LocalBrainManager? = mgr
+
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
         return mgr ?: synchronized(this) {
