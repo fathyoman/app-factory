@@ -18835,7 +18835,7 @@ function vlList(){
   }
   return v.map(function(x){
     return {id:x.id,name:x.label||x.id,
-      desc:(x['default']?'الافتراضي · ':'')+(x.installed?'متثبت على الجهاز':'لسه مش منزّل — التنزيل بيبدأ لوحده، أو دوس «نزّل»')};
+      desc:(x['default']?'الافتراضي · ':'')+(x.installed?'متثبت على الجهاز':'لسه مش منزّل — دوس نزّل')};
   });
 }
 function vlState(id){
@@ -18883,16 +18883,6 @@ async function vlDl(id){
   try{vlRender(true);}catch(e){}
   try{vsUpdate();}catch(e){}
 }
-function vlAutoDl(){
-  if(VL_DL.auto||VL_DL.id){return;}
-  VL_DL.auto=true;
-  try{
-    var l=(typeof arzVoices==='function')?arzVoices():[];
-    for(var i=0;i<l.length;i++){
-      if(l[i]&&l[i]['default']&&!l[i].installed){var _id=l[i].id;setTimeout(function(){try{vlDl(_id);}catch(e){}},900);return;}
-    }
-  }catch(e){}
-}
 function vlRender(force){
   var p=document.getElementById('vlPanel');if(!p){return;}
   var cur=vlCur(),L=vlList(),now=vlEngId();
@@ -18938,7 +18928,6 @@ function vlRender(force){
       }
     }
   });
-  try{vlAutoDl();}catch(e){}
 }
 async function vlPick(id,quiet){
   vlMsg('');
