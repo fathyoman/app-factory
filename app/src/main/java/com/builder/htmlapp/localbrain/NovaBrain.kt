@@ -738,6 +738,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             }
             out.put("pssMb", (mgr?.lastReplyMetrics?.memory?.pssKb ?: mgr?.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
             out.put("lastModelLoadMs", mgr?.lastLoadMetrics?.loadMs ?: -1L)
+            /* ٣١ ديسمبر: التحميل مش المفروض يتكرر في نفس الجلسة. الرقم ده بيقول كم مرة اتبنى
+               المحرك من الأول، عشان «المحرك LOADING» يبقى مقيس مش مُخمّن. */
+            out.put("brainReloads", GgufBrain.reloadCount())
+            /* سطر قرار التير: مطلوب/شغال/خطوة/سبب — من غير أي نص مستخدم. */
+            out.put("tierLine", GgufBrain.tierLine())
             /* How many processes of this app are running. A second copy holding the microphone is
                invisible from the page, so the report states the number instead of guessing. */
             try {
