@@ -96,8 +96,18 @@ test('with no map the answer is that there is no map, not an invention', () => {
   assert.equal(box.selfKernel(), '');
 });
 
-test('the page puts the kernel into the local prompt and registers the tool', () => {
-  assert.match(page, /\+\(\(selfKernel\(\)\)\?'\\n\\n'\+selfKernel\(\):''\)/, 'the kernel is not in the local system prompt');
+test('the page keeps the kernel out of the local prompt and registers the tool', () => {
+  /* ٣١ ديسمبر (فا على ١٤٤٩): البرومبت المحلي كان ≈ ٢١٠٠ توكن، وprefill على جهازه ≈ ٧.٦ توكن/ث
+     → الرد بيتقطع قبل أول كلمة. القاعدة الجديدة: المحلي مختصر، والـkernel للسحابي بس. */
+  const at = page.indexOf('function nvLocalShortSys(');
+  assert.ok(at > 0, 'the short local prompt builder is missing');
+  let depth = 0, body = '';
+  for (let j = page.indexOf('{', at); j < page.length; j++) {
+    if (page[j] === '{') depth++;
+    else if (page[j] === '}') { depth--; if (depth === 0) { body = page.slice(at, j + 1); break; } }
+  }
+  assert.ok(!/selfKernel\(\)/.test(body), 'the kernel is back in the local system prompt');
+  assert.match(page, /selfKernel\(\)/, 'the kernel disappeared from the online path too');
   assert.match(page, /name:'selfmap'/, 'the selfmap tool is not in the tool list');
   assert.match(page, /if\(name==='selfmap'\)\{return nvToolOk\(selfLookup/, 'the selfmap tool has no implementation');
   assert.match(page, /selfmap\.json/, 'the page never loads the generated map');
