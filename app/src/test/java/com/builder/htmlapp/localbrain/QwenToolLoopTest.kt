@@ -161,7 +161,8 @@ class QwenToolLoopTest {
         )
         assertEquals("الساعة اتقرت، ولسه محتاج تبعت الرسالة.", loop.run("كام الساعة؟"))
         assertEquals("النداء الختامي مالوش <tools>", false, prompts.last().contains("<tools>"))
-        assertEquals(3, prompts.size)
+        /* سؤال + نداءين (السقف ٢) + النداء الختامي = ٤ */
+        assertEquals(4, prompts.size)
     }
 
     /* ٣١ ديسمبر: إجابة جاهزة على آخر خطوة مسموحة كانت بتترمي، والمستخدم يشوف «وقفت بعد» بدالها. */
