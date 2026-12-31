@@ -3965,6 +3965,7 @@ function offlineJob(kind,system,user,ms){
       /* الرد اللي خرج فعلًا بس هو اللي بيتسجل: مهلة أو فشل مش زمن رد. */
       if(v&&v.ok){try{nvPerfAdd(nvPerfSnap());}catch(e){}}
       bandEnd();res(v);}
+    var _hungAt=-99,_hung=0;
     var iv=setInterval(function(){
       var p=null;try{p=JSON.parse(b.jobPoll(id));}catch(e){p=null;}
       if(p&&p.pending){
@@ -3984,6 +3985,15 @@ function offlineJob(kind,system,user,ms){
           else if(nvLocalLikely()&&nvEngineReady()===false){_line='بيحمّل الموديل على الموبايل… أول مرة بتاخد حوالي دقيقة · '+_sec+' ث';}
           else if(nvLocalLikely()&&_sec>=5){_line='الموديل شغال على الموبايل، لسه مطلعش أول كلمة · '+_sec+' ث';}
           else{_line='بفكر… '+_sec+' ث';}
+          /* ٣١ ديسمبر: «المحرك علّق» بقى ليه حقل في statusJson (engineHung) ومفيش سطر في الصفحة
+             بيقراه، فالمستخدم كان بيقعد على «بفكر» لحد الميزانية ومايعرفش ليه. بنقراه كل ثانيتين
+             واحنا مستنيين، وبنقول الحقيقة: المحرك ممكن يكون لسه شغال. مفيش إلغاء، مفيش فك حجز،
+             ومفيش طلب جديد — التنبيه كلام بس. */
+          if(_sec-_hungAt>=2){
+            _hungAt=_sec;
+            try{var _hj=JSON.parse(b.statusJson?b.statusJson():'{}')||{};if(_hj&&_hj.engineHung){_hung=_sec;}}catch(e){}
+          }
+          if(_hung&&_sec-_hung<=3){_line=nvHungLine(_sec);}
           if(_tk>0&&_tx){_line+=' · '+_tx.slice(-40);}
           bandStep(_line,0,0);
           /* النص كامل في الفقاعة، وآخر ٤٠ حرف في الشريط — الشريط للمرحلة، والفقاعة للكلام. */
@@ -4121,6 +4131,10 @@ function nvIsUiText(t){
 /* ٣١ ديسمبر (فا: وسوم التفكير ظهرت في الرد): الموديل المحلي بيطلّع بلوك تفكير بأكتر من شكل —
    <think>...</think> · <think/> · </think> لوحده · <think> من غير قفل. التنظيف في الـnative
    بيعالج شكل واحد، فالصفحة بتنضّف كل شكل قبل ما الكلام يتعرض أو يتسجل. */
+function nvHungLine(sec){
+  var n=Number(sec)||0;
+  return 'المحرك ممكن يكون لسه شغال من '+(n>0?n:0)+' ث. مش هبعت طلب تاني ولا هفك الحجز — لو فضل كده اقفل التطبيق وافتحه.';
+}
 function nvStripThink(t){
   var s=String(t==null?'':t);
   s=s.replace(/<think\b[^>]*>[\s\S]*?<\/think\s*>/gi,'');
