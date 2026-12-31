@@ -186,23 +186,11 @@ public class NovaCommands {
         if (NovaAccessibilityService.instance == null) {
             return "فعّل خدمة إمكانية الوصول لنوفا الأول من شاشة تحكم نوفا.";
         }
-        android.content.SharedPreferences mp = ctx.getSharedPreferences("nova_model", Context.MODE_PRIVATE);
-        com.builder.htmlapp.engine.ModelSettings ms = com.builder.htmlapp.engine.ModelSettings.fromValues(
-                mp.getString("provider", null), mp.getString("baseUrl", null),
-                mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
-                mp.getString("apiKey", null));
-        // Reuse the one process-wide brain manager; opening a second JNI context can collide with chat.
-        final com.builder.htmlapp.engine.ModelClient llamaClient =
+        // /agent is explicitly on-device: no ModelRouter/Gemini/Ollama path.
+        final com.builder.htmlapp.engine.ModelClient localAgentClient =
                 com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx);
         final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
-                com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms, mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null, mp.getString("geminiModel", null),
-                        new kotlin.jvm.functions.Function0<String>() {
-                            public String invoke() {
-                                NovaAccessibilityService svc = NovaAccessibilityService.instance;
-                                return svc == null ? null : svc.foregroundPackage();
-                            }
-                        }, llamaClient, com.builder.htmlapp.net.NovaNet.isOffline(ctx)),
-                new NovaUiController(ctx), 12);
+                localAgentClient, new NovaUiController(ctx), 12);
         // The verification of "done" is written to the same action log the tools write to.
         loop.setAudit(actionLog(ctx));
         final String[] out = new String[]{"لسه شغال"};
@@ -237,21 +225,11 @@ public class NovaCommands {
         if (NovaAccessibilityService.instance == null) {
             return "فعّل خدمة إمكانية الوصول لنوفا الأول من شاشة تحكم نوفا.";
         }
-        android.content.SharedPreferences mp = ctx.getSharedPreferences("nova_model", Context.MODE_PRIVATE);
-        com.builder.htmlapp.engine.ModelSettings ms = com.builder.htmlapp.engine.ModelSettings.fromValues(
-                mp.getString("provider", null), mp.getString("baseUrl", null),
-                mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
-                mp.getString("apiKey", null));
+        // Sub-agents inherit the same local-only model policy as /agent.
+        com.builder.htmlapp.engine.ModelClient localAgentClient =
+                com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx);
         com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
-                com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms, mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null, mp.getString("geminiModel", null),
-                        new kotlin.jvm.functions.Function0<String>() {
-                            public String invoke() {
-                                NovaAccessibilityService svc = NovaAccessibilityService.instance;
-                                return svc == null ? null : svc.foregroundPackage();
-                            }
-                        }, com.builder.htmlapp.engine.GgufBrainModelClient.forContext(ctx),
-                        com.builder.htmlapp.net.NovaNet.isOffline(ctx)),
-                new NovaUiController(ctx), 12);
+                localAgentClient, new NovaUiController(ctx), 12);
         loop.setAudit(actionLog(ctx));
         return loop.run(task, new kotlin.jvm.functions.Function1<String, kotlin.Unit>() {
             public kotlin.Unit invoke(String s) { return kotlin.Unit.INSTANCE; }
