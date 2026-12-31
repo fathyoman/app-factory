@@ -1,0 +1,33 @@
+{
+  "id": "AUTH-2026-12-31-voiceblock-set-setting",
+  "surfaces": [
+    "voice-engine",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "ai-agent/index.html": "8a305cfa19f068dca8653bcc28580ccf1da7a0e71dd8bde9c2ff735a8f5b0058"
+  },
+  "branch": "fix/voice-block-set-setting-20261231",
+  "head_sha": "af4123f80916473f1039e219b76127f495176d1a",
+  "base_sha": "af4123f80916473f1039e219b76127f495176d1a",
+  "reason": "سطر واحد في voiceBlock() جوه ai-agent/index.html: بدل ما البرومبت يسرد إعدادات الصوت بمفاتيح شاشة الإعدادات (aiVoicePick/aiRumble/geminiStyle/geminiKey/ElevenLabs)، بقى يقول إن الصوت بيتغيّر من الشات بأداة set_setting (setting=\"voice\"، value=\"list\" للعرض أو معرّف الصوت للاختيار) وإن سؤال زي «تعرف تغير الصوت؟» طلب يتنفّذ بالأداة مش شرح لدخول الإعدادات. نصي بحت: مفيش تغيير سلوك ولا صلاحيات ولا أداة جديدة؛ الفرق سطر واحد (+1/−1) والدالة والباقي زي ما هم. الملف 2125559 بايت وsha256 8a305cfa19f068dca8653bcc28580ccf1da7a0e71dd8bde9c2ff735a8f5b0058. node ai-agent/set-setting.test.mjs = 6/6، وci-preflight عدّى 5 من 6 والفاشل الوحيد كان بوابة الحارس على البصمة دي.",
+  "owner_authorization": "فا طلب إن نوفا تغيّر إعداداتها بنفسها والصوت أول حاجة (todo-01MB3XQ132X0KA9D76ETXJZTAW)، وشكا إن الرد لسه بيقول «من الإعدادات» (رسايل تيليجرام 319536037 و319536940). main أذن بالتعديل والرفع والدمج والنشر.",
+  "approval_message_id": "319536037",
+  "approval_message_ids": [
+    "319536037",
+    "319536940"
+  ],
+  "approval_channel": "telegram",
+  "approval_author": "Fa (+201061435100)",
+  "approval_message_ts": "",
+  "verification_note": "بصمة الملف (8a305cfa19f068dc…) وطوله (2125559 بايت) محسوبين من الملف على الفرع قبل الرفع، ومطابقين للبصمة اللي على الريموت بعد الرفع.",
+  "reviewed_by": "الوكيل (main) — بيان agent-01M84FS6Y3EX9VCAQAQFPQA829",
+  "reviewed_at": "2026-12-31T08:59:46+02:00",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approved_at": "2026-12-31T08:59:46+02:00",
+  "expires_at": "2027-01-30T08:59:46+02:00",
+  "guard": false
+}
