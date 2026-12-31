@@ -142,12 +142,22 @@ class LocalBrainManager(
     }
 
     /**
+     * «وقف» وصل قبل ما فيه محرك يوصله.
+     *
+     * التحميل البارد على الجهاز بياخد ثواني، والزرار بيبان في الوقت ده بالظبط، و`engine` مش
+     * بيتحط غير بعد ما التحميل يخلص. العلم ده في المدير عشان الإلغاء مايضيعش في النافذة دي.
+     */
+    @Volatile private var cancelRequested: Boolean = false
+
+    /**
      * «وقف»: بيقطع التوليد الجاري في المحرك الشغال.
      *
      * كان بيوقف انتظار الصفحة بس، والتوليد على الجهاز بيكمّل — ومع محرك LiteRT-LM مفيش حتى
      * تذكرة، فزرار «وقف» ماكانش بيلغي حاجة خالص (٣١ ديسمبر).
      */
     fun cancel() {
+        /* العلم في الحالتين: المحرك موجود (بيقطع الديكود) أو لسه بيحمّل (بيتفحص بعد التحميل). */
+        cancelRequested = true
         try { engine?.requestCancel() } catch (_: Throwable) { }
     }
 
@@ -255,18 +265,27 @@ class LocalBrainManager(
      * template applied (the Qwen tool loop builds the whole conversation itself).
      */
     fun generate(system: String?, prompt: String, onChunk: (String) -> Unit = {}, raw: Boolean = false): GenResult {
-        /* حدود الطلب: التصفير قبل التحميل، عشان إلغاء جاي أثناء التحميل مايتلغيش. */
-        try { engine?.beginRequest() } catch (_: Throwable) { }
+        /* حدود الطلب: التصفير قبل التحميل، عشان إلغاء جاي أثناء التحميل مايتلغيش.
+           وبشرط إن مفيش توليد شغال: طلب تاني بيبدأ والتوليد الأول لسه شغال كان بيصفّر العلمين
+           قبل ما `load()` ترد عليه BUSY، فالتوليد الأول لو اتقطع يقرا false ويرجّع نص مقطوع
+           كأنه رد كامل (٣١ ديسمبر). */
+        if (!isGenerating) {
+            cancelRequested = false
+            try { engine?.beginRequest() } catch (_: Throwable) { }
+        }
         val loaded = load()
         if (loaded is LoadResult.Failed) return GenResult.Failed(loaded.reason, loaded.kind)
+        /* إلغاء جه أثناء التحميل (المحرك ماكانش موجود عشان توصله): بيتقال هنا قبل أي توليد. */
+        if (cancelRequested) {
+            log.add("generation cancelled by the owner during load")
+            return GenResult.Failed("اتوقف.", FailureKind.ENGINE)
+        }
         /* The first-token clock below starts after load(). Keep the model-open time separately so
            firstResponseMs can include it on the first local answer instead of hiding that delay. */
         val loadMs = (loaded as? LoadResult.Ok)?.metrics?.loadMs ?: 0L
         val e: LlmEngine
         synchronized(lock) {
             e = engine ?: return GenResult.Failed("engine not available", FailureKind.ENGINE)
-            /* لو التحميل هو اللي فتح المحرك دلوقتي، التصفير لازم يتعمل على المحرك الجديد كمان. */
-            try { e.beginRequest() } catch (_: Throwable) { }
             if (generating) {
                 /* مهلة المحرك بتنهي **الانتظار**، مش النداء الأصلي. لو عدّت الميزانية + سماحية،
                    العامل علّق: بنقولها للمستخدم فورًا، من غير تحرير للحجز ومن غير نداء native تاني
