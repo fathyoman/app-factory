@@ -101,9 +101,46 @@ class GgufEngine(
          * two cores stay with the UI: a fully saturated phone is what makes a waiting screen feel
          * frozen. Eight cores give six, six give four, four give two.
          */
-        fun defaultThreads(): Int {
+        fun defaultThreads(): Int = bigCores(readMaxFreqs()) ?: allCoresMinusTwo()
+
+        /** The old rule, kept as the fallback when the phone will not say how its cores are grouped. */
+        fun allCoresMinusTwo(): Int {
             val cores = try { Runtime.getRuntime().availableProcessors() } catch (e: Throwable) { 4 }
             return (cores - 2).coerceIn(2, 6)
+        }
+
+        /**
+         * Cores in the fastest frequency cluster, or null when the phone does not publish two clusters.
+         *
+         * On a 2+6 phone (Helio G81-Ultra: 2×A75 + 6×A55) the old rule gave six threads, and six
+         * threads on six little cores is slower than two on the big ones: decoding a small model is
+         * bound by memory bandwidth per core, and the little cores stall the big ones. The clusters are
+         * read from the same files Android itself reads, and the answer is the size of the top cluster.
+         * A phone that reports one frequency for every core gets the old rule instead of a guess.
+         */
+        fun bigCores(freqs: List<Long>): Int? {
+            if (freqs.size < 2) return null
+            val top = freqs.maxOrNull() ?: return null
+            val grouped = freqs.distinct().size
+            if (grouped < 2) return null
+            val big = freqs.count { it == top }
+            if (big <= 0) return null
+            return big.coerceIn(1, 6)
+        }
+
+        /** The per-core maximum frequencies Android exposes, empty when they are not readable. */
+        fun readMaxFreqs(): List<Long> {
+            val out = ArrayList<Long>()
+            for (i in 0 until 32) {
+                try {
+                    val f = java.io.File("/sys/devices/system/cpu/cpu" + i + "/cpufreq/cpuinfo_max_freq")
+                    if (!f.canRead()) continue
+                    val v = f.readText().trim().toLongOrNull() ?: continue
+                    if (v > 0L) out.add(v)
+                } catch (_: Throwable) {
+                }
+            }
+            return out
         }
     }
 
