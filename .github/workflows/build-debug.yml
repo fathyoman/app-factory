@@ -154,7 +154,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           ram-size: 3072M
-          script: bash scripts/emu-nova.sh
+          script: bash scripts/emu-nova.sh && bash scripts/emu-llama.sh
       - name: OCR result in summary
         if: always()
         run: |
