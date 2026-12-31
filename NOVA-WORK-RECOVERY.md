@@ -27,7 +27,7 @@ Updated: 2026-12-29
 - Screen vision is a per-step screenshot sent to the eligible model, not continuous video streaming.
 - Accessibility must be enabled by the user and the target app must be in Nova Control's allowlist.
 - Sensitive actions (money, security, deletion, sending, password entry, and commitment controls) remain gated; this work does not bypass Android permissions or confirmations.
-- مسار `ToolLoop` (موديل غير GGUF): أداة «إرسال» ممكن تتنفّذ أكتر من مرة في طلب واحد لو الموديل كرر النداء. الحماية مفقودة لأن الإصلاح محتاج تعديل `ToolLoop.kt` وهو سطح محمي (`android-tools`). المسار المحلي `QwenToolLoop` محمي بمنع التكرار.
+- مسار `ToolLoop` (موديل غير GGUF): أدواته `time` و`web_fetch` بس — مفيش أدوات بتغيّر حاجة عليه، فمفيش خطر إرسال مكرر. `ToolLoop.kt` سطح محمي (`android-tools`) ومفيهوش منع تكرار عام؛ **لو اتضافت أداة بتغيّر حاجة للمسار ده بعدين، منع التكرار لازم يتضاف في `ToolLoop.kt` نفسه بإذن AUTH قبل ما الأداة تشتغل.** المسار المحلي `QwenToolLoop` محمي بمنع التكرار جواه.
 - إشعار موافقة الأداة بيستخدم `NOTIFICATION_ID` واحد (7105): سؤالين متزامنين بيمسحوا إشعار بعض. واحد في المرة كفاية للاستخدام العادي، لكن مش مضمون لو أكتر من محادثة سألت في نفس اللحظة.
 
 ## Verification still required on the synchronized head
