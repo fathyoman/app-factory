@@ -47,9 +47,9 @@
   - أزرار: حفظ التوكن، تشيك على آخر نسخة، حمّل وثبّت مباشرة، افتح التحميل، rgBtn، offChkBtn، offSetBtn، diagBigBtn، rumbleBtn، arzSpeedBtn، arzVoiceBtn، ctrBtn، ctrExpBtn، ابعتلي رسالة تجربة، اختبر اتصال السيرفر، جرّب رد، اختبار المفتاح، glBtn، سجل التشخيص، offBtn، offChatBtn، liveTr، جرّب، go، تصدير
 - **القائمة الجانبية** (drawer) — ai-agent/index.html:4395
   - أزرار: إغلاق، + محادثة جديدة، إغلاق، nvNavChats، nvNavBooks، nvNavTools
-- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14505
+- **شاشة الكاميرا** (camVid) — ai-agent/index.html:14510
   - أزرار: صوّر، attachThumbX، dockMute، dockEnd، modeChip، nvModelPill، attachBtn، camBtn، studyBtn، novaLiveBtn، micBtn، sendBtn، إرفاق ملف، وضع المذاكرة، liveEnd، liveMute
-- **الشاشة الحية** (live) — ai-agent/index.html:17501
+- **الشاشة الحية** (live) — ai-agent/index.html:17506
   - أزرار: جرّب تاني، ألغي، '+(chosen?'شغال — ده المختار':'شغّل ده')+'، احذف، نزّل '+r.sizeLabel+'، نزّل '+r.sizeLabel+'، '+(v===1?'مقفولة (1.0)':String(v))+'، آخر '+n+' توكن، \u0644\u0623، خيارات المطور، وصّل نوفا بالموبايل، الإشعارات، اتصل، القدرات، افحص الصوت، nvStopTurnBtn
 - **الشاشة الرئيسية** (main) — أول الصفحة
   - أزرار: menu، nvKeyChip، offChip، voiceBtn، gear، رجوع، proBtn، حفظ، الإعدادات، رجوع، رجوع، toolDel، رجوع، حفظ، رجوع، seeBtn، nvNavHome، كاميرا، الموديل، liveSet، رجوع، الأدوات، رجّع، امسح، رجوع، مسح، قفل، امسح، امسح
