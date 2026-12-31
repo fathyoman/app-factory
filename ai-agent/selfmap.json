@@ -3461,8 +3461,6 @@
       "ar": "الرؤية",
       "methods": [
         "statusJson",
-        "modelState",
-        "modelStart",
         "readStart",
         "readPoll"
       ],
