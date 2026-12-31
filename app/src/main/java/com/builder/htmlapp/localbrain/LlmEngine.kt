@@ -35,6 +35,17 @@ interface LlmEngine {
 }
 
 /**
+ * An engine that can say how long opening the model took, in the two steps that cost anything:
+ * verifying the file, mapping the weights, creating the context. [openTimings] returns
+ * [verifyMs, loadMs, ctxMs], or null when the model has not been opened yet — never zeros pretending
+ * to be measurements.
+ */
+interface OpenTimingReporter { fun openTimings(): LongArray? }
+
+/** An engine that can say how many tokens the tokenizer produced for the last prompt. */
+interface PromptTokenReporter { fun promptTokens(): Int }
+
+/**
  * LiteRT-LM 0.18.1 (Kotlin API): Engine, Conversation, MessageCallback.
  *
  * The pinned model is Qwen3-1.7B 4-bit. Its model card says the GPU path is the fast one and the CPU
