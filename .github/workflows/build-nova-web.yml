@@ -182,7 +182,7 @@ jobs:
           meta = dict(prior)
           meta.update({"ver": ver, "base": base, "minNative": mn})
           h = '<!--NOVA-BUILD vc=%d-->\n' % base + h + '\n<!--NOVA-OTA ' + json.dumps(meta, ensure_ascii=False) + '-->\n'
-          assert len(re.findall(r'<!--NOVA-OTA ', h)) == 1, 'the bundle must carry exactly one NOVA-OTA marker'
+          assert len(re.findall(r'<!--NOVA-OTA (\{[^}]*\})-->', h)) == 1, 'the bundle must carry exactly one NOVA-OTA marker'
           open('out/nova-web.html', 'w', encoding='utf-8').write(h)
           open(os.environ['GITHUB_ENV'], 'a').write('ONAME=Nova-web-v%d-b%d-m%d\n' % (ver, base, mn))
           print('bundle', len(h), ver, base, mn)
