@@ -253,6 +253,7 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
         if (!trusted.ok()) return ""
         val s = session.trim()
         if (s.isEmpty()) return "{\"session\":\"\"}"
+        var superseded = false
         synchronized(jobLock) {
             if (s == pageSession) return "{\"session\":" + JSONObject.quote(s) + ",\"same\":true}"
             pageSession = s
@@ -263,8 +264,15 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
                 supersededJobs.incrementAndGet()
                 jobResult = "{\"ok\":false,\"kind\":\"SUPERSEDED\",\"reason\":" +
                     JSONObject.quote("the page reloaded, so this answer belongs to a page that is gone") + "}"
-                try { GgufBrain.cancelGeneration() } catch (_: Throwable) {}
+                superseded = true
             }
+        }
+        /* القطع برّه القفل: `cancelProcess` ممكن تمسك لحد ما الديكود يقف، والقفل ده هو اللي
+           الزرار مستني عليه. */
+        if (superseded) {
+            try { GgufBrain.cancelGeneration() } catch (_: Throwable) {}
+            /* والمحرك الشغال نفسه: مع LiteRT-LM مفيش تذكرة، فده اللي بيقطع فعلًا. */
+            try { currentManager()?.cancel() } catch (_: Throwable) {}
         }
         return "{\"session\":" + JSONObject.quote(s) + "}"
     }
@@ -301,26 +309,31 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
     fun jobAbandon(id: Int): String =
         if (!trusted.ok()) "" else "{\"abandoned\":" + abandonJob(id) + "}"
 
-    private fun abandonJob(id: Int): Boolean = synchronized(jobLock) {
-        when {
-            id != jobId || jobDone -> false
-            else -> {
-                jobAbandoned = true
-                abandonedJobs.incrementAndGet()
-                /* «إيقاف» معناها إلغاء الطلب نفسه، مش بس وقف انتظار الصفحة: التذكرة بتتحرك،
-                   فالمحرك بيرفض يبدأ شغل جديد لصالح طلب اتسحب. اللي مش بيحصل: الديكود الجاري
-                   ما بيتقطعش — JniLlamaEngine.generate نداء JNI واحد بيرجع الرد كله، فالسؤال
-                   اللي بعده بيستنى سقف ١٥٠٠ مللي وبعدها بيرد busy بالسبب. */
-                try { GgufBrain.cancelGeneration() } catch (_: Throwable) {}
-                /* Same move as retiring a stale job: the bookkeeping frees the slot and the generation
-                   counter drops whatever this job produces later. */
-                jobGen++
-                jobDone = true
-                jobResult = "{\"ok\":false,\"kind\":\"ABANDONED\",\"reason\":" +
-                    JSONObject.quote("the page stopped waiting for this answer") + "}"
-                true
+    private fun abandonJob(id: Int): Boolean {
+        val stopped = synchronized(jobLock) {
+            when {
+                id != jobId || jobDone -> false
+                else -> {
+                    jobAbandoned = true
+                    abandonedJobs.incrementAndGet()
+                    /* Same move as retiring a stale job: the bookkeeping frees the slot and the
+                       generation counter drops whatever this job produces later. */
+                    jobGen++
+                    jobDone = true
+                    jobResult = "{\"ok\":false,\"kind\":\"ABANDONED\",\"reason\":" +
+                        JSONObject.quote("the page stopped waiting for this answer") + "}"
+                    true
+                }
             }
         }
+        /* «إيقاف» معناها إلغاء الطلب نفسه، والقطع برّه القفل: `cancelProcess` ممكن تمسك لحد ما
+           الديكود يقف، والقفل ده هو اللي الزرار مستني عليه. التذكرة بتحرّك على الكوتلن،
+           وLiteRT-LM بيتقطع من `cancelProcess` بتاعته. */
+        if (stopped) {
+            try { GgufBrain.cancelGeneration() } catch (_: Throwable) {}
+            try { currentManager()?.cancel() } catch (_: Throwable) {}
+        }
+        return stopped
     }
 
     /** Which job is running, for the page's diagnostic strip. Empty when nothing runs. */

@@ -141,6 +141,16 @@ class LocalBrainManager(
         return (onDisk * 11L / 10L) + RAM_HEADROOM_BYTES
     }
 
+    /**
+     * «وقف»: بيقطع التوليد الجاري في المحرك الشغال.
+     *
+     * كان بيوقف انتظار الصفحة بس، والتوليد على الجهاز بيكمّل — ومع محرك LiteRT-LM مفيش حتى
+     * تذكرة، فزرار «وقف» ماكانش بيلغي حاجة خالص (٣١ ديسمبر).
+     */
+    fun cancel() {
+        try { engine?.requestCancel() } catch (_: Throwable) { }
+    }
+
     fun backendInUse(): String = when (val e = engine) {
         is LiteRtLmEngine -> e.backendInUse
         is GgufEngine -> e.backendInUse
@@ -245,6 +255,8 @@ class LocalBrainManager(
      * template applied (the Qwen tool loop builds the whole conversation itself).
      */
     fun generate(system: String?, prompt: String, onChunk: (String) -> Unit = {}, raw: Boolean = false): GenResult {
+        /* حدود الطلب: التصفير قبل التحميل، عشان إلغاء جاي أثناء التحميل مايتلغيش. */
+        try { engine?.beginRequest() } catch (_: Throwable) { }
         val loaded = load()
         if (loaded is LoadResult.Failed) return GenResult.Failed(loaded.reason, loaded.kind)
         /* The first-token clock below starts after load(). Keep the model-open time separately so
@@ -253,6 +265,8 @@ class LocalBrainManager(
         val e: LlmEngine
         synchronized(lock) {
             e = engine ?: return GenResult.Failed("engine not available", FailureKind.ENGINE)
+            /* لو التحميل هو اللي فتح المحرك دلوقتي، التصفير لازم يتعمل على المحرك الجديد كمان. */
+            try { e.beginRequest() } catch (_: Throwable) { }
             if (generating) {
                 /* مهلة المحرك بتنهي **الانتظار**، مش النداء الأصلي. لو عدّت الميزانية + سماحية،
                    العامل علّق: بنقولها للمستخدم فورًا، من غير تحرير للحجز ومن غير نداء native تاني
@@ -301,6 +315,10 @@ class LocalBrainManager(
         } catch (t: OutOfMemoryError) {
             synchronized(lock) { closeQuietly(engine); engine = null; fail("out of memory while generating", FailureKind.OUT_OF_MEMORY) }
             return GenResult.Failed("out of memory while generating", FailureKind.OUT_OF_MEMORY)
+        } catch (c: EngineCancelled) {
+            /* «وقف» فعل صاحبه، مش عطل: من غير عدّاد أعطال، ومن غير أرقام داخلية في وشه. */
+            log.add("generation cancelled by the owner")
+            return GenResult.Failed("اتوقف.", FailureKind.ENGINE)
         } catch (t: Throwable) {
             /* The numbers a failure has to carry: how long the prompt was, the budget the engine
                was given, and which manager and state answered. Without them the only record of a

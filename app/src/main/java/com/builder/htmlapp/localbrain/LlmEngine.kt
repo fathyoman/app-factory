@@ -32,7 +32,27 @@ interface LlmEngine {
      * owns the whole text (the Qwen tool loop) can only run on the llama.cpp engine.
      */
     fun generateRaw(prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String? = null
+
+    /**
+     * «وقف» من صاحب الجهاز: بيقطع التوليد الجاري في المحرك ده.
+     *
+     * الافتراضي فاضي: محرك مابيعرفش يتقطع بيقول كده بدل ما يدّعي. اللي بيقطعه بيرمي
+     * [EngineCancelled] من [generate]، فالنتيجة تبقى فشل معلن مش رد ناقص بيتقدّم كأنه كامل.
+     */
+    fun requestCancel() {}
+
+    /**
+     * حدود طلب جديد: أي إلغاء قديم بيتصفّر **قبل** أي تحميل أو توليد.
+     *
+     * التصفير مكانه هنا مش جوّه `generate`: المدير بينادي `load()` الأول، والتحميل على الجهاز
+     * بياخد ثواني والزرار بيبان في الوقت ده بالظبط. تصفير جوّه `generate` كان بيمسح إلغاء جاي
+     * أثناء التحميل، فالتوليد يكمل وياخد حجز، والسؤال اللي بعده يرد «busy» (٣١ ديسمبر).
+     */
+    fun beginRequest() {}
 }
+
+/** التوليد اتقطع بأمر صاحبه. مش عطل: الرسالة اللي بتوصل للمستخدم بتقول «اتوقف»، مش «فشل». */
+class EngineCancelled(message: String) : IllegalStateException(message)
 
 /**
  * LiteRT-LM 0.18.1 (Kotlin API): Engine, Conversation, MessageCallback.
@@ -80,13 +100,30 @@ class LiteRtLmEngine : LlmEngine {
         else ConversationConfig(systemInstruction = Contents.of(system), extraContext = noThinking)
     }
 
+    /** المحادثة اللي بتولّد دلوقتي: «وقف» بيوصلها من برّه. */
+    @Volatile private var active: Conversation? = null
+    @Volatile private var cancelRequested: Boolean = false
+
+    override fun requestCancel() {
+        cancelRequested = true
+        try { active?.cancelProcess() } catch (_: Throwable) {}
+    }
+
+    override fun beginRequest() {
+        cancelRequested = false
+    }
+
     override fun generate(system: String?, prompt: String, timeoutMs: Long, onChunk: (String) -> Unit): String {
         val e = engine ?: throw IllegalStateException("engine not loaded")
         val conv = e.createConversation(conversationConfig(system))
         try {
             val sb = StringBuilder()
             val latch = CountDownLatch(1)
-            var failure: Throwable? = null
+            /* الخطأ بيتكتب على خيط الـcallback وبيتقرا على خيط النداء: مرجع ذرّي، مش متغيّر عادي. */
+            val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+            active = conv
+            /* إلغاء جه أثناء التحميل: بيتقال هنا قبل ما أي توكن يتولد. */
+            if (cancelRequested) throw EngineCancelled("generation stopped by the owner")
             conv.sendMessageAsync(Message.user(prompt), object : MessageCallback {
                 override fun onMessage(message: Message) {
                     val piece = message.contents.contents
@@ -98,15 +135,18 @@ class LiteRtLmEngine : LlmEngine {
                     }
                 }
                 override fun onDone() { latch.countDown() }
-                override fun onError(throwable: Throwable) { failure = throwable; latch.countDown() }
+                override fun onError(throwable: Throwable) { failure.set(throwable); latch.countDown() }
             })
             if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
                 try { conv.cancelProcess() } catch (_: Throwable) {}
                 throw TimeoutException("generation timed out after $timeoutMs ms")
             }
-            failure?.let { throw it }
+            failure.get()?.let { throw it }
+            /* الإلغاء بيرمي: النص المقطوع مايتقدّمش كرد كامل، والمدير بيحوّله لفشل معلن. */
+            if (cancelRequested) throw EngineCancelled("generation stopped by the owner")
             return synchronized(sb) { sb.toString() }
         } finally {
+            active = null
             try { conv.close() } catch (_: Throwable) {}
         }
     }
