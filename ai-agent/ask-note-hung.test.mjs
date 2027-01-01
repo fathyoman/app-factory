@@ -1,6 +1,6 @@
 /* ٣١ ديسمبر: عيبين في الصفحة اللي نزلت في d69e8b10.
- * ١) nvAskText كانت بتكتب window.__nvAskNote وهي بترجع نص، وبتتنادى كمان وهي بتبني تاريخ
- *    البرومبت — فالعلم كان بيتلوّث برسالة قديمة.
+ * ١) nvAskText كانت بتكتب window.__nvAskNote وبتتنادى كمان وهي بتبني تاريخ البرومبت — فالعلم
+ *    كان بيتلوّث برسالة قديمة. الإصلاح: إعادة حسابه في offlineJob من نص الطلب بعد بناء البرومبت.
  * ٢) window.__nvHung عمره عمر الصفحة وبيتخزّن فيه عدّاد ثواني الطلب الحالي، فبعد طلب علّق
  *    التنبيه كان يظهر فورًا في الطلب اللي بعده بقيمة قديمة.
  *   node ai-agent/ask-note-hung.test.mjs
@@ -25,7 +25,9 @@ vm.createContext(box);
 vm.runInContext(page.slice(start, endAt) + '\nthis.nvAskText=nvAskText;this.nvAskNote=nvAskNote;', box);
 const out = box.nvAskText('ا'.repeat(1300));
 check(typeof out === 'string' && out.length === 1300, 'nvAskText بترجع النص كامل تحت السقف');
-check(box.window.__nvAskNote === undefined, 'nvAskText مابتكتبش على window.__nvAskNote (بترجع نص بس)');
+/* ١ يناير: nvAskText بتكتب العلم زي عقدها الأصلي — التلوّث بيتصلح في offlineJob بإعادة الحساب
+   من نص الطلب بعد بناء البرومبت، مش بشيل الكتابة (شيلها كسر ٣ تستات في local-prompt-text). */
+check(box.window.__nvAskNote === 'slow', 'nvAskText بتكتب العلم زي عقدها الأصلي (١٣٠٠ → slow)');
 check(box.nvAskNote(1300) === 'slow', 'nvAskNote لسه بتصنّف السؤال الطويل (slow)');
 
 const oj = page.indexOf('function offlineJob(');

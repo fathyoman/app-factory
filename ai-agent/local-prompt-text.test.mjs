@@ -70,8 +70,10 @@ test('نص فاضي أو null مايكسرش', () => {
   assert.equal(nvAskNote(0), '');
 });
 
+/* ١ يناير: التاريخ بياخد نسخة ٢٠٠ حرف عمدًا عشان السؤال ما يتبعتش مرتين في البرومبت (مرة في
+   الـsystem ومرة في `text`)؛ السؤال الكامل بيتبعت في `text`. العقد القديم كان بيبعته مرتين. */
 test('الصفحة بتستخدم nvAskText للسؤال في المسارين', () => {
-  assert.ok(html.includes("turn='فتحي: '+nvAskText(HIST[ui].text)"), 'السؤال القصير مش كامل');
+  assert.ok(html.includes("turn='فتحي: '+nvModelText(HIST[ui].text,200)"), 'نسخة التاريخ من السؤال لازم تكون ٢٠٠ حرف');
   assert.ok(html.includes("(m.role==='user'?nvAskText(m.text):nvModelText(m.text,300))"), 'المسار الطويل لسه بيقطع السؤال');
   assert.ok(!html.includes("String(HIST[ui].text).replace(/\\s+/g,' ').slice(0,200)"), 'القطع القديم لسه موجود');
 });
