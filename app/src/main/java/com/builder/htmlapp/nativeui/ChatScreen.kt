@@ -46,6 +46,9 @@ class ChatScreen(
     private lateinit var statusLine: TextView
     private lateinit var cardBar: LinearLayout
     private var saveWarned = false
+
+    /** فيه طلب بيتنفّذ دلوقت على خيط خلفية — دوسة تانية مابتضاعفش التنفيذ. */
+    private var working = false
     private var bubble: TextView? = null
     private val pending = StringBuilder()
     private var lastPaint = 0L
@@ -236,16 +239,36 @@ class ChatScreen(
         scrollBottom()
     }
 
+    /**
+     * الموافقة بتتنفّذ على خيط خلفية.
+     *
+     * العيب القديم: التنفيذ كان على خيط الواجهة، و`connect_phone` بيلف ٢٥ ثانية `Thread.sleep` —
+     * يعني «التطبيق مش بيستجيب». والكارت بيقول «بشتغل…» لحد ما التنفيذ يرجع.
+     */
     private fun onCardApprove(id: String) {
-        val result = PendingActions.approve(id, System.currentTimeMillis())
+        if (working) return
+        working = true
         refreshCard()
-        if (result == null) {
-            addBubble("الطلب ده مش موجود — يمكن اتلغى أو استنى كتير.", mine = false, failed = true)
-            return
-        }
-        val (ok, text) = result
-        addBubble(text, mine = false, failed = !ok)
-        save(session.addNova(text, failed = !ok))
+        statusLine.text = "بشتغل على الطلب…"
+        Thread {
+            val result = try {
+                PendingActions.approve(id, System.currentTimeMillis())
+            } catch (t: Throwable) {
+                null
+            }
+            act.runOnUiThread {
+                working = false
+                refreshCard()
+                try { refreshStatus() } catch (t: Throwable) { }
+                if (result == null) {
+                    addBubble("الطلب ده مش موجود — يمكن اتلغى أو استنى كتير.", mine = false, failed = true)
+                    return@runOnUiThread
+                }
+                val (ok, text) = result
+                addBubble(text, mine = false, failed = !ok)
+                save(session.addNova(text, failed = !ok))
+            }
+        }.start()
     }
 
     private fun onCardCancel(id: String) {
