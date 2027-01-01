@@ -1,0 +1,130 @@
+package com.builder.htmlapp.nativeui
+
+import android.content.Context
+
+/**
+ * تشغيل [ScreenTask] على الموبايل: الحلقة بتشتغل في الخلفية على خيط لوحده،
+ * والتقرير بيتحفظ وبيروح للشات.
+ *
+ * ليه في الخلفية: الموافقة على الكارت بتحصل على خيط الواجهة، ومهمة بتاخد لحد ٩٠ ثانية
+ * مينفعش تجمّد الشاشة.
+ */
+object ScreenTaskRunner : NativeTaskSkills.Tasks {
+
+    /** اللي بيستقبل التقرير (شاشة الشات بتحطها). */
+    @Volatile
+    var onReport: ((String) -> Unit)? = null
+
+    private const val PREFS = "nova_screen_task"
+    private const val KEY_LAST = "last_report"
+
+    /** السياق بيدخل من الشات مرة واحدة عند الفتح. */
+    @Volatile private var app: Context? = null
+
+    fun attach(ctx: Context) {
+        app = ctx.applicationContext
+    }
+
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-screen-task").apply { isDaemon = true }
+    }
+
+    @Volatile private var running = false
+    @Volatile private var lastReport: String? = null
+
+    private fun screen(): AndroidScreen = AndroidScreen()
+
+    override fun available(): Boolean = try { screen().available() } catch (t: Throwable) { false }
+
+    override fun busy(): Boolean = running
+
+    override fun last(): String? = lastReport ?: readPref()
+
+    private fun readPref(): String? {
+        return try {
+            val ctx = app ?: return null
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LAST, null)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    private fun savePref(text: String) {
+        try {
+            val ctx = app ?: return
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST, text).apply()
+        } catch (t: Throwable) {
+            /* الحفظ في الملف مش شرط: التقرير بيتبعت للشات برضه، ومابنطمّنش على حاجة ماحصلتش. */
+        }
+    }
+
+    /**
+     * بتبدأ المهمة في الخلفية. [generate] هو نفس مولّد الموديل اللي الشات بيستخدمه.
+     * بترجّع اللي فا بيشوفه على طول — مش التقرير.
+     */
+    fun startWith(goal: String, generate: (String) -> String): String {
+        if (running) return "فيه مهمة شغالة بالفعل — استنى لما تخلص."
+        running = true
+        val host = AndroidHost(screen())
+        worker.execute {
+            val outcome = try {
+                ScreenTask.run(goal, host) { seen, history -> generate(prompt(goal, seen, history)) }
+            } catch (t: Throwable) {
+                ScreenTask.Outcome(
+                    goal = goal,
+                    done = false,
+                    stoppedBy = "الحلقة وقعت قبل ما تخلص (" + (t.message ?: t.javaClass.simpleName) + ")",
+                    lines = emptyList(),
+                    modelClaimedDone = false,
+                    elapsedMs = 0L
+                )
+            }
+            val text = try { ScreenTask.report(outcome) } catch (t: Throwable) { "خلصت المهمة، والتقرير ماقدرتش أبنيه." }
+            lastReport = text
+            savePref(text)
+            running = false
+            try { onReport?.invoke(text) } catch (t: Throwable) { }
+        }
+        return "بدأت المهمة على الشاشة: " + goal + "\nهشتغل لحد " + ScreenTask.MAX_STEPS +
+            " خطوة أو " + (ScreenTask.MAX_MS / 1000) + " ثانية، وهوقف لو ظهرت أي شاشة خطر. " +
+            "التقرير هيجيلك هنا لما أخلص."
+    }
+
+    /** برومبت الخطوة الواحدة: صيغة مغلقة، مفيش كلام حر. */
+    fun prompt(goal: String, seen: String, history: List<String>): String {
+        val sb = StringBuilder()
+        sb.append("أنت بتنفّذ مهمة على شاشة أندرويد. الهدف: ").append(goal).append("\n\n")
+        sb.append("اللي على الشاشة دلوقت (مرقّم):\n").append(seen).append("\n\n")
+        if (history.isNotEmpty()) {
+            sb.append("اللي عملته قبل كده:\n")
+            for (h in history) sb.append("- ").append(h).append("\n")
+            sb.append("\n")
+        }
+        sb.append("رد بسطر واحد من دول بالظبط، من غير أي كلام تاني:\n")
+        sb.append("TAP رقم        — تدوس على عنصر من اللي فوق\n")
+        sb.append("TYPE معرّف الحقل|النص — تكتب في حقل\n")
+        sb.append("SCROLL         — تنزّل الشاشة\n")
+        sb.append("BACK           — ترجع لورا\n")
+        sb.append("DONE           — الهدف اتحقق\n")
+        sb.append("STOP السبب     — مستحيل أكمل، والسبب بالعربي\n")
+        return sb.toString()
+    }
+
+    /** [ScreenTask.Host] فوق خدمة الشاشة. */
+    private class AndroidHost(private val s: AndroidScreen) : ScreenTask.Host {
+        override fun read(): String? = s.read()
+        override fun version(): Long = s.version()
+        override fun tap(index: Int, version: Long): Boolean = s.tap(index, version)
+        override fun type(field: String, value: String): String? = s.typeInto(field, value)
+        override fun scroll(): Boolean = s.scroll()
+        override fun back(): Boolean = s.back()
+        override fun now(): Long = System.currentTimeMillis()
+    }
+
+    /* ---- NativeTaskSkills.Tasks ---- */
+
+    override fun start(goal: String): String = startWith(goal) { p ->
+        val ctx = app ?: throw IllegalStateException("مفيش سياق للتطبيق")
+        NativeAgent.generateForScreenTask(ctx, p)
+    }
+}
