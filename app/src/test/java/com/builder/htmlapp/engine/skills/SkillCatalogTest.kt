@@ -229,4 +229,31 @@ class SkillCatalogTest {
             filesText = { null },
             today = { now }
         )
+
+    /**
+     * كتالوج عمره طويل (زي اللي MainActivity بيمسكها للعملية كلها) لازم يحس بمهارة اتثبتت من
+     * حزمة. قبل العدّاد ده، المهارة كانت بتتكتب على الجهاز وتفضل مستخبية لحد ما التطبيق يتقفل —
+     * وده اللي «يشتغل فورًا من غير إعادة تشغيل» ممنوع يكون.
+     */
+    @Test
+    fun aLongLivedCatalogSeesAPackInstallWithoutARestart() {
+        val assetIndex = "linksafe\tفحص لينك\tيبعت لينك ويسأل هو آمن\t\t\t1\t2026-12-10\tbuiltin\tsafe\tlinksafe.md"
+        val assetBody = mapOf("skills/linksafe.md" to "افتح اللينك واقرا العنوان.")
+        val files = HashMap<String, String>()
+        val c = SkillCatalog(
+            assetText = { name -> if (name == "skills/index.tsv") assetIndex else assetBody[name] },
+            filesText = { name -> files[name] }
+        )
+        assertEquals(1, c.rows().size)
+
+        /* الحزمة بتنزّل مهارة جديدة في مجلد المهارات. */
+        files["index.tsv"] = "mine-x\tجديدة\tلما أحتاجها\t\t\t1\t2027-01-01\tmine\tsafe\tmine-x.md"
+        files["mine-x.md"] = "نص المهارة الجديدة."
+        assertEquals("الكتالوج القديم لسه بيقرا من الكاش", 1, c.rows().size)
+
+        /* إشارة التثبيت: أي كتالوج في الرام يعيد القراءة. */
+        SkillCatalog.invalidateAll()
+        assertEquals(2, c.rows().size)
+        assertTrue(c.rows().any { it.id == "mine-x" })
+    }
 }

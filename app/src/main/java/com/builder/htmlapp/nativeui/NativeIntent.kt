@@ -6,7 +6,9 @@ enum class NativeTool {
     STATUS, TIME, BATTERY, STORAGE, RAM, MEMORY,
     /* دول للموديل بس: محتاجة وسايط، والطلب العادي مش بيوصفها. */
     CALC, STATS, MONTE_CARLO, REDACT, SECRET_SCAN, COMPARE, LINK_CHECK, DEVICE_INFO,
-    CAPABILITIES, CHECK_ENGINE, DAY_DIGEST, STORAGE_SCAN, LIST_APPS
+    CAPABILITIES, CHECK_ENGINE, DAY_DIGEST, STORAGE_SCAN, LIST_APPS,
+    /* تنزيل حزمة من السجل: بيتنادى من الأمر الحتمي («نزّل مهارة كذا»)، مش من الموديل. */
+    INSTALL_PACK
 }
 
 /**
@@ -37,6 +39,11 @@ object NativeIntent {
     private val memory = listOf(
         "فاكر", "افتكر", "فاكره", "قلتلك", "قولتلي", "اتكلمنا", "كلمتك", "قبل كده", "امبارح"
     )
+
+    /* تنزيل حزمة: فعل تنزيل + كلمة حزمة، والاتنين لازم يكونوا كلمات. «حمّل» لوحدها مش كفاية
+       (حمّل الصفحة)، و«مهارة» لوحدها مش كفاية (عايز أتعلم مهارة). */
+    private val installVerbs = listOf("نزل", "نزللي", "نزلي", "حمل", "حمللي", "ثبت", "ثبتلي", "install")
+    private val packWords = listOf("مهاره", "مهارات", "حزمه", "حزم", "ثيم", "ثيمات", "باكدج", "pack")
 
     /** تشكيل بيتشال، الهمزات والياء والتاء بتتوحّد، والأرقام العربية بتتحوّل لأرقام عادية. */
     fun norm(text: String): String {
@@ -73,6 +80,8 @@ object NativeIntent {
         if (raw.isEmpty() || raw.length > MAX_COMMAND_CHARS) return null
         val t = norm(raw)
         if (t.isEmpty()) return null
+        /* التنزيل أمر مش سؤال، فبيتفحص قبل شرط السؤال. */
+        if (installRequest(t) != null) return NativeTool.INSTALL_PACK
         if (!questionish(t)) return null
 
         fun hit(words: List<String>) = words.any { hasWord(t, it) }
@@ -84,6 +93,34 @@ object NativeIntent {
         if (hit(ram)) return NativeTool.RAM
         if (hit(memory)) return NativeTool.MEMORY
         return null
+    }
+
+    /**
+     * اسم الحزمة المطلوب تنزيلها من كلام عادي، أو null لو الكلام مش طلب تنزيل.
+     *
+     * «نزّل مهارة أوراد» → «اوراد» · «نزّل الحزمة بتاعة الأوراد» → «اوراد» · «نزّل مهارة» →
+     * "" (طلب تنزيل من غير اسم، والرد بيسأل عن الاسم). النص بيرجع **مُنظَّم** (بعد [norm])،
+     * عشان البحث في السجل يبقى على نفس الشكل.
+     */
+    fun installRequest(text: String): String? {
+        val t = norm(text)
+        if (t.isEmpty()) return null
+        /* «ال» بتلزق في الكلمة العربية، فـ«الحزمة» لازم تتقري كلمة «حزمة». */
+        fun hit(words: List<String>) = words.any { hasWord(t, it) || hasWord(t, "ال" + it) }
+        val verb = installVerbs.firstOrNull { hasWord(t, it) || hasWord(t, "ال" + it) } ?: return null
+        val packWord = packWords.firstOrNull { hasWord(t, it) || hasWord(t, "ال" + it) } ?: return null
+        val at = t.indexOf(packWord)
+        if (at < 0) return null
+        /* الاسم هو اللي بعد كلمة الحزمة، ولو مفيش بعدها يبقى اللي قبلها. */
+        val afterWord = t.substring(at + packWord.length)
+        val beforeWord = t.substring(0, at)
+        var name = afterWord.ifBlank { beforeWord }
+        for (noise in listOf("من", "بتاع", "بتاعه", "بتاعت", "الجديده", "الجديد", "دلوقتي", "لو سمحت")) {
+            name = name.replace(Regex("(^|\\s)" + Regex.escape(noise) + "($|\\s)"), " ")
+        }
+        name = name.replace(verb, " ")
+        name = name.replace(Regex("(^|\\s)ال"), " ")
+        return name.replace(Regex("\\s+"), " ").trim()
     }
 
     private val questionWords = listOf(
