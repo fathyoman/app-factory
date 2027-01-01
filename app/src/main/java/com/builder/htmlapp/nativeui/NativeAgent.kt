@@ -71,7 +71,9 @@ object NativeAgent {
             /* الملفات مسارها مختلف (مجلد التنزيلات)، فبتتجمع مع أدوات المخزن مش جواه. */
             storeTools +
                 NativeFileSkills.build(true, AndroidDownloads(app)) +
-                NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() }
+                NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() } +
+                NativeDeviceSkills.build(true, AndroidUi(app)) +
+                NativeThinkSkills.build(true, store) { System.currentTimeMillis() }
         }
     } catch (t: Throwable) {
         emptyList()
