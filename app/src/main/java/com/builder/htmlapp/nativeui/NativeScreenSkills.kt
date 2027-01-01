@@ -20,6 +20,7 @@ object NativeScreenSkills {
     const val ARG_FIELD = "field"
     const val ARG_VALUE = "value"
     const val ARG_TEXT = "text"
+    const val ARG_FIELDS = "fields"
 
     /** اللي الأداة محتاجاه من خدمة الشاشة. */
     interface Screen {
@@ -37,11 +38,24 @@ object NativeScreenSkills {
         fun typeInto(field: String, value: String): String?
 
         fun fields(): String?
+
+        /** بيمرّر الشاشة لتحت. */
+        fun scroll(): Boolean
+
+        /** بيرجع لورا. */
+        fun back(): Boolean
     }
 
     fun build(enabled: Boolean, screen: Screen?, now: () -> Long): List<ToolSkill> {
         if (!enabled || screen == null) return emptyList()
-        return listOf(inspect(screen), tapTool(screen, now), typeTool(screen, now))
+        return listOf(
+            inspect(screen),
+            tapTool(screen, now),
+            typeTool(screen, now),
+            fillTool(screen, now),
+            scrollTool(screen, now),
+            backTool(screen, now)
+        )
     }
 
     fun ids(enabled: Boolean, screen: Screen?): List<String> = build(enabled, screen) { 0L }.map { it.id }
@@ -103,6 +117,70 @@ object NativeScreenSkills {
             }
         }
         true to askFor(card, "أكتب «" + value + "» في الحقل " + field)
+    }
+
+    /** أسماء الحقول اللي هتتعبى: كل سطر «الحقل=النص». */
+    fun parseFields(raw: String): List<Pair<String, String>> =
+        raw.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { line ->
+            val i = line.indexOf('=')
+            if (i <= 0) null else line.substring(0, i).trim() to line.substring(i + 1).trim()
+        }
+
+    private fun fillTool(screen: Screen, now: () -> Long) = tool(
+        "screen_fill",
+        "املا كذا حقل مرة واحدة. الوسيط " + ARG_FIELDS + ": سطر لكل حقل بالشكل «معرّف الحقل=النص».",
+        mapOf(ARG_FIELDS to "الحقول")
+    ) { args ->
+        if (!screen.available()) return@tool false to offMessage()
+        val fields = parseFields(args[ARG_FIELDS].orEmpty())
+        if (fields.isEmpty()) return@tool false to "مفيش حقول بالشكل «الحقل=النص»."
+        val desc = "أملا " + fields.size + " حقل: " + fields.joinToString("، ") { it.first }
+        val card = PendingActions.create("تعبية حقول", desc, now()) {
+            /* كل حقل بيتقرا تاني بعد كتابته. أول حقل ما يتأكدش = وقوف فوري،
+               والتقرير بيقول أنهي حقل بالظبط — مش «اتعمل» على الكل. */
+            val done = ArrayList<String>()
+            var failure: String? = null
+            for ((field, value) in fields) {
+                val back = screen.typeInto(field, value)
+                when {
+                    back == null -> { failure = "الحقل " + field + " ماقدرتش أتأكد إنه اتكتب."; break }
+                    back != value -> { failure = "الحقل " + field + " اتقرا («" + back + "») مش اللي كتبته."; break }
+                    else -> done.add(field)
+                }
+            }
+            if (failure != null) {
+                false to (failure + " اتكتب قبل كده " + done.size + " حقل واتأكدوا، والباقي مالمسش.")
+            } else {
+                true to ("اتكتب واتأكد " + done.size + " حقل: " + done.joinToString("، "))
+            }
+        }
+        true to askFor(card, desc)
+    }
+
+    private fun scrollTool(screen: Screen, now: () -> Long) = tool(
+        "screen_scroll",
+        "مرّر الشاشة لتحت. مفيش وسايط.",
+        emptyMap()
+    ) { _ ->
+        if (!screen.available()) return@tool false to offMessage()
+        val card = PendingActions.create("تمرير", "أنزّل الشاشة لتحت", now()) {
+            if (screen.scroll()) true to "اتمرّرت الشاشة لتحت."
+            else false to "الخدمة رفضت التمرير، فما اعتبرتهوش حصل."
+        }
+        true to askFor(card, "أنزّل الشاشة لتحت")
+    }
+
+    private fun backTool(screen: Screen, now: () -> Long) = tool(
+        "screen_back",
+        "ارجع خطوة لورا في التطبيق اللي قدامي. مفيش وسايط.",
+        emptyMap()
+    ) { _ ->
+        if (!screen.available()) return@tool false to offMessage()
+        val card = PendingActions.create("رجوع", "أرجع خطوة لورا", now()) {
+            if (screen.back()) true to "رجعت خطوة لورا."
+            else false to "الخدمة رفضت الرجوع، فما اعتبرتهوش حصل."
+        }
+        true to askFor(card, "أرجع خطوة لورا")
     }
 
     private fun askFor(card: PendingActions.Card, desc: String): String =

@@ -51,4 +51,16 @@ class AndroidScreen : NativeScreenSkills.Screen {
     } catch (t: Throwable) {
         null
     }
+
+    override fun scroll(): Boolean = try {
+        svc()?.scroll() ?: false
+    } catch (t: Throwable) {
+        false
+    }
+
+    override fun back(): Boolean = try {
+        svc()?.back() ?: false
+    } catch (t: Throwable) {
+        false
+    }
 }
