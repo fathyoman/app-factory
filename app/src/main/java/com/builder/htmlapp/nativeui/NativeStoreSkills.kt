@@ -30,6 +30,28 @@ object NativeStoreSkills {
     const val ARG_TASK = "task"
     const val ARG_DONE_INDEX = "done_index"
     const val ARG_ENTRY = "entry"
+    const val ARG_FRONT = "front"
+    const val ARG_BACK = "back"
+    const val ARG_DECK = "deck"
+    const val ARG_PREV_ID = "prev_id"
+    const val ARG_GRADE = "grade"
+    const val ARG_KIND = "kind"
+    const val ARG_WARRANTY = "warranty_end"
+    const val ARG_MAINTENANCE = "maintenance"
+    const val ARG_NOTE = "note"
+    const val ARG_EXPERIMENT = "experiment"
+    const val ARG_VALUE = "value"
+    const val ARG_UNIT = "unit"
+    const val ARG_ACTIVITY = "activity"
+    const val ARG_MINUTES = "minutes"
+    const val ARG_DAYS = "days"
+    const val ARG_ACTION = "action"
+    const val ARG_N = "n"
+    const val ARG_ITEM = "item"
+    const val ARG_AMOUNT = "amount"
+    const val ARG_SCORE = "score"
+    const val ARG_GOOD = "good"
+    const val ARG_IMPROVE = "improve"
 
     /** فوق الطول ده المقطع بيتقص في نتايج البحث. */
     const val EXCERPT = 120
@@ -52,7 +74,19 @@ object NativeStoreSkills {
             projectNew(write, store, now),
             projectTask(write, store, now),
             projectStatus(store),
-            projectLog(write, store, now)
+            projectLog(write, store, now),
+            cardAdd(write),
+            cardNext(write, store, now),
+            healthLog(write, store, now),
+            assetAdd(write),
+            assetList(store, now),
+            labLog(write, store, now),
+            timeLog(write, now),
+            timeReport(store, now),
+            tasbeeh(write, store, now),
+            wirdLog(write, store, now),
+            hifzLog(write, store, now),
+            muhasaba(write, store, now)
         )
     }
 
@@ -312,6 +346,327 @@ object NativeStoreSkills {
             mapOf("project_id" to p.id, "day" to day(now()), "entry" to (args[ARG_ENTRY] ?: "").trim())
         )
         reply(r) { "اتسجل في " + p.text("name") + ": " + it.text("entry") }
+    }
+
+
+    // ---------- كروت ----------
+
+    private fun cardAdd(write: VerifiedWrite) = tool(
+        "card_add",
+        "أضف بطاقة مراجعة. الوسايط: " + ARG_FRONT + " و" + ARG_BACK + " (مطلوبين)، " + ARG_DECK + " اختياري.",
+        mapOf(ARG_FRONT to "وش البطاقة", ARG_BACK to "الإجابة")
+    ) { args ->
+        val r = write.insert(
+            "cards",
+            mapOf(
+                "front" to (args[ARG_FRONT] ?: "").trim(),
+                "back" to (args[ARG_BACK] ?: "").trim(),
+                "deck" to (args[ARG_DECK] ?: "عام").trim().ifEmpty { "عام" },
+                "due_ts" to 0L,
+                "iv" to 0L
+            )
+        )
+        reply(r) { "اتضافت بطاقة رقم " + it.id + ": " + it.text("front") }
+    }
+
+    /**
+     * البطاقة المستحقة دلوقتي. لو اتبعتت prev_id و grade بيتحسب تباعد المراجعة الأول،
+     * وبعدين البطاقة الجديدة بتتقرا من القرص — يعني اللي بيتقال هو اللي محفوظ.
+     */
+    private fun cardNext(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "card_next",
+        "هات البطاقة المستحقة. الوسايط اختيارية: " + ARG_PREV_ID + " و" + ARG_GRADE +
+            " (١ صعب، ٢ متوسط، ٣ ساهل، ٠ نسيت) لتحديث المراجعة قبل ما تجيب اللي بعدها.",
+        emptyMap()
+    ) { args ->
+        val prev = args[ARG_PREV_ID]?.toLongOrNull()
+        val grade = args[ARG_GRADE]?.toIntOrNull()
+        if (prev != null && grade != null) {
+            val card = store.readAll("cards").firstOrNull { it.id == prev }
+            if (card != null) {
+                val iv = if (grade <= 0) 0L else Math.max(1L, Math.round((card.number("iv").coerceAtLeast(1L)) * when (grade) {
+                    1 -> 1.2
+                    2 -> 2.2
+                    else -> 3.2
+                }))
+                val due = if (grade <= 0) now() + 10 * 60_000L else now() + iv * 86_400_000L
+                val r = write.update("cards", card.id, mapOf("iv" to iv, "due_ts" to due))
+                if (r is WriteResult.Failed) return@tool false to r.message
+            }
+        }
+        val due = store.readAll("cards").filter { it.number("due_ts") <= now() }
+            .sortedBy { it.number("due_ts") }
+        if (due.isEmpty()) return@tool true to "مفيش بطاقات مستحقة دلوقتي."
+        val c = due.first()
+        true to "بطاقة رقم " + c.id + " (باقي " + due.size + "): " + c.text("front") + "\nالإجابة: " + c.text("back")
+    }
+
+    // ---------- صحة ----------
+
+    private fun healthLog(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "health_log",
+        "سجّل ملاحظة صحية (تسجيل مش تشخيص). الوسايط: " + ARG_ENTRY + " للتسجيل، " + ARG_KIND + " اختياري. " +
+            "من غير وسايط بيرجّع آخر ١٥.",
+        /* مفيش وسيط مطلوب: من غير entry الأداة بتقرا، مش بترفض. */
+        emptyMap()
+    ) { args ->
+        val entry = (args[ARG_ENTRY] ?: "").trim()
+        if (entry.isNotEmpty()) {
+            val r = write.insert("health", mapOf("ts" to now(), "kind" to (args[ARG_KIND] ?: "habit"), "entry" to entry))
+            return@tool reply(r) { "اتسجل (رقم " + it.id + "). ده تسجيل بس مش تشخيص." }
+        }
+        val kind = (args[ARG_KIND] ?: "").trim()
+        val rows = store.readAll("health").filter { kind.isEmpty() || it.text("kind") == kind }.takeLast(15)
+        if (rows.isEmpty()) return@tool true to "مفيش سجل."
+        true to rows.joinToString("\n") { it.text("ts").let { ts -> day(ts.toLongOrNull() ?: 0L) } + " [" + it.text("kind") + "] " + it.text("entry") }
+    }
+
+    // ---------- أصول ----------
+
+    private fun assetAdd(write: VerifiedWrite) = tool(
+        "asset_add",
+        "سجّل أصل وضمانه. الوسايط: " + ARG_NAME + " (مطلوب)، " + ARG_WARRANTY + "، " + ARG_MAINTENANCE + "، " + ARG_NOTE + ".",
+        mapOf(ARG_NAME to "اسم الأصل")
+    ) { args ->
+        val r = write.insert(
+            "assets",
+            mapOf(
+                "name" to (args[ARG_NAME] ?: "").trim(),
+                "warranty_end" to (args[ARG_WARRANTY] ?: ""),
+                "maintenance" to (args[ARG_MAINTENANCE] ?: ""),
+                "note" to (args[ARG_NOTE] ?: "")
+            )
+        )
+        reply(r) { "اتسجل الأصل رقم " + it.id + ": " + it.text("name") }
+    }
+
+    private fun assetList(store: NovaStore, now: () -> Long) = tool(
+        "asset_list",
+        "الأصول المسجلة وحالة الضمان والصيانة. مفيش وسايط.",
+        emptyMap()
+    ) { _ ->
+        val all = store.readAll("assets")
+        if (all.isEmpty()) return@tool true to "مفيش أصول مسجلة."
+        val today = day(now())
+        true to all.mapIndexed { i, a ->
+            (i + 1).toString() + ". " + a.text("name") + warrantyText(a.text("warranty_end"), today) +
+                maintenanceText(a.text("maintenance"), today)
+        }.joinToString("\n")
+    }
+
+    // ---------- لاب ----------
+
+    private fun labLog(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "lab_log",
+        "سجّل قياس تجربة. الوسايط: " + ARG_EXPERIMENT + " (مطلوب)، " + ARG_NOTE + "، " + ARG_VALUE + "، " + ARG_UNIT + ". " +
+            "من غير قياس بيرجّع المتوسط والخطأ المعياري.",
+        mapOf(ARG_EXPERIMENT to "اسم التجربة")
+    ) { args ->
+        val exp = (args[ARG_EXPERIMENT] ?: "").trim()
+        val value = args[ARG_VALUE]?.toDoubleOrNull()
+        val note = (args[ARG_NOTE] ?: "").trim()
+        if (value != null || note.isNotEmpty()) {
+            val r = write.insert(
+                "lab",
+                mapOf("ts" to now(), "experiment" to exp, "note" to note, "value" to (value ?: 0.0), "unit" to (args[ARG_UNIT] ?: ""))
+            )
+            if (r is WriteResult.Failed) return@tool false to r.message
+        }
+        val rows = store.readAll("lab").filter { it.text("experiment") == exp }
+        if (rows.isEmpty()) return@tool true to "مفيش مدخلات للتجربة دي."
+        val vs = rows.map { it.text("value").toDoubleOrNull() ?: 0.0 }
+        val mean = vs.average()
+        val sem = if (vs.size < 2) 0.0 else Math.sqrt(vs.sumOf { (it - mean) * (it - mean) } / (vs.size - 1)) / Math.sqrt(vs.size.toDouble())
+        val unit = rows.last().text("unit")
+        true to (
+            exp + ": " + rows.size + " مدخل" +
+                (if (vs.size > 1) " | متوسط " + r2(mean) + " ± " + r2(sem) + " (الخطأ المعياري) " + unit else "") +
+                "\n" + rows.takeLast(5).joinToString("\n") { day(it.text("ts").toLongOrNull() ?: 0L) + " " + it.text("value") + " " + it.text("unit") + " " + it.text("note") }
+            )
+    }
+
+    // ---------- وقت ----------
+
+    private fun timeLog(write: VerifiedWrite, now: () -> Long) = tool(
+        "time_log",
+        "سجّل وقت على نشاط. الوسايط: " + ARG_ACTIVITY + " (مطلوب)، " + ARG_MINUTES + " (مطلوب).",
+        mapOf(ARG_ACTIVITY to "النشاط", ARG_MINUTES to "الدقايق")
+    ) { args ->
+        val min = args[ARG_MINUTES]?.toLongOrNull() ?: 0L
+        if (min <= 0) return@tool false to "الدقايق لازم تكون رقم أكبر من صفر."
+        val r = write.insert(
+            "time_log",
+            mapOf("ts" to now(), "day" to day(now()), "activity" to (args[ARG_ACTIVITY] ?: "").trim(), "minutes" to min)
+        )
+        reply(r) { "اتسجل " + it.number("minutes") + " دقيقة على " + it.text("activity") }
+    }
+
+    private fun timeReport(store: NovaStore, now: () -> Long) = tool(
+        "time_report",
+        "تقرير الوقت لآخر أيام. الوسيط " + ARG_DAYS + " اختياري (٧ افتراضيًا).",
+        emptyMap()
+    ) { args ->
+        val days = (args[ARG_DAYS]?.toIntOrNull() ?: 7).coerceIn(1, 365)
+        val since = now() - days * 86_400_000L
+        val rows = store.readAll("time_log").filter { (it.text("ts").toLongOrNull() ?: 0L) >= since }
+        if (rows.isEmpty()) return@tool true to "مفيش وقت مسجل في الفترة دي."
+        val by = LinkedHashMap<String, Long>()
+        var total = 0L
+        for (r in rows) {
+            val a = r.text("activity")
+            val m = r.number("minutes")
+            by[a] = (by[a] ?: 0L) + m
+            total += m
+        }
+        true to ("آخر " + days + " يوم: " + total + " دقيقة | " +
+            by.entries.sortedByDescending { it.value }.joinToString(" | ") { it.key + ": " + it.value })
+    }
+
+    // ---------- تسبيح ----------
+
+    private fun tasbeeh(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "tasbeeh",
+        "عدّاد تسبيح. الوسايط: " + ARG_NAME + " اختياري، " + ARG_ACTION + " (add أو reset)، " + ARG_N + " اختياري. " +
+            "من غير أكشن بيرجّع العدّاد.",
+        emptyMap()
+    ) { args ->
+        val name = (args[ARG_NAME] ?: "تسبيح").trim().ifEmpty { "تسبيح" }
+        val today = day(now())
+        val existing = store.readAll("tasbeeh").firstOrNull { it.text("day") == today && it.text("name") == name }
+        when ((args[ARG_ACTION] ?: "").trim()) {
+            "add" -> {
+                val n = args[ARG_N]?.toLongOrNull() ?: 1L
+                if (n <= 0) return@tool false to "العدد لازم يكون أكبر من صفر."
+                val r = if (existing == null) {
+                    write.insert("tasbeeh", mapOf("day" to today, "name" to name, "count" to n))
+                } else {
+                    write.update("tasbeeh", existing.id, mapOf("count" to existing.number("count") + n))
+                }
+                if (r is WriteResult.Failed) return@tool false to r.message
+            }
+            "reset" -> {
+                if (existing != null) {
+                    val r = write.update("tasbeeh", existing.id, mapOf("count" to 0L))
+                    if (r is WriteResult.Failed) return@tool false to r.message
+                }
+            }
+        }
+        val todayRow = store.readAll("tasbeeh").firstOrNull { it.text("day") == today && it.text("name") == name }
+        val total = store.readAll("tasbeeh").filter { it.text("name") == name }.sumOf { it.number("count") }
+        true to (name + ": النهارده " + (todayRow?.number("count") ?: 0L) + " | الإجمالي " + total)
+    }
+
+    // ---------- ورد ----------
+
+    private fun wirdLog(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "wird_log",
+        "سجّل ورد النهارده. الوسايط: " + ARG_ITEM + " (اختياري)، " + ARG_AMOUNT + ". من غير وسايط بيرجّع السلسلة.",
+        emptyMap()
+    ) { args ->
+        val item = (args[ARG_ITEM] ?: "").trim()
+        if (item.isNotEmpty()) {
+            val r = write.insert(
+                "wird",
+                mapOf("ts" to now(), "day" to day(now()), "item" to item, "amount" to (args[ARG_AMOUNT] ?: ""))
+            )
+            if (r is WriteResult.Failed) return@tool false to r.message
+        }
+        val rows = store.readAll("wird")
+        val days = rows.map { it.text("day") }.toSet()
+        val today = day(now())
+        var cursor = if (days.contains(today)) now() else now() - 86_400_000L
+        var streak = 0
+        while (days.contains(day(cursor))) {
+            streak++
+            cursor -= 86_400_000L
+        }
+        val todayItems = rows.filter { it.text("day") == today }
+            .map { it.text("item") + (if (it.text("amount").isEmpty()) "" else " (" + it.text("amount") + ")") }
+        true to ("السلسلة: " + streak + " يوم" +
+            (if (todayItems.isEmpty()) " | النهارده: لسه" else " | النهارده: " + todayItems.joinToString("، ")))
+    }
+
+    // ---------- حفظ ----------
+
+    private fun hifzLog(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "hifz_log",
+        "سجّل حفظ أو مراجعة. الوسايط: " + ARG_ENTRY + " (مطلوب للتسجيل)، " + ARG_KIND + ". من غير وسايط بيرجّع آخر ١٠.",
+        emptyMap()
+    ) { args ->
+        val entry = (args[ARG_ENTRY] ?: "").trim()
+        if (entry.isNotEmpty()) {
+            val r = write.insert(
+                "hifz",
+                mapOf("ts" to now(), "day" to day(now()), "kind" to (args[ARG_KIND] ?: "حفظ"), "entry" to entry)
+            )
+            return@tool reply(r) { "اتسجل (رقم " + it.id + "): " + it.text("entry") }
+        }
+        val rows = store.readAll("hifz").takeLast(10)
+        if (rows.isEmpty()) return@tool true to "مفيش سجل حفظ لسه."
+        true to rows.joinToString("\n") { it.text("day") + " [" + it.text("kind") + "] " + it.text("entry") }
+    }
+
+    // ---------- محاسبة ----------
+
+    private fun muhasaba(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "muhasaba",
+        "محاسبة النفس. الوسايط: " + ARG_SCORE + " من ١ لـ١٠ (للتسجيل)، " + ARG_GOOD + "، " + ARG_IMPROVE +
+            ". من غير درجة بيرجّع آخر ٧ أيام والمتوسط.",
+        emptyMap()
+    ) { args ->
+        val score = args[ARG_SCORE]?.toIntOrNull()
+        val today = day(now())
+        if (score != null) {
+            val s = score.coerceIn(1, 10).toLong()
+            val existing = store.readAll("muhasaba").firstOrNull { it.text("day") == today }
+            val r = if (existing == null) {
+                write.insert(
+                    "muhasaba",
+                    mapOf("day" to today, "score" to s, "good" to (args[ARG_GOOD] ?: ""), "improve" to (args[ARG_IMPROVE] ?: ""))
+                )
+            } else {
+                write.update(
+                    "muhasaba",
+                    existing.id,
+                    mapOf("score" to s, "good" to (args[ARG_GOOD] ?: ""), "improve" to (args[ARG_IMPROVE] ?: ""))
+                )
+            }
+            if (r is WriteResult.Failed) return@tool false to r.message
+        }
+        val rows = store.readAll("muhasaba").takeLast(7)
+        if (rows.isEmpty()) return@tool true to "مفيش محاسبات لسه."
+        val avg = rows.map { it.number("score") }.average()
+        true to ("آخر " + rows.size + " أيام، المتوسط " + r2(avg) + "/10\n" +
+            rows.joinToString("\n") { it.text("day") + ": " + it.text("score") +
+                (if (it.text("improve").isEmpty()) "" else " | أحسّن: " + it.text("improve")) })
+    }
+
+    private fun r2(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)
+
+    private fun warrantyText(end: String, today: String): String {
+        val d = daysBetween(today, end) ?: return ""
+        return " | الضمان " + when {
+            d < 0 -> "خلص من " + (-d) + " يوم"
+            d <= 60 -> "بيخلص بعد " + d + " يوم"
+            else -> "سليم"
+        }
+    }
+
+    private fun maintenanceText(date: String, today: String): String {
+        val d = daysBetween(today, date) ?: return ""
+        return " | الصيانة " + when {
+            d <= 0 -> "مستحقة"
+            d <= 30 -> "بعد " + d + " يوم"
+            else -> date
+        }
+    }
+
+    /** فرق الأيام بين تاريخين yyyy-MM-dd، أو null لو التاريخ مش مفهوم. */
+    private fun daysBetween(from: String, to: String): Long? = try {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        f.parse(from)!!.let { a -> f.parse(to)!!.let { b -> (b.time - a.time) / 86_400_000L } }
+    } catch (e: Throwable) {
+        null
     }
 
     // ---------- مساعدين ----------
