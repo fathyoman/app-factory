@@ -49,8 +49,9 @@ class NativePhotoSkillsTest {
     fun openingTheCameraWaitsForTheCardAndReturnsImmediately() {
         val p = Fake()
         val (ok, text) = run(p, "take_photo")
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertEquals(0, p.opened)
 
         val card = PendingActions.pending(now).single()

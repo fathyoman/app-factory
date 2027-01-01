@@ -66,8 +66,9 @@ class NativeSettingsSkillsTest {
     fun changingASettingCreatesACardAndChangesNothing() {
         val store = Mem()
         val (ok, text) = run(store, "settings_set", mapOf("key" to NativeUiFlag.KEY_STORE, "value" to "on"))
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertTrue("ماينفعش يتغيّر حاجة قبل الكارت", store.values.isEmpty())
         assertEquals(1, PendingActions.pending(now).size)
         assertEquals("تغيير إعداد", PendingActions.pending(now).first().title)

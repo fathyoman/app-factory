@@ -59,8 +59,9 @@ class NativePhoneSkillsTest {
     fun openingAnAppWaitsForTheCardAndReportsWhatOpened() {
         val p = Fake()
         val (ok, text) = run(p, "open_app", mapOf("app" to "الملاحظات"))
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertTrue(p.opened.isEmpty())
 
         val card = PendingActions.pending(now).single()
@@ -92,7 +93,7 @@ class NativePhoneSkillsTest {
     fun theFlashlightTakesOnOffAndGoesThroughTheCard() {
         val p = Fake()
         val (ok, _) = run(p, "flashlight", mapOf("on" to "on"))
-        assertTrue(ok)
+        assertTrue(!ok)
         assertTrue(p.torches.isEmpty())
         val card = PendingActions.pending(now).single()
         val (ran, said) = PendingActions.approve(card.id, now)!!

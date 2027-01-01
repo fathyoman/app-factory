@@ -77,7 +77,7 @@ object NativeAgent {
             val storeTools = NativeStoreSkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() }
             /* الملفات مسارها مختلف (مجلد التنزيلات)، فبتتجمع مع أدوات المخزن مش جواه. */
             storeTools +
-                NativeFileSkills.build(true, AndroidDownloads(app)) +
+                NativeFileSkills.build(true, AndroidDownloads(app), AndroidDownloads(app)) +
                 NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() } +
                 NativeDeviceSkills.build(true, AndroidUi(app)) +
                 NativeThinkSkills.build(true, store) { System.currentTimeMillis() } +
@@ -89,6 +89,9 @@ object NativeAgent {
                 NativeReminderSkills.build(true, AndroidReminders(app)) +
                 NativeSummarySkills.build(true, store, AndroidReminders(app)) +
                 NativePlaceSkills.build(true, AndroidPlaces(app)) { System.currentTimeMillis() } +
+                NativeConnectSkills.build(true, AndroidConnect(app)) { System.currentTimeMillis() } +
+                NativeControlSkills.build(true, AndroidControl(app)) { System.currentTimeMillis() } +
+                NativeBackupSkills.build(true, AndroidBackup(app)) +
                 NativeMemorySkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() } +
                 NativeMusicSkills.build(true, AndroidMusic(app)) { System.currentTimeMillis() } +
                 NativePhotoSkills.build(true, AndroidPhotos(app)) { System.currentTimeMillis() } +
@@ -97,7 +100,7 @@ object NativeAgent {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
                         "مخزن" to NativeStoreSkills.ids(true, VerifiedWrite(store), store),
-                        "ملفات" to NativeFileSkills.ids(true, AndroidDownloads(app)),
+                        "ملفات" to NativeFileSkills.ids(true, AndroidDownloads(app), AndroidDownloads(app)),
                         "إعدادات" to NativeSettingsSkills.ids(true, PrefsSettingsStore(app)),
                         "جهاز" to NativeDeviceSkills.ids(true, AndroidUi(app)),
                         "تفكير" to NativeThinkSkills.ids(true, store),
@@ -109,6 +112,9 @@ object NativeAgent {
                         "تذكير" to NativeReminderSkills.ids(true, AndroidReminders(app)),
                         "ملخص" to NativeSummarySkills.ids(true, store, AndroidReminders(app)),
                         "مكان" to NativePlaceSkills.ids(true, AndroidPlaces(app)),
+                        "ربط" to NativeConnectSkills.ids(true, AndroidConnect(app)),
+                        "تحكم" to NativeControlSkills.ids(true, AndroidControl(app)),
+                        "نسخ" to NativeBackupSkills.ids(true, AndroidBackup(app)),
                         "ذاكرة" to NativeMemorySkills.ids(true, VerifiedWrite(store), store),
                         "موسيقى" to NativeMusicSkills.ids(true, AndroidMusic(app)),
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),

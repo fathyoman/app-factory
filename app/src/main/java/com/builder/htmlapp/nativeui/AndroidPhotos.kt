@@ -33,17 +33,32 @@ class AndroidPhotos(private val ctx: Context) : NativePhotoSkills.Photos {
         else Manifest.permission.READ_EXTERNAL_STORAGE
     )
 
-    override fun openCamera(): Boolean = try {
-        val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (i.resolveActivity(ctx.packageManager) == null) {
-            false
-        } else {
+    /**
+     * بتفتح الكاميرا **وبتحدد لها مكان الصورة** في مكتبة الصور (EXTRA_OUTPUT على MediaStore).
+     * من غير EXTRA_OUTPUT الصورة بترجع لتطبيق الكاميرا مش للمكتبة، و`last_photo` بتقرا المكتبة —
+     * يعني فا يصوّر ويجيله وصف صورة قديمة.
+     */
+    override fun openCamera(): Boolean {
+        return try {
+            val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (i.resolveActivity(ctx.packageManager) == null) return false
+            val name = "nova-" + System.currentTimeMillis() + ".jpg"
+            val values = android.content.ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Nova")
+                }
+            }
+            val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return false
+            i.putExtra(MediaStore.EXTRA_OUTPUT, uri)
             ctx.startActivity(i)
             true
+        } catch (t: Throwable) {
+            false
         }
-    } catch (t: Throwable) {
-        false
     }
 
     override fun noPermission(): Boolean = !cameraGranted() || !imagesGranted()

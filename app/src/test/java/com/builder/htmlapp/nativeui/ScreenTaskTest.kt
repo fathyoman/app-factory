@@ -11,8 +11,20 @@ class ScreenTaskTest {
         var screen: String = "شاشة عادية\n1. زر",
         var ver: Long = 1L,
         var changes: Boolean = true,
-        var clockStep: Long = 0L
+        var clockStep: Long = 0L,
+        /** شات نوفا قدام؟ وبيتغيّر امتى. */
+        var own: Boolean = false,
+        var ownForMs: Long = 0L
     ) : ScreenTask.Host {
+        var paused = 0L
+        override fun ownApp(): Boolean {
+            if (!own) return false
+            if (ownForMs <= 0L) return true
+            /* بنحاكي فا بيفتح التطبيق التاني بعد ownForMs. */
+            if (t >= ownForMs) { own = false; return false }
+            return true
+        }
+        override fun pause(ms: Long) { paused += ms; t += ms }
         var t = 0L
         var taps = ArrayList<Int>()
         override fun read() = screen
@@ -137,5 +149,24 @@ class ScreenTaskTest {
         val o = ScreenTask.run("حاجة", host, planner("STOP الشاشة فيها حاجة غريبة"))
         assertEquals("الشاشة فيها حاجة غريبة", o.stoppedBy)
         assertTrue(!o.done)
+    }
+
+    /* العيب اللي اتصلح: الكارت بيقعد في شات نوفا، وشات نوفا فيه كلمات زي «باسورد» و«دفع».
+       الحلقة كانت بتقراه كأنه الشاشة الهدف، فتقف فورًا بعد الموافقة. */
+    @Test
+    fun theLoopDoesNotReadNovasOwnChatAsTheTargetScreen() {
+        val host = FakeHost(own = true, ownForMs = 1_000L)
+        val o = ScreenTask.run("افتح الملاحظات", host, planner("TAP 1", "DONE"))
+        assertTrue("مانفعش: وقف بـ" + o.stoppedBy, o.stoppedBy == null || !o.stoppedBy!!.contains("طلب"))
+        assertTrue(o.modelClaimedDone)
+    }
+
+    @Test
+    fun ifTheChatStaysOpenTheLoopSaysSoInsteadOfCallingItADangerScreen() {
+        val host = FakeHost(own = true, ownForMs = 0L)
+        val o = ScreenTask.run("حاجة", host, planner("TAP 1"))
+        assertEquals(ScreenTask.OWN_APP_IN_FRONT, o.stoppedBy)
+        assertTrue(host.taps.isEmpty())
+        assertTrue(o.lines.isEmpty())
     }
 }

@@ -58,8 +58,9 @@ class NativeSystemSkillsTest {
     fun theVolumeIsSetOnlyAfterTheCardAndConfirmedByReadingBack() {
         val s = Fake()
         val (ok, text) = run(s, "set_volume", mapOf("level" to "7"))
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertTrue(s.set.isEmpty())
 
         val card = PendingActions.pending(now).single()
@@ -83,7 +84,7 @@ class NativeSystemSkillsTest {
     fun aLevelAboveTheMaxIsClampedAndSaidSo() {
         val s = Fake(max = 10)
         val (ok, text) = run(s, "set_volume", mapOf("level" to "50"))
-        assertTrue(ok)
+        assertTrue(!ok)
         assertTrue(text.contains("10"))
         assertTrue(text.contains("أعلى حاجة"))
         PendingActions.approve(PendingActions.pending(now).single().id, now)
@@ -125,7 +126,7 @@ class NativeSystemSkillsTest {
     fun openingALinkGoesThroughTheCardAndReportsTheUrl() {
         val s = Fake()
         val (ok, _) = run(s, "open_link", mapOf("url" to "https://example.com"))
-        assertTrue(ok)
+        assertTrue(!ok)
         assertTrue(s.opened.isEmpty())
         val card = PendingActions.pending(now).single()
         val (ran, said) = PendingActions.approve(card.id, now)!!

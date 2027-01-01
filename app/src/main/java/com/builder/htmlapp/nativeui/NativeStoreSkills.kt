@@ -786,7 +786,7 @@ object NativeStoreSkills {
      */
     private fun viaCard(title: String, desc: String, now: Long, run: () -> Pair<Boolean, String>): Pair<Boolean, String> {
         val card = PendingActions.create(title, desc, now, run)
-        return true to ("محتاج موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel +
+        return false to ("مستني موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel +
             "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
     }
 

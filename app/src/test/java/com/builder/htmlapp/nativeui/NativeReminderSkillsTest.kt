@@ -136,8 +136,9 @@ class NativeReminderSkillsTest {
         val f = Fake()
         f.items = arrayListOf(NativeReminderSkills.Item(5, "حاجة", 1_700_000_000_000L))
         val (ok, text) = runTool(f, "cancel_reminder", mapOf("id" to "5"))
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertTrue(f.cancelled.isEmpty())
 
         val card = PendingActions.pending(now).single()

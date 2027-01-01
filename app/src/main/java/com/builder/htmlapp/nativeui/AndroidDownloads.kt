@@ -11,7 +11,7 @@ import android.provider.MediaStore
  * كتابة الملفات في مجلد التنزيلات عن طريق MediaStore — مجلد واحد بس، وبدون أي صلاحية تخزين.
  * القراءة الراجعة بتمر من نفس الـUri اللي الكتابة رجّعته.
  */
-class AndroidDownloads(private val ctx: Context) : NovaFiles.Sink {
+class AndroidDownloads(private val ctx: Context) : NovaFiles.Sink, NovaFiles.Reader {
 
     private val uris = HashMap<String, Uri>()
 
@@ -46,7 +46,7 @@ class AndroidDownloads(private val ctx: Context) : NovaFiles.Sink {
      * بيقرا ملف موجود في التنزيلات/Nova بالاسم — مش شرط يكون اتكتب في نفس الجلسة.
      * null = مفيش ملف بالاسم ده (أو مش مقروء).
      */
-    fun readExisting(name: String): ByteArray? {
+    override fun readExisting(name: String): ByteArray? {
         return try {
             uris[name]?.let { u ->
                 ctx.contentResolver.openInputStream(u)?.use { return it.readBytes() }

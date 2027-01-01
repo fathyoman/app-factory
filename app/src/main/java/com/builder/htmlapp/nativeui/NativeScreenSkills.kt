@@ -96,7 +96,7 @@ object NativeScreenSkills {
                 true to "دست على العنصر رقم " + i + " والشاشة اتغيّرت."
             }
         }
-        true to askFor(card, "أدوس على العنصر رقم " + i)
+        false to askFor(card, "أدوس على العنصر رقم " + i)
     }
 
     private fun typeTool(screen: Screen, now: () -> Long) = tool(
@@ -116,7 +116,7 @@ object NativeScreenSkills {
                 else -> true to ("اتكتب في الحقل " + field + " واتقرا تاني زي ما هو.")
             }
         }
-        true to askFor(card, "أكتب «" + value + "» في الحقل " + field)
+        false to askFor(card, "أكتب «" + value + "» في الحقل " + field)
     }
 
     /** أسماء الحقول اللي هتتعبى: كل سطر «الحقل=النص». */
@@ -154,7 +154,7 @@ object NativeScreenSkills {
                 true to ("اتكتب واتأكد " + done.size + " حقل: " + done.joinToString("، "))
             }
         }
-        true to askFor(card, desc)
+        false to askFor(card, desc)
     }
 
     private fun scrollTool(screen: Screen, now: () -> Long) = tool(
@@ -167,7 +167,7 @@ object NativeScreenSkills {
             if (screen.scroll()) true to "اتمرّرت الشاشة لتحت."
             else false to "الخدمة رفضت التمرير، فما اعتبرتهوش حصل."
         }
-        true to askFor(card, "أنزّل الشاشة لتحت")
+        false to askFor(card, "أنزّل الشاشة لتحت")
     }
 
     private fun backTool(screen: Screen, now: () -> Long) = tool(
@@ -180,11 +180,11 @@ object NativeScreenSkills {
             if (screen.back()) true to "رجعت خطوة لورا."
             else false to "الخدمة رفضت الرجوع، فما اعتبرتهوش حصل."
         }
-        true to askFor(card, "أرجع خطوة لورا")
+        false to askFor(card, "أرجع خطوة لورا")
     }
 
     private fun askFor(card: PendingActions.Card, desc: String): String =
-        "محتاج موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel +
+        "مستني موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel +
             "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي."
 
     private fun tool(

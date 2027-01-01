@@ -48,7 +48,7 @@ class NativeTaskSkillsTest {
         assertEquals(0, NativeTaskSkills.build(false, Fake()) { now }.size)
         assertEquals(0, NativeTaskSkills.build(true, null) { now }.size)
         assertEquals(
-            listOf("screen_task", "task_stop", "task_report"),
+            listOf("screen_task", "phone_task", "task_stop", "task_report"),
             NativeTaskSkills.build(true, Fake()) { now }.map { it.id }
         )
     }
@@ -84,7 +84,7 @@ class NativeTaskSkillsTest {
     fun theCardShowsTheGoalAndTheCapsAndNothingRunsBeforeApproval() {
         val t = Fake()
         val (ok, text) = run(t, "screen_task", mapOf("goal" to "افتح الملاحظات واعمل واحدة جديدة"))
-        assertTrue(ok)
+        assertTrue(!ok)
         assertTrue(text.contains("افتح الملاحظات واعمل واحدة جديدة"))
         assertTrue(text.contains("12 خطوة"))
         assertTrue(text.contains("90 ثانية"))
