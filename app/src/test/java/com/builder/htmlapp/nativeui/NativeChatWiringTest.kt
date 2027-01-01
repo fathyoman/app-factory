@@ -65,6 +65,17 @@ class NativeChatWiringTest {
         }
     }
 
+    /** الدوران بيعيد إنشاء النشاط: من غير configChanges الدور الشغال بيضيع والمستخدم يشوف شات فاضي. */
+    @Test
+    fun theShellSurvivesRotation() {
+        val manifest = read("app/src/main/AndroidManifest.xml")
+        val at = manifest.indexOf("android:name=\".nativeui.NativeShellActivity\"")
+        assertTrue("the shell must be declared", at >= 0)
+        val tag = manifest.substring(at, manifest.indexOf("/>", at))
+        assertTrue("the shell must declare configChanges", tag.contains("configChanges"))
+        assertTrue("orientation must be covered", tag.contains("orientation"))
+    }
+
     @Test
     fun theShellIsDeclaredAndHostsTheScreens() {
         val manifest = read("app/src/main/AndroidManifest.xml")
