@@ -61,7 +61,11 @@ class AndroidPhotos(private val ctx: Context) : NativePhotoSkills.Photos {
         }
     }
 
-    override fun noPermission(): Boolean = !cameraGranted() || !imagesGranted()
+    /** الكاميرا ليها إذنها، والمكتبة ليها إذنها — إذن واحد للاتنين كان بيمنع التصوير عشان المكتبة. */
+    override fun noPermission(): Boolean = !cameraGranted()
+
+    /** إذن مكتبة الصور لوحده — لقراءة آخر صورة. */
+    override fun noLibraryPermission(): Boolean = !imagesGranted()
 
     override fun last(): NativePhotoSkills.Shot? {
         return try {

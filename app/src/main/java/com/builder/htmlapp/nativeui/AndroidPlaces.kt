@@ -23,6 +23,19 @@ class AndroidPlaces(private val ctx: Context) : NativePlaceSkills.Places {
         false
     }
 
+    override fun backgroundPermitted(): Boolean {
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                ctx.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+            } else {
+                permitted()
+            }
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
     override fun arm(label: String, lat: Double, lon: Double, radius: Float): Boolean {
         if (!permitted()) return false
         return try {
@@ -30,10 +43,12 @@ class AndroidPlaces(private val ctx: Context) : NativePlaceSkills.Places {
             val i = Intent(ctx, NotificationReceiver::class.java)
             i.putExtra("title", "وصلت " + label)
             i.putExtra("body", "إنت في نطاق " + radius.toInt() + " متر من «" + label + "».")
-            i.putExtra("id", 80_001)
+            /* رقم مشتق من المكان: تنبيهين لمكانين مختلفين مابيلغوش بعض. */
+            val noteId = NovaIds.place(label, lat, lon)
+            i.putExtra("id", noteId)
             var flags = PendingIntent.FLAG_UPDATE_CURRENT
             flags = flags or PendingIntent.FLAG_IMMUTABLE
-            val pi = PendingIntent.getBroadcast(ctx, 80_001, i, flags)
+            val pi = PendingIntent.getBroadcast(ctx, noteId, i, flags)
             lm.addProximityAlert(lat, lon, radius, -1L, pi)
             true
         } catch (t: Throwable) {

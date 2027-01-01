@@ -23,6 +23,9 @@ object NativePlaceSkills {
         /** إذن الموقع الدقيق مدّي؟ */
         fun permitted(): Boolean
 
+        /** إذن الموقع «دائماً» (الخلفية) مدّي؟ من غيره التنبيه مايشتغلش والتطبيق مقفول. */
+        fun backgroundPermitted(): Boolean = false
+
         /** بيظبّط التنبيه ويرجّع true لو النظام قبله. */
         fun arm(label: String, lat: Double, lon: Double, radius: Float): Boolean
     }
@@ -58,8 +61,11 @@ object NativePlaceSkills {
                 val desc = "أنبّهك لما توصل «" + label + "» في نطاق " + radius.toInt() + " متر"
                 val card = PendingActions.create("تنبيه مكاني", desc, now()) {
                     if (places.arm(label, lat, lon, radius)) {
+                        val caveat = if (places.backgroundPermitted()) ""
+                        else " — بس إذن الموقع «دائماً» مش مدّي، فالتنبيه مايشتغلش والتطبيق مقفول. " +
+                            "لو عايزه يشتغل في أي وقت: إعدادات التطبيق ← الأذونات ← الموقع ← السماح دائماً."
                         true to ("التنبيه المكاني اتظبط: «" + label + "» في نطاق " + radius.toInt() +
-                            " متر. (النظام قبل التنبيه.)")
+                            " متر. (النظام قبل التنبيه.)" + caveat)
                     } else {
                         false to "النظام رفض التنبيه المكاني، فما اعتبرتوش اتظبط."
                     }

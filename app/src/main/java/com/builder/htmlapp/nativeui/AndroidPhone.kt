@@ -55,6 +55,15 @@ class AndroidPhone(private val ctx: Context) : NativePhoneSkills.Phone {
         null
     }
 
+    override fun torchPermissionMissing(): Boolean {
+        return try {
+            ctx.checkSelfPermission(android.Manifest.permission.CAMERA) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        } catch (t: Throwable) {
+            true
+        }
+    }
+
     override fun torch(on: Boolean): Boolean {
         val app = ctx.applicationContext
         return try {
@@ -91,7 +100,8 @@ class AndroidPhone(private val ctx: Context) : NativePhoneSkills.Phone {
                 @Suppress("DEPRECATION")
                 android.app.Notification.Builder(app)
             }
-            nm.notify(1, n.setSmallIcon(icon).setContentTitle(title).setContentText(body).build())
+            /* رقم لكل إشعار: الرقم الثابت كان بيخلي كل إشعار يغطي على اللي قبله. */
+            nm.notify(NovaIds.notification(), n.setSmallIcon(icon).setContentTitle(title).setContentText(body).build())
             nm.areNotificationsEnabled()
         } catch (t: Throwable) {
             false

@@ -9,7 +9,8 @@ import org.junit.Test
 /** التنبيه المكاني: إحداثيات صريحة، إذن، وكارت قبل أي ظبط. */
 class NativePlaceSkillsTest {
 
-    private class Fake(var ok: Boolean = true, var perm: Boolean = true) : NativePlaceSkills.Places {
+    private class Fake(var ok: Boolean = true, var perm: Boolean = true, var bg: Boolean = false) : NativePlaceSkills.Places {
+        override fun backgroundPermitted() = bg
         val armed = ArrayList<Triple<String, Double, Double>>()
         var lastRadius = 0f
         override fun permitted() = perm
@@ -105,5 +106,24 @@ class NativePlaceSkillsTest {
         run(p2, home + ("radius" to "99999"))
         PendingActions.approve(PendingActions.pending(now).single().id, now)
         assertEquals(5_000f, p2.lastRadius, 0.01f)
+    }
+
+    /* ٩: من غير إذن «دائماً» التنبيه مايشتغلش والتطبيق مقفول — لازم تتقال، مش تتخبّى. */
+    @Test
+    fun aPlaceAlertSaysWhenItCannotFireWhileTheAppIsClosed() {
+        val p = Fake(bg = false)
+        run(p, home)
+        val (ran, said) = PendingActions.approve(PendingActions.pending(now).single().id, now)!!
+        assertTrue(ran)
+        assertTrue(said.contains("دائماً"))
+        assertTrue(said.contains("مقفول"))
+    }
+
+    @Test
+    fun withBackgroundLocationTheReplyHasNoCaveat() {
+        val p = Fake(bg = true)
+        run(p, home)
+        val (_, said) = PendingActions.approve(PendingActions.pending(now).single().id, now)!!
+        assertTrue(!said.contains("دائماً"))
     }
 }
