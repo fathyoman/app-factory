@@ -1,0 +1,17 @@
+{
+  "id": "AUTH-2027-01-01-page-notes-1469",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": {
+    "ai-agent/index.html": "13dcb4be0f44b00d841933dd68678d29af2f020aaedf0f9373533359caac8e23"
+  },
+  "reason": "إضافة مفتاح واحد بس في NOVA_NOTES: 1469 بنص بنود النسخة الحقيقي المأخوذ حرفيًا من assets/www/nova-notes.js جوه الـAPK المنشور nova-1469 (بند واحد: أدوات الشاشة + Try بتاعه). السبب: بوابة الحزمة في build-nova-web.yml سطر ٢٢٥ بتشترط إن NOVA_NOTES فيه مفتاح base (1469) قبل النشر، والصفحة نفسها بتفضّل NOVA_NOTES على NOVA_NOTES_AUTO. مفيش أي تغيير تاني في الملف.",
+  "approved_by": "فا (عبر رسالة تليجرام 334558787)",
+  "approved_at": "2027-01-01T19:05:00+02:00",
+  "expires_at": "2027-01-08T19:05:00+02:00",
+  "guard": false,
+  "approval_message_id": "334558787",
+  "approval_channel": "telegram",
+  "user_evidence": "رسالة فا 334558787: «المفروض نوفا تعرف كل اللى فيها» — بعد سكرين شوت (رسالة 334542923) فيه نوفا بتقول «النسخة اللي شغالة عندك (1469) مش مسجلة في قائمة الملاحظات». الحدود اللي اتقالتلي: ai-agent/index.html بس، وإضافة مفتاح 1469 في NOVA_NOTES بس. (approved_at هو وقت وصول الموافقة للوكيل.)",
+  "index_sha256": "13dcb4be0f44b00d841933dd68678d29af2f020aaedf0f9373533359caac8e23"
+}
