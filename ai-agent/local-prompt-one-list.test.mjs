@@ -1,8 +1,9 @@
 /* تست قايمة الأدوات الوحيدة في برومبت الموديل المحلي.
  * التشغيل:  node ai-agent/local-prompt-one-list.test.mjs
  *
- * اللي بيتأكد منه فعليًا: إن nvLocalSys مابيبنيش قايمة من TOOLS، وإنه بيقول القايمة اللي اتطلبها
- * في الدور بس، وإن مثال النداء أداة من نفس القايمة (ومطابقة للطلب لما فيه لينك).
+ * اللي بيتأكد منه فعليًا: إن البرومبت المختصر (nvLocalShortSys) مابيبنيش قايمة من TOOLS، وإنه
+ * بيقول القايمة اللي اتطلبها في الدور بس، وإن مثال النداء أداة من نفس القايمة (ومطابقة للطلب لما
+ * فيه لينك). الباني الطويل (nvLocalSys) كان بيعمل نفس الحاجة واتشال لأنه مفيش حاجة بتناديه.
  * اللي مابيتأكدش منه: سلوك الموديل نفسه.
  */
 import { readFileSync } from 'node:fs';
@@ -28,10 +29,10 @@ function sliceBraced(startMarker) {
   return '';
 }
 
-const sysSrc = sliceBraced('function nvLocalSys(base,names){');
-if (!sysSrc) { bad('nvLocalSys مالهاش وسيط names'); process.exit(1); }
-if (sysSrc.includes('window.TOOLS')) { bad('nvLocalSys لسه بيبني قايمة تانية من TOOLS'); }
-else ok('nvLocalSys مابيقراش TOOLS — قايمة واحدة');
+const sysSrc = sliceBraced('function nvLocalShortSys(question,names){');
+if (!sysSrc) { bad('nvLocalShortSys مش موجودة'); process.exit(1); }
+if (sysSrc.includes('window.TOOLS')) { bad('nvLocalShortSys لسه بيبني قايمة تانية من TOOLS'); }
+else ok('nvLocalShortSys مابيقراش TOOLS — قايمة واحدة');
 
 const exSrc = sliceBraced('function nvRouteExample(names,text){');
 if (!exSrc) { bad('nvRouteExample مش موجودة'); process.exit(1); }
@@ -39,20 +40,21 @@ if (!exSrc) { bad('nvRouteExample مش موجودة'); process.exit(1); }
 const sandbox = { console };
 sandbox.window = sandbox;
 sandbox.HIST = [];
-sandbox.nvIsUiText = () => false;
 sandbox.NV_ROUTE_ALWAYS = ['capabilities', 'selfmap', 'read_file', 'open_url'];
 vm.createContext(sandbox);
-vm.runInContext(sysSrc + '\n' + exSrc + '\nthis.__x={nvLocalSys,nvRouteExample};', sandbox);
-const { nvLocalSys, nvRouteExample } = sandbox.__x;
+vm.runInContext(sliceBraced('function nvLocalShortLead(){') + '\n' +
+  sliceBraced('function nvLocalShortTools(names){') + '\n' + sysSrc + '\n' + exSrc +
+  '\nthis.__x={nvLocalShortSys,nvRouteExample};', sandbox);
+const { nvLocalShortSys, nvRouteExample } = sandbox.__x;
 
 /* ---------- القايمة اللي بتوصل هي اللي اتطلبت ---------- */
-const out = nvLocalSys('شخصية', ['recall', 'list_notes']);
+const out = nvLocalShortSys('شخصية', ['recall', 'list_notes']);
 if (!out.includes('recall') || !out.includes('list_notes')) { bad('القايمة اللي اتطلبت مابانتش'); }
 else if (out.includes('send_whatsapp')) { bad('أداة مش في الدور بانت في البرومبت'); }
 else ok('القايمة في البرومبت = قايمة الدور بس');
 
-const none = nvLocalSys('شخصية');
-if (/أدوات على الموبايل تقدر تطلبها/.test(none)) { bad('لسه بيحط قايمة من غير ما حد يطلبها'); }
+const none = nvLocalShortSys('شخصية');
+if (/أدوات تقدر تطلبها/.test(none)) { bad('لسه بيحط قايمة من غير ما حد يطلبها'); }
 else ok('من غير قايمة دور → مفيش قايمة في البرومبت');
 
 /* ---------- مثال النداء من نفس القايمة ---------- */

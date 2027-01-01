@@ -1,7 +1,10 @@
-// نص الواجهة مايدخلش البرومبت. اللي حصل على الموبايل: سأل «تعرف تعمل اى» فرد
+// نص الواجهة مايدخلش البرومبت المحلي. اللي حصل على الموبايل: سأل «تعرف تعمل اى» فرد
 // «الموبايل أخذ وقت أطول من اللي أنا مستنيه، فوقفت أستنى… اسألني تاني» — ودي حرفيًا الجملة
-// اللي الصفحة بتكتبها وهي مستنية. السبب: الرد ده بيتحفظ في HIST كردّ، وnvLocalSys بيحط آخر
-// ٣ أدوار في البرومبت، فالموديل شافها وكرّرها (ومعاها نبرة الفصحى الرسمية).
+// اللي الصفحة بتكتبها وهي مستنية. السبب كان إن الرد بيتحفظ في HIST كردّ، والباني الطويل
+// (nvLocalSys) كان بيحط آخر الأدوار في البرومبت، فالموديل شافها وكرّرها (ومعاها نبرة الفصحى).
+//
+// ١ يناير: الباني الطويل اتشال (مفيش حاجة كانت بتناديه)، والبرومبت المختصر مابيقراش HIST خالص —
+// فمفيش أي طريق لنص واجهة يوصل للموديل. التست بيقيس القاعدة دي على نفس الحالة اللي كسرتها.
 //
 // Run: node --test ai-agent/local-sys-no-ui-text.test.mjs
 import fs from 'node:fs';
@@ -18,7 +21,6 @@ function grab(name) {
   const start = page.indexOf('function ' + name + '(');
   assert.ok(start > 0, name + ' مش موجودة في الصفحة');
   let depth = 0, i = page.indexOf('{', start);
-  const from = i;
   for (; i < page.length; i++) {
     if (page[i] === '{') depth++;
     else if (page[i] === '}') { depth--; if (depth === 0) return page.slice(start, i + 1); }
@@ -27,44 +29,44 @@ function grab(name) {
 }
 
 function sandbox(hist) {
-  /* ٣١ ديسمبر: nvLocalSys بقى بينادي nvAskText/nvModelText (سقف السؤال)، فلازم يتحمّلوا معاه. */
-  const src = 'var NV_ASK_CHARS=2500,NV_ASK_SLOW=1200;\n' + grab('nvIsUiText') + '\n' + grab('nvModelText') + '\n' +
-    grab('nvAskNote') + '\n' + grab('nvAskText') + '\n' + grab('nvLocalSys') + '\nreturn nvLocalSys;';
+  const src = grab('nvLocalShortLead') + '\n' + grab('nvLocalShortTools') + '\n' + grab('nvLocalShortSys') +
+    '\nreturn nvLocalShortSys;';
   const fn = new Function('HIST', 'window', src);
   return fn(hist, {});
 }
 
-test('رد هو نص واجهة مايدخلش «آخر الكلام بينّا»', () => {
+test('رد هو نص واجهة مايدخلش البرومبت المحلي', () => {
   const sys = sandbox([
     { role: 'user', text: 'تعرف تعمل اى' },
     { role: 'model', text: 'الموبايل أخد وقت أطول من اللي أنا مستنيه، فوقفت أستنى بدل ما أعلّق الصفحة. اسألني تاني.' }
   ]);
-  const out = sys('أنت نوفا.');
+  const out = sys('تعرف تعمل اى', []);
   assert.ok(!out.includes('فوقفت أستنى'), 'نص المهلة لسه بيروح للموديل');
-  assert.ok(out.includes('تعرف تعمل اى'), 'كلام المستخدم لازم يفضل');
+  assert.ok(!out.includes('تعرف تعمل اى'), 'السؤال لسه بيتكرر جوه البرومبت (بيتبعت في رسالة الـuser)');
 });
 
-test('الرد الحقيقي بيفضل في البرومبت', () => {
+test('حتى الرد الحقيقي مش في البرومبت: مفيش تاريخ خالص', () => {
   const sys = sandbox([
     { role: 'user', text: 'اسمي ايه' },
     { role: 'model', text: 'إنت فتحي.' }
   ]);
-  const out = sys('أنت نوفا.');
-  assert.ok(out.includes('إنت فتحي'), 'الرد الحقيقي اتشال');
+  const out = sys('اسمي ايه', []);
+  assert.ok(!out.includes('إنت فتحي'), 'التاريخ رجع للبرومبت');
+  assert.ok(!out.includes('آخر الكلام'), 'بلوك «آخر الكلام» رجع');
 });
 
-test('رسايل الانشغال والوقوف كمان مش بتتحسب كلام نوفا', () => {
+test('رسايل الانشغال والوقوف كمان مش بتوصل', () => {
   const sys = sandbox([
     { role: 'model', text: 'الموبايل لسه بيفكر في الرد اللي قبله. استنى ثانية واسألني تاني.' },
     { role: 'model', text: 'الرد المحلي السابق عالق من ٨٣ ثانية ولا يمكن إيقافه بأمان.' }
   ]);
-  const out = sys('أنت نوفا.');
+  const out = sys('فين الرد؟', []);
   assert.ok(!out.includes('لسه بيفكر'), 'رسالة الانشغال لسه في البرومبت');
   assert.ok(!out.includes('عالق من'), 'رسالة الوقوف لسه في البرومبت');
 });
 
-test('نص المستخدم مابيتفلترش حتى لو شبه رسالة واجهة', () => {
-  const sys = sandbox([{ role: 'user', text: 'الموبايل واقف ليه؟' }]);
-  const out = sys('أنت نوفا.');
-  assert.ok(out.includes('الموبايل واقف ليه؟'), 'كلام المستخدم اتشال بالغلط');
+test('الصفحة: الباني اللي كان بيحط التاريخ اتشال، والمختصر مابيقراش HIST', () => {
+  assert.ok(!page.includes('function nvLocalSys('), 'الباني الطويل رجع');
+  assert.ok(!page.includes('آخر الكلام بينّا'), 'بلوك «آخر الكلام بينّا» لسه في الصفحة');
+  assert.ok(!/HIST\s*\[/.test(grab('nvLocalShortSys')), 'nvLocalShortSys لسه بيقرا HIST');
 });

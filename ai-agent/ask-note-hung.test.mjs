@@ -17,17 +17,15 @@ const ok = (m) => console.log('PASS: ' + m);
 const bad = (m) => { failed++; console.log('FAIL: ' + m); };
 const check = (c, m) => (c ? ok(m) : bad(m));
 
-const start = page.indexOf('var NV_ASK_CHARS=');
+const start = page.indexOf('var NV_ASK_SLOW=');
 const endAt = page.indexOf('function nvStripThink(');
 check(start > 0 && endAt > start, 'بلوك السؤال موجود');
 const box = { window: {} };
 vm.createContext(box);
-vm.runInContext(page.slice(start, endAt) + '\nthis.nvAskText=nvAskText;this.nvAskNote=nvAskNote;', box);
-const out = box.nvAskText('ا'.repeat(1300));
-check(typeof out === 'string' && out.length === 1300, 'nvAskText بترجع النص كامل تحت السقف');
-/* ١ يناير: nvAskText بتكتب العلم زي عقدها الأصلي — التلوّث بيتصلح في offlineJob بإعادة الحساب
-   من نص الطلب بعد بناء البرومبت، مش بشيل الكتابة (شيلها كسر ٣ تستات في local-prompt-text). */
-check(box.window.__nvAskNote === 'slow', 'nvAskText بتكتب العلم زي عقدها الأصلي (١٣٠٠ → slow)');
+vm.runInContext(page.slice(start, endAt) + '\nthis.nvAskNote=nvAskNote;', box);
+/* ١ يناير: nvAskText (اللي كانت بتكتب العلم وهي بتبني تاريخ البرومبت) اتشالت مع الباني الطويل،
+   فالعلم بقى بيتكتب في مكان واحد: offlineJob من نص الطلب نفسه. */
+check(!page.includes('function nvAskText('), 'nvAskText اتشالت — مفيش كاتب تاني للعلم');
 check(box.nvAskNote(1300) === 'slow', 'nvAskNote لسه بتصنّف السؤال الطويل (slow)');
 
 const oj = page.indexOf('function offlineJob(');
