@@ -47,6 +47,11 @@ object NovaStoreSchema {
         "aiAssets", "aiLab", "aiCards", "aiCustomSkills", "aiPacks", "aiReminders"
     )
 
+    /** الأعمدة الرقمية: بتتخزن NUMERIC عشان الترتيب والمقارنة يبقوا صح في SQL. */
+    val numericColumns: Set<String> = setOf(
+        "ts", "created_ts", "done_ts", "due_ts", "project_id", "count", "minutes", "value", "score", "done", "priority", "iv"
+    )
+
     fun table(name: String): StoreTable? = tables.firstOrNull { it.name == name }
 
     fun hasColumn(table: String, column: String): Boolean =
