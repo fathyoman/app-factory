@@ -3690,6 +3690,8 @@
       "methods": [
         "buildInfo",
         "readAsset",
+        "registry",
+        "registryEntry",
         "share",
         "notify",
         "saveBlob",
