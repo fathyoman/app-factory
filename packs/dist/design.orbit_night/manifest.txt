@@ -1,0 +1,7 @@
+format 1
+id design.orbit_night
+type design
+version 1
+min_platform 1400
+file theme.json 1108 54d276f3da4fe1704a9f0e24219932e3fa63d8941b7367d85282aa395cc86f77
+signature MEQCIGkRjfSI18Oq1BsCB6X1u9xIw8cbzLDgI3vRcTZydqIHAiAZv71RTsd5BpjhB0ujiz7u3k12WtJICg430qOBe6k02Q==

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "packages": [
+    {
+      "id": "design.orbit_night",
+      "type": "design",
+      "version": 1,
+      "min_platform": 1400,
+      "files": [
+        {
+          "name": "theme.json",
+          "bytes": 1108,
+          "sha256": "54d276f3da4fe1704a9f0e24219932e3fa63d8941b7367d85282aa395cc86f77"
+        }
+      ]
+    },
+    {
+      "id": "skills.awrad",
+      "type": "skills",
+      "version": 1,
+      "min_platform": 1400,
+      "files": [
+        {
+          "name": "skill-hadith-channel.json",
+          "bytes": 608,
+          "sha256": "a5ef2e901d31e2cd24fc05900c53b1738aa59ea56b1d599ebdf22e09313833c8"
+        },
+        {
+          "name": "skill-wird-formula.json",
+          "bytes": 521,
+          "sha256": "fbb5aa5430c7ee66fed8fe3bf93f6ac3aa4106b34b8b3727d50fcaf395a0bb50"
+        }
+      ]
+    }
+  ]
+}
