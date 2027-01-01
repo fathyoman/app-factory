@@ -19,6 +19,7 @@ class NativeStoreEndToEndTest {
 
     @Before
     fun open() {
+        PendingActions.clear()
         try { Class.forName("org.sqlite.JDBC") } catch (e: Throwable) { }
         conn = DriverManager.getConnection("jdbc:sqlite::memory:")
         store = NovaStoreCore(JdbcSql(conn))
@@ -54,7 +55,10 @@ class NativeStoreEndToEndTest {
     fun aTaskGoesInOpenAndComesBackClosed() {
         val list = tools(true)
         list.first { it.id == "add_task" }.execute(mapOf("title" to "ادفع الكهربا"))
-        val (ok, text) = list.first { it.id == "complete_task" }.execute(mapOf("index" to "1"))
+        val (asked, _) = list.first { it.id == "complete_task" }.execute(mapOf("index" to "1"))
+        assertTrue(asked)
+        val card = PendingActions.pending(1_700_000_000_000L).first()
+        val (ok, text) = PendingActions.approve(card.id, 1_700_000_000_000L)!!
         assertTrue(ok)
         assertTrue(text.contains("اتقفلت"))
         assertEquals("1", store.read("tasks", 1L)!!.fields["done"])

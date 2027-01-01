@@ -171,8 +171,10 @@ object NativeStoreSkills {
         val i = (args[ARG_INDEX]?.toIntOrNull() ?: 0) - 1
         if (i < 0 || i >= open.size) return@tool false to "رقم غير صحيح: مفيش مهمة بالرقم ده في القايمة."
         val target = open[i]
-        reply(write.update("tasks", target.id, mapOf("done" to 1L, "done_ts" to now()))) {
-            "اتقفلت مهمة رقم " + it.id + ": " + it.text("title")
+        viaCard("إقفال مهمة", "أقفل مهمة «" + target.text("title") + "»", now()) {
+            reply(write.update("tasks", target.id, mapOf("done" to 1L, "done_ts" to now()))) {
+                "اتقفلت مهمة رقم " + it.id + ": " + it.text("title")
+            }
         }
     }
 
@@ -311,8 +313,11 @@ object NativeStoreSkills {
                 return@tool false to "رقم غير صحيح: مفيش مهمة بالرقم ده في المشروع."
             }
             val t = open[doneIndex - 1]
-            val r = write.update("project_tasks", t.id, mapOf("done" to 1L, "done_ts" to now()))
-            return@tool reply(r) { "اتقفلت مهمة رقم " + it.id + ": " + it.text("text") }
+            return@tool viaCard("إقفال مهمة مشروع", "أقفل مهمة «" + t.text("text") + "» في " + p.text("name"), now()) {
+                reply(write.update("project_tasks", t.id, mapOf("done" to 1L, "done_ts" to now()))) {
+                    "اتقفلت مهمة رقم " + it.id + ": " + it.text("text")
+                }
+            }
         }
         false to "محتاج مهمة تضيفها أو رقم مهمة تقفلها."
     }
@@ -552,8 +557,13 @@ object NativeStoreSkills {
             }
             "reset" -> {
                 if (existing != null) {
-                    val r = write.update("tasbeeh", existing.id, mapOf("count" to 0L))
-                    if (r is WriteResult.Failed) return@tool false to r.message
+                    val row = existing
+                    return@tool viaCard("تصفير عدّاد", "أصفّر عدّاد «" + name + "» النهارده (كان " + row.number("count") + ")", now()) {
+                        when (val r = write.update("tasbeeh", row.id, mapOf("count" to 0L))) {
+                            is WriteResult.Failed -> false to r.message
+                            is WriteResult.Verified -> true to ("اتصفّر عدّاد " + row.text("name") + " (كان " + row.number("count") + ")")
+                        }
+                    }
                 }
             }
         }
@@ -631,11 +641,17 @@ object NativeStoreSkills {
                     mapOf("day" to today, "score" to s, "good" to (args[ARG_GOOD] ?: ""), "improve" to (args[ARG_IMPROVE] ?: ""))
                 )
             } else {
-                write.update(
-                    "muhasaba",
-                    existing.id,
-                    mapOf("score" to s, "good" to (args[ARG_GOOD] ?: ""), "improve" to (args[ARG_IMPROVE] ?: ""))
-                )
+                val row = existing
+                return@tool viaCard("تعديل محاسبة", "أعدّل درجة النهارده من " + row.text("score") + " لـ " + s, now()) {
+                    when (val u = write.update(
+                        "muhasaba",
+                        row.id,
+                        mapOf("score" to s, "good" to (args[ARG_GOOD] ?: ""), "improve" to (args[ARG_IMPROVE] ?: ""))
+                    )) {
+                        is WriteResult.Failed -> false to u.message
+                        is WriteResult.Verified -> true to ("اتعدّلت محاسبة النهارده لـ " + u.record.text("score") + "/10")
+                    }
+                }
             }
             if (r is WriteResult.Failed) return@tool false to r.message
         }
@@ -762,6 +778,16 @@ object NativeStoreSkills {
         1 -> "عالية"
         3 -> "منخفضة"
         else -> "متوسطة"
+    }
+
+    /**
+     * أي أداة بتغيّر أو تشيل بيانات موجودة بتمر من هنا: بتحط الطلب وترجّع كارت،
+     * والتنفيذ بيحصل بس لما فا يدوس «أيوه، اعملها».
+     */
+    private fun viaCard(title: String, desc: String, now: Long, run: () -> Pair<Boolean, String>): Pair<Boolean, String> {
+        val card = PendingActions.create(title, desc, now, run)
+        return true to ("محتاج موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel +
+            "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
     }
 
     /** النجاح بيتكتب من الصف المقروء. الفشل بياخد رسالة البوابة زي ما هي. */
