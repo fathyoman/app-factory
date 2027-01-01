@@ -369,24 +369,16 @@ class SettingsScreen(
      * الاستيراد: بيقرا أحدث ملف nova-export-*.json من التنزيلات وبيستورد في نفس المخزن.
      * التقرير أرقام: دخل كام، اتخطى كام، فشل إيه.
      */
+    /**
+     * الاستيراد: نفس مسار الشات بالظبط ([AndroidBackup.restore]) — بنسخة أمان قبل أي كتابة.
+     * قبل كده كان بينادي NovaBackup.importText على طول، يعني يكتب فوق بيانات فا من غير نسخة.
+     */
     private fun startImport() {
-        note("بدوّر على آخر ملف تصدير…")
+        note("بستورد من آخر ملف تصدير…")
         Thread {
             val msg = try {
-                val found = AndroidDownloads(act).latest("nova-export-")
-                if (found == null) {
-                    "مفيش ملف nova-export-*.json في التنزيلات. صدّر الأول أو انقل الملف هناك."
-                } else {
-                    val (name, bytes) = found
-                    val raw = String(bytes, Charsets.UTF_8)
-                    val store = SqliteNovaStore(act)
-                    try {
-                        val report = NovaBackup.importText(raw, VerifiedWrite(store), store)
-                        "من الملف " + name + " (" + bytes.size + " بايت):\n" + report
-                    } finally {
-                        try { store.close() } catch (t: Throwable) { }
-                    }
-                }
+                val (ok, text) = AndroidBackup(act).restore()
+                (if (ok) "" else "الاستيراد ماخلصش: ") + text
             } catch (t: Throwable) {
                 "الاستيراد وقع: " + (t.message ?: t.javaClass.simpleName)
             }
