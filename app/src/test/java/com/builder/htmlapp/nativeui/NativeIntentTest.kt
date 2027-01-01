@@ -10,7 +10,7 @@ class NativeIntentTest {
     @Test
     fun theClockIsATool() {
         assertEquals(NativeTool.TIME, NativeIntent.match("الساعة كام؟"))
-        assertEquals(NativeTool.TIME, NativeIntent.match("الوقت دلوقتي"))
+        assertEquals(NativeTool.TIME, NativeIntent.match("الوقت دلوقتي كام؟"))
         assertEquals(NativeTool.TIME, NativeIntent.match("النهارده كام"))
     }
 
@@ -35,7 +35,15 @@ class NativeIntentTest {
     @Test
     fun askingWhatIRememberIsTheMemoryTool() {
         assertEquals(NativeTool.MEMORY, NativeIntent.match("فاكر لما قلتلك على المشروع؟"))
-        assertEquals(NativeTool.MEMORY, NativeIntent.match("افتكر كلامنا امبارح"))
+        assertEquals(NativeTool.MEMORY, NativeIntent.match("افتكر كلامنا امبارح؟"))
+    }
+
+    /** العيب اللي المراجعة مسكتته: «فاكر» جوه جملة عادية كانت بتحوّل الدور لتفريغ ذاكرة. */
+    @Test
+    fun rememberingInsideASentenceIsNotAMemoryRequest() {
+        assertNull(NativeIntent.match("انت فاكر إننا اتكلمنا في المشروع امبارح"))
+        assertNull(NativeIntent.match("الوقت ضايع وأنا لسه بادئ"))
+        assertNull(NativeIntent.match("البطارية خلصت وأنا بره"))
     }
 
     @Test

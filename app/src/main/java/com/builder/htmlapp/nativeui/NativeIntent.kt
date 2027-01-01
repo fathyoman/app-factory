@@ -63,15 +63,19 @@ object NativeIntent {
     /**
      * الأداة المطلوبة، أو null لو دي محادثة عادية.
      *
-     * الترتيب مقصود: «الحالة» قبل «الرام» (سؤال الحالة بيذكر الرام كجزء من الجواب)، و«الذاكرة»
-     * مش مفتاح خالص لأنها بتعني الحفظ عند فا كتير — البحث في الكلام بيطلب بكلمة صريحة زي «فاكر».
+     * شرطين مع بعض، مش واحد:
+     *  1. الكلمة تكون **كلمة** في النص مش جزء من كلمة (قبل كده «فاكر» جوه «انت فاكر إننا…» كانت
+     *     بتحوّل الدور لتفريغ ذاكرة).
+     *  2. الرسالة تكون **سؤال** فعلاً: فيها علامة سؤال أو أداة استفهام. «الوقت ضايع» مش طلب وقت.
      */
     fun match(text: String): NativeTool? {
         val raw = text.trim()
         if (raw.isEmpty() || raw.length > MAX_COMMAND_CHARS) return null
         val t = norm(raw)
         if (t.isEmpty()) return null
-        fun hit(words: List<String>) = words.any { t.contains(it) }
+        if (!questionish(t)) return null
+
+        fun hit(words: List<String>) = words.any { hasWord(t, it) }
 
         if (hit(status)) return NativeTool.STATUS
         if (hit(time)) return NativeTool.TIME
@@ -80,5 +84,29 @@ object NativeIntent {
         if (hit(ram)) return NativeTool.RAM
         if (hit(memory)) return NativeTool.MEMORY
         return null
+    }
+
+    private val questionWords = listOf(
+        "كام", "قد ايه", "قدايه", "ايه", "هل", "فين", "امتي", "ازاي"
+    )
+
+    /** سؤال فعلي: علامة سؤال، أو أداة استفهام كلمة. */
+    fun questionish(t: String): Boolean {
+        if (t.contains("?") || t.contains("؟")) return true
+        return questionWords.any { hasWord(t, it) }
+    }
+
+    /** الكلمة موجودة ككلمة: قبلها بداية أو مش حرف، وبعدها نهاية أو مش حرف. */
+    fun hasWord(text: String, word: String): Boolean {
+        var from = 0
+        while (true) {
+            val i = text.indexOf(word, from)
+            if (i < 0) return false
+            val before = if (i == 0) ' ' else text[i - 1]
+            val afterIdx = i + word.length
+            val after = if (afterIdx >= text.length) ' ' else text[afterIdx]
+            if (!before.isLetter() && !after.isLetter()) return true
+            from = i + 1
+        }
     }
 }
