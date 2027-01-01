@@ -269,7 +269,7 @@ class ChatScreen(
                         } else {
                             tv.text = answer.text
                             save(session.addNova(answer.text))
-                            if (NativeUiFlag.speakEnabled(act)) voice.speak(answer.text)
+                            speakIfEnabled(answer.text)
                         }
                     }
                     is NativeBrain.Answer.Failed -> {
@@ -299,7 +299,7 @@ class ChatScreen(
                 setBusy(false)
                 if (answer.ok) {
                     save(session.addNova(answer.text))
-                    if (NativeUiFlag.speakEnabled(act)) voice.speak(answer.text)
+                    speakIfEnabled(answer.text)
                 } else {
                     session.addNova(answer.text, failed = true)
                 }
@@ -343,7 +343,7 @@ class ChatScreen(
                 } else {
                     tv.text = answer.text
                     save(session.addNova(answer.text))
-                    voice.speak(answer.text)
+                    speakIfEnabled(answer.text)
                 }
             }
             is NativeBrain.Answer.Failed -> {
@@ -363,6 +363,14 @@ class ChatScreen(
         "BUSY" -> "فيه رد شغال بالفعل. استنى ثانية."
         "ENGINE" -> if (reason.isBlank()) "المحرك مش جاهز." else reason
         else -> if (reason.isBlank()) "مش قادر أرد دلوقتي." else reason
+    }
+
+    /**
+     * النطق في مكان واحد. المفتاح بيتقرا هنا بس: قبل كده كان مسار الأداة بينطق من غير ما يبص
+     * على «نوفا تنطق: لأ»، فالإعداد كان بيتحترم في مسار ومش في التاني.
+     */
+    private fun speakIfEnabled(text: String) {
+        if (NativeUiFlag.speakEnabled(act)) voice.speak(text)
     }
 
     private fun setBusy(on: Boolean) {

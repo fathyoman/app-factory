@@ -1,5 +1,6 @@
 package com.builder.htmlapp.nativeui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -51,6 +52,18 @@ class NativeChatWiringTest {
             "the shell needs a launcher entry of its own: Fa opens it with a finger, not adb",
             manifest.contains("android:name=\".nativeui.NewUiAlias\"")
         )
+    }
+
+    /**
+     * النطق بيتنادى من مكان واحد بيقرا المفتاح. قبل كده مسار الأداة كان بينطق من غير ما يبص
+     * على «نوفا تنطق: لأ».
+     */
+    @Test
+    fun everySpeakGoesThroughTheFlag() {
+        val chat = read("app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt")
+        val calls = Regex("voice\\.speak\\(").findAll(chat).count()
+        assertEquals("voice.speak must be called once, inside speakIfEnabled", 1, calls)
+        assertTrue("the one call must sit in the helper", chat.contains("if (NativeUiFlag.speakEnabled(act)) voice.speak(text)"))
     }
 
     /**
