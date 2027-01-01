@@ -20,8 +20,11 @@ object NativePhotoSkills {
         /** true لو تطبيق كاميرا اتفتح فعلًا. */
         fun openCamera(): Boolean
 
-        /** إذن الصور مقفول؟ */
+        /** إذن الكاميرا مقفول؟ */
         fun noPermission(): Boolean
+
+        /** إذن مكتبة الصور مقفول؟ (مختلف عن إذن الكاميرا) */
+        fun noLibraryPermission(): Boolean = noPermission()
 
         /** أحدث صورة في المكتبة، أو null لو مفيش. */
         fun last(): Shot?
@@ -61,7 +64,7 @@ object NativePhotoSkills {
         "اقرا آخر صورة اتاخدت على الموبايل: اسمها وحجمها ووقتها. مفيش وسايط.",
         emptyMap()
     ) { _ ->
-        if (photos.noPermission()) {
+        if (photos.noLibraryPermission()) {
             return@tool false to "إذن الصور مقفول، فما قدرت أقرا المكتبة. فا يفتحه من إعدادات التطبيق ← الأذونات ← الصور."
         }
         val shot = photos.last()
