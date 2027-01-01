@@ -1,0 +1,9 @@
+format 1
+id design.test_theme
+type design
+version 2
+min_platform 1400
+permission android.permission.INTERNET
+dep core.base 1
+file tokens.json 512 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+signature MEQCIEryPWDuQXMoS7evoOL9FgG69typDlwxvUr8WUVId6o/AiB+NA2Jr9AOJyuEbaGz6NEFKtch5RJzuYeUbpOlLAjVqw==

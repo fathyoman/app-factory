@@ -1,0 +1,10 @@
+{
+  "id": "skills.awrad",
+  "version": 1,
+  "min_platform": 1400,
+  "title_ar": "أوراد وقناة الحديث",
+  "files": [
+    "skill-hadith-channel.json",
+    "skill-wird-formula.json"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "design.orbit_night",
+  "version": 1,
+  "min_platform": 1400,
+  "title_ar": "ليل مداري — ثيم نوفا الأول من حزمة",
+  "files": [
+    "theme.json"
+  ]
+}

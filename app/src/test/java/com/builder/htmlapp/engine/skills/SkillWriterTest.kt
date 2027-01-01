@@ -107,4 +107,36 @@ class SkillWriterTest {
         assertNull(w.read("../etc/passwd"))
         assertNull(w.read(""))
     }
+
+    @Test
+    fun removeTakesTheFileAndTheRowAndRestoreBringsBothBack() {
+        val root = dir()
+        val w = writer(root)
+        val s = w.save("ملخص يومي", "لما أطلب ملخص", "جمع اللي اتعمل النهاردة في سطرين.")
+        assertTrue(s.ok)
+        val row = w.rowOf(s.id)
+        assertTrue("سطر الفهرس مش موجود", row != null)
+        val text = w.read(s.id)!!
+
+        assertTrue(w.remove(s.id))
+        assertNull(w.read(s.id))
+        assertNull(w.rowOf(s.id))
+        assertFalse(File(root, s.id + ".md").exists())
+
+        /* الرجوع بيكتب السطر المنسوخ زي ما هو: التاريخ والمصدر والأدوات مش بيتولّدوا من جديد. */
+        assertTrue(w.restore(s.id, row, text))
+        assertEquals(text, w.read(s.id))
+        assertEquals(row, w.rowOf(s.id))
+        assertFalse("مسح حاجة مش موجودة المفروض يرجع false", w.remove("مفيش-كده"))
+    }
+
+    @Test
+    fun idOfSaysWhichSkillAnameWillReplace() {
+        val root = dir()
+        val w = writer(root)
+        val s = w.save("تسعير الشحن", "لما يجي سعر شحنة", "خد السعر وسجله.")
+        assertTrue(s.ok)
+        assertEquals(s.id, w.idOf("تسعير الشحن"))
+        assertEquals(s.id, w.idOf("  تسعير الشحن  "))
+    }
 }

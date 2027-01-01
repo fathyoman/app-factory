@@ -91,6 +91,55 @@ class SkillWriter @JvmOverloads constructor(
         emptyList()
     }
 
+    /** المعرّف اللي الاسم ده بياخده — عشان اللي برّه يقدر يسأل «المهارة دي هتستبدل مين». */
+    fun idOf(name: String): String = idFor(name)
+
+    /** سطر الفهرس للمعرّف ده زي ما هو، أو null لو مش موجود. للنسخ الاحتياطي قبل الاستبدال. */
+    fun rowOf(id: String): String? = try {
+        if (!ID.matches(id) || !indexFile.isFile) null
+        else indexFile.readLines(Charsets.UTF_8).firstOrNull { it.split('\t').firstOrNull()?.trim() == id }
+    } catch (e: Exception) {
+        null
+    }
+
+    /** بيمسح المهارة: الملف وسطره في الفهرس. بيرجّع true لو اتغيّر حاجة. */
+    fun remove(id: String): Boolean {
+        if (!ID.matches(id)) return false
+        var changed = false
+        val body = File(root, id + ".md")
+        if (body.isFile && body.delete()) changed = true
+        try {
+            if (indexFile.isFile) {
+                val kept = indexFile.readLines(Charsets.UTF_8)
+                    .filter { it.isNotBlank() && it.split('\t').firstOrNull()?.trim() != id }
+                val next = if (kept.isEmpty()) "" else kept.joinToString("\n") + "\n"
+                if (indexFile.readText(Charsets.UTF_8) != next) {
+                    indexFile.writeText(next, Charsets.UTF_8)
+                    changed = true
+                }
+            }
+        } catch (e: Exception) {
+            return changed
+        }
+        return changed
+    }
+
+    /**
+     * بيرجّع مهارة زي ما كانت بالظبط: النص وسطر الفهرس اللي اتنسخوا قبل الاستبدال. مفيش إعادة
+     * توليد للسطر — السطر المنسوخ هو الحقيقة (تاريخه ومصدره وأدواته زي ما كانوا).
+     */
+    fun restore(id: String, rowLine: String?, text: String): Boolean {
+        if (!ID.matches(id)) return false
+        return try {
+            root.mkdirs()
+            File(root, id + ".md").writeText(text, Charsets.UTF_8)
+            if (rowLine != null && rowLine.split('\t').firstOrNull()?.trim() == id) upsert(rowLine)
+            read(id)?.trim() == text.trim()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun upsert(line: String) {
         val id = line.split('\t').first()
         val kept = ArrayList<String>()
@@ -126,14 +175,17 @@ class SkillWriter @JvmOverloads constructor(
         }
 
     private fun idFor(name: String): String {
+        /* المسافات الزيادة بتتشال **قبل** أي حاجة: الاسم اللي زي «  تسعير الشحن  » و«تسعير الشحن»
+           لازم يطلعوا نفس المعرّف، وإلا سؤال «هتستبدل مين» بيغلط والاستبدال بيعدّي صامت. */
+        val trimmed = name.trim()
         val latin = StringBuilder()
-        for (c in name.lowercase(Locale.US)) {
+        for (c in trimmed.lowercase(Locale.US)) {
             if (c in 'a'..'z' || c in '0'..'9') latin.append(c)
             else if (c == ' ' || c == '-' || c == '_') latin.append('-')
         }
         var slug = latin.toString().trim('-').replace(Regex("-+"), "-")
         if (slug.length > 24) slug = slug.substring(0, 24).trim('-')
-        if (slug.isEmpty() || !ID.matches(slug)) slug = "s" + Integer.toHexString(name.hashCode())
+        if (slug.isEmpty() || !ID.matches(slug)) slug = "s" + Integer.toHexString(trimmed.hashCode())
         val id = "mine-" + slug
         return if (id.length > 40) id.substring(0, 40).trim('-') else id
     }
