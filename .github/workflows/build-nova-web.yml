@@ -101,9 +101,14 @@ jobs:
           BASE=$(python3 -c "import json;print(json.load(open('ota/ota.json'))['base'])")
           # البنود من التاج اللي قبل تاج النسخة الأساسية: المدى ده بيضم بنود النسخة نفسها
           # + اللي اتغيّر بعدها، ومن غير بنود إصدارات أقدم (١٤٦٤/١٤٦٦/١٤٦٨).
-          # لو التاج مش موجود، بنولّد بلا --since بدل ما نخمّن.
+          # لو التاج مش موجود، البناء بيقف: بلا --since المولّد بيرجع لآخر ٤٠ كوميت،
+          # والـ٤٠ بيضم بنود إصدارات اتنشرت خلاص (تكرار في «إيه الجديد»).
           BASE_TAG=$(git describe --tags --abbrev=0 --match 'nova-*' "nova-$BASE^" 2>/dev/null || true)
-          node ai-agent/nova-notes.gen.mjs --vc "$BASE" ${BASE_TAG:+--since "$BASE_TAG"}
+          if [ -z "$BASE_TAG" ]; then
+            echo "FATAL: مفيش تاج سابق لتحديد مدى البنود — الحزمة مش هتتنشر" >&2
+            exit 1
+          fi
+          node ai-agent/nova-notes.gen.mjs --vc "$BASE" --since "$BASE_TAG"
           head -3 ai-agent/nova-notes.js
           node scripts/inline-js.mjs ai-agent/index.html out/nova-web.html
       - name: Refuse to publish when a device-generation checker rejects it
