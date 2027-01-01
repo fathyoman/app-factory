@@ -87,6 +87,7 @@
         <!-- تنزيل الموديل في الخلفية: الشاشة مقفولة أو التطبيق مقفول والتنزيل بيكمّل، والاستكمال
              من الـ.part بـRange. النوع dataSync لأنه نقل ملف، مش وسائط ولا موقع. -->
         <service android:name=".localbrain.ModelDownloadService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <activity android:name=".nativeui.NativeChatActivity" android:exported="false" android:label="نوفا"/>
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
