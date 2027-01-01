@@ -68,7 +68,7 @@ object NativeToolRunner {
                 NativeTool.COMPARE -> fromText(ToolText.compare(arg(args, "a"), arg(args, "b")))
                 NativeTool.LINK_CHECK -> fromText(ToolText.linkCheck(arg(args, "url").ifBlank { said }))
                 NativeTool.DEVICE_INFO -> deviceInfo(app)
-                NativeTool.CAPABILITIES -> capabilities()
+                NativeTool.CAPABILITIES -> capabilities(app)
                 NativeTool.CHECK_ENGINE -> checkEngine(app)
                 NativeTool.DAY_DIGEST -> dayDigest(app)
                 NativeTool.STORAGE_SCAN -> storageScan(app)
@@ -86,8 +86,13 @@ object NativeToolRunner {
     private fun fromText(o: ToolText.Out): Answer = Answer(o.text, o.ok)
 
     /** اللي نوفا بتعمله فعلًا في الشات الأصلي — من القايمة المسموحة نفسها، مش من الذاكرة. */
-    private fun capabilities(): Answer {
-        val ids = NativeSkills.ids()
+    private fun capabilities(app: android.content.Context): Answer {
+        /* القايمة من اللي متسجل فعلًا: أدوات القراءة دايمًا، وأدوات المخزن بس لو مفتاحها مفتوح. */
+        val ids = NativeSkills.ids() + if (NativeUiFlag.storeEnabled(app)) NativeStoreSkills.ids(
+            true,
+            VerifiedWrite(SqliteNovaStore(app)),
+            SqliteNovaStore(app)
+        ) else emptyList()
         val sb = StringBuilder()
         sb.append("الشات الأصلي بيعمل: كلام كتابة وصوت، حفظ المحادثة، وإعدادات وموديلات وحالة.\n")
         sb.append("الأدوات اللي الموديل يقدر يطلبها دلوقتي (").append(ids.size).append("): ")

@@ -40,14 +40,30 @@ object NativeAgent {
         false
     }
 
+    /**
+     * أدوات المخزن (ملاحظات/مهام/روتين). بتترجع فاضية لو المفتاح مقفول أو لو القاعدة ما فتحتش —
+     * الفشل هنا بيرجّع أدوات قراءة بس، مش رد بيدّعي إنه حفظ.
+     */
+    private fun storeSkills(app: android.content.Context): List<com.builder.htmlapp.engine.ToolSkill> = try {
+        if (!NativeUiFlag.storeEnabled(app)) emptyList()
+        else {
+            val store = SqliteNovaStore(app)
+            NativeStoreSkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() }
+        }
+    } catch (t: Throwable) {
+        emptyList()
+    }
+
     fun reply(ctx: android.content.Context, system: String, said: String, done: (NativeBrain.Answer) -> Unit) {
         val app = ctx.applicationContext
         worker.execute {
             val answer = try {
-                val skills = NativeSkills.read { tool, args ->
+                val read = NativeSkills.read { tool, args ->
                     val a = NativeToolRunner.runBlocking(app, tool, args, said)
                     a.ok to a.text
                 }
+                /* أدوات المخزن بتتسجل بس لو مفتاحها مفتوح. مقفول = القايمة فاضية = مفيش مسار كتابة. */
+                val skills = read + storeSkills(app)
                 val loop = QwenToolLoop(
                     generate = { prompt ->
                         when (val r = GgufBrain.generateRaw(app, prompt)) {
