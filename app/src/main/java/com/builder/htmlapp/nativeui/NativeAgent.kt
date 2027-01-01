@@ -89,7 +89,7 @@ object NativeAgent {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
                         "مخزن" to NativeStoreSkills.ids(true, VerifiedWrite(store), store),
-                        "ملفات" to NativeFileSkills.build(true, AndroidDownloads(app)).map { it.id },
+                        "ملفات" to NativeFileSkills.ids(true, AndroidDownloads(app)),
                         "إعدادات" to NativeSettingsSkills.ids(true, PrefsSettingsStore(app)),
                         "جهاز" to NativeDeviceSkills.ids(true, AndroidUi(app)),
                         "تفكير" to NativeThinkSkills.ids(true, store),

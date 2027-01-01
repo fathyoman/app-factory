@@ -14,9 +14,18 @@ object NativeFileSkills {
     const val ARG_NAME = "name"
     const val ARG_TEXT = "text"
 
+    /** أقصى عدد حروف بنرجّعها من ملف: الباقي بيتقص وبيتقال إنه اتقص. */
+    const val READ_CAP = 20_000
+
+    fun ids(enabled: Boolean, sink: NovaFiles.Sink?): List<String> =
+        build(enabled, sink).map { it.id }
+
     fun build(enabled: Boolean, sink: NovaFiles.Sink?): List<ToolSkill> {
         if (!enabled || sink == null) return emptyList()
-        return listOf(object : ToolSkill {
+        return listOf(createTool(sink), readTool(sink))
+    }
+
+    private fun createTool(sink: NovaFiles.Sink): ToolSkill = object : ToolSkill {
             override val id: String = "create_file"
 
             override val description: String
@@ -34,6 +43,34 @@ object NativeFileSkills {
                     is NovaFiles.Result.Failed -> false to r.message
                 }
             }
-        })
+    }
+
+    /** قراءة ملف نصي من التنزيلات. القراءة بس، فمفيش كارت. */
+    private fun readTool(sink: NovaFiles.Sink): ToolSkill = object : ToolSkill {
+        override val id: String = "read_file"
+
+        override val description: String
+            get() = "اقرا ملف نصي من مجلد التنزيلات. الوسيط " + ARG_NAME + " (اسم الملف)."
+
+        override fun risk(args: Map<String, String>): Risk = Risk.SAFE
+
+        override fun execute(args: Map<String, String>): Pair<Boolean, String> {
+            val raw = args[ARG_NAME]?.trim().orEmpty()
+            if (raw.isEmpty()) return false to "محتاج اسم الملف."
+            val name = NovaFiles.safeName(raw)
+            val bytes = sink.readBack(name)
+                ?: return false to ("مفيش ملف باسم «" + name + "» في التنزيلات.")
+            if (bytes.isEmpty()) return true to ("الملف " + name + " فاضي.")
+            /* صفر بايت في أول كيلو = مش نص. مابنحاولش نفسّره كنص ونقول إنه اتقرا. */
+            if (bytes.take(1024).any { it == 0.toByte() }) {
+                return false to ("الملف " + name + " مش ملف نصي، فما قرأتوش.")
+            }
+            val text = String(bytes, Charsets.UTF_8)
+            if (text.length > READ_CAP) {
+                return true to ("الملف " + name + " (" + bytes.size + " بايت) — أول " + READ_CAP +
+                    " حرف منه:" + "\n" + text.substring(0, READ_CAP) + "\n…(اتقص)")
+            }
+            return true to ("الملف " + name + " (" + bytes.size + " بايت):" + "\n" + text)
+        }
     }
 }
