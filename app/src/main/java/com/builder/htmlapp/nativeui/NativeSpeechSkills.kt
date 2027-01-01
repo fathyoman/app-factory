@@ -18,7 +18,7 @@ object NativeSpeechSkills {
     const val ARG_TEXT = "text"
 
     /** المهلة اللي بنستنى فيها onStart. */
-    const val START_TIMEOUT_MS = 3_000L
+    const val START_TIMEOUT_MS = 8_000L
 
     /** نتيجة نداء النطق، زي ما النظام قالها. */
     sealed class Said {

@@ -25,6 +25,9 @@ object NativePhoneSkills {
         /** بيفتح تطبيق بالاسم أو الحزمة ويرجّع اسم اللي اتفتح؛ null = مفيش تطبيق بالاسم ده. */
         fun openApp(name: String): String?
 
+        /** إذن الكاميرا مقفول؟ الفلاشة على أجهزة كتير محتاجاه. */
+        fun torchPermissionMissing(): Boolean = false
+
         /** true لو النظام قبل أمر الفلاشة (مش إثبات إن اللمبة نوّرت — مفيش قراءة للحالة هنا). */
         fun torch(on: Boolean): Boolean
 
@@ -64,6 +67,10 @@ object NativePhoneSkills {
             "on", "true", "1", "شغل", "شغّل", "افتح" -> true
             "off", "false", "0", "طفي", "طفّي", "اقفل" -> false
             else -> return@tool false to "الوسيط " + ARG_ON + " لازم يكون on أو off."
+        }
+        if (phone.torchPermissionMissing()) {
+            return@tool false to "إذن الكاميرا مقفول، والفلاشة على أجهزة كتير محتاجاه. " +
+                "فا يفتحه من إعدادات التطبيق ← الأذونات ← الكاميرا."
         }
         val what = if (on) "أشغّل الفلاشة" else "أطفّي الفلاشة"
         val card = PendingActions.create("الفلاشة", what, now()) {

@@ -15,8 +15,10 @@ class NativePhoneSkillsTest {
     private class Fake(
         var found: String? = "الملاحظات",
         var torchOk: Boolean = true,
-        var notifyOk: Boolean = true
+        var notifyOk: Boolean = true,
+        var noCamera: Boolean = false
     ) : NativePhoneSkills.Phone {
+        override fun torchPermissionMissing() = noCamera
         val opened = ArrayList<String>()
         val torches = ArrayList<Boolean>()
         val notices = ArrayList<Pair<String, String>>()
@@ -141,5 +143,16 @@ class NativePhoneSkillsTest {
         val (ok, _) = run(p, "notify", emptyMap())
         assertTrue(!ok)
         assertTrue(p.notices.isEmpty())
+    }
+
+    /* ٧: الفلاشة على أجهزة كتير محتاجة إذن الكاميرا — بنقولها قبل أي محاولة. */
+    @Test
+    fun aFlashlightWithoutCameraPermissionSaysSoAndDoesNotTry() {
+        val p = Fake(noCamera = true)
+        val (ok, text) = run(p, "flashlight", mapOf("on" to "on"))
+        assertTrue(!ok)
+        assertTrue(text.contains("إذن الكاميرا مقفول"))
+        assertTrue(p.torches.isEmpty())
+        assertTrue(PendingActions.pending(now).isEmpty())
     }
 }

@@ -55,6 +55,15 @@ class AndroidPhone(private val ctx: Context) : NativePhoneSkills.Phone {
         null
     }
 
+    override fun torchPermissionMissing(): Boolean {
+        return try {
+            ctx.checkSelfPermission(android.Manifest.permission.CAMERA) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        } catch (t: Throwable) {
+            true
+        }
+    }
+
     override fun torch(on: Boolean): Boolean {
         val app = ctx.applicationContext
         return try {
