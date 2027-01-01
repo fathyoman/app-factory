@@ -23,6 +23,19 @@ class AndroidPlaces(private val ctx: Context) : NativePlaceSkills.Places {
         false
     }
 
+    override fun backgroundPermitted(): Boolean {
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                ctx.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+            } else {
+                permitted()
+            }
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
     override fun arm(label: String, lat: Double, lon: Double, radius: Float): Boolean {
         if (!permitted()) return false
         return try {
