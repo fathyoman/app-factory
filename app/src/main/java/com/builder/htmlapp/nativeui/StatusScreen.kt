@@ -41,14 +41,55 @@ class StatusScreen(
         } catch (_: Throwable) {
             NovaRegistry.parse(null)
         }
-        val merged = NovaRegistry.withInstalled(loaded, installedPacks())
-        StatusText.registry(merged.entries.size, merged.broken, merged.ofKind("pack").size)
+        val withPacks = NovaRegistry.withInstalled(loaded, installedPacks())
+        val merged = NovaRegistry.withInstalledSkills(withPacks, installedPackSkills())
+        StatusText.registry(
+            merged.entries.size,
+            merged.broken,
+            merged.ofKind("pack").size,
+            merged.ofKind("skill").count { it.surface == "installed" },
+        )
     }
 
     /**
      * الحزم المثبتة على الجهاز: كل مجلد تحت `filesDir/packs` فيه `current/theme.json`. قراءة بس،
      * وملف بايظ بيتخطى بدل ما يوقّع الشاشة. مفيش مجلد = قايمة فاضية.
      */
+    /**
+     * مهارات الحزم المثبّتة: كل مجلد حزمة فيه `skills.json` (سجل اللي دخل بالظبط). السجل ده هو
+     * اللي الحزمة بتكتبه وقت التثبيت، مش استنتاج من أسماء ملفات — فالشاشة بتقول اللي اتثبت فعلًا.
+     */
+    private fun installedPackSkills(): List<NovaRegistry.InstalledSkill> {
+        val dirs = File(act.filesDir, NovaRegistry.PACKS_DIR).listFiles() ?: return emptyList()
+        val out = ArrayList<NovaRegistry.InstalledSkill>()
+        for (dir in dirs) {
+            if (!dir.isDirectory) continue
+            val file = File(dir, "skills.json")
+            if (!file.isFile) continue
+            try {
+                val root = JSONObject(file.readText())
+                val pack = root.optString("id")
+                val skills = root.optJSONArray("skills") ?: continue
+                for (i in 0 until skills.length()) {
+                    val o = skills.optJSONObject(i) ?: continue
+                    val id = o.optString("id").trim()
+                    if (id.isEmpty()) continue
+                    out.add(
+                        NovaRegistry.InstalledSkill(
+                            id = id,
+                            titleAr = o.optString("name"),
+                            whenLine = o.optString("when"),
+                            pack = pack,
+                        )
+                    )
+                }
+            } catch (_: Throwable) {
+                /* سجل بايظ: الحزمة مش مقروءة، والسجل بيفضل صح. */
+            }
+        }
+        return out.sortedBy { it.id }
+    }
+
     private fun installedPacks(): List<NovaRegistry.InstalledPack> {
         val dirs = File(act.filesDir, NovaRegistry.PACKS_DIR).listFiles() ?: return emptyList()
         val out = ArrayList<NovaRegistry.InstalledPack>()

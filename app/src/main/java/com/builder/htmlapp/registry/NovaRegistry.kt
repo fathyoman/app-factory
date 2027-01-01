@@ -120,6 +120,53 @@ object NovaRegistry {
         return Loaded(entries, dropped)
     }
 
+    /** مهارة جاية من حزمة مثبّتة: معرّفها في مكتبة المهارات، واسمها، وسطر «امتى»، واسم حزمتها. */
+    data class InstalledSkill(val id: String, val titleAr: String, val whenLine: String, val pack: String)
+
+    /**
+     * بيضم مهارات الحزم المثبّتة للسجل، زي ما [withInstalled] بتعمل مع الثيمات.
+     *
+     * ليه: الحزمة بتغيّر سلوك الموديل (المهارة بتتحقن في الـprompt)، فالسؤال «إيه المهارات اللي
+     * دخلت من حزم» لازم يبقى ليه إجابة في السجل، مش في مجلد على الجهاز بس. المعرّف `skill.<id>`
+     * هو نفسه اللي المولّد بيكتبه للمهارات المشحونة، فالصفوف بتتحلّ على واحد — والمثبّت بيكسب.
+     */
+    fun withInstalledSkills(loaded: Loaded, skills: List<InstalledSkill>): Loaded {
+        if (skills.isEmpty()) return loaded
+        val entries = ArrayList(loaded.entries)
+        val dropped = ArrayList(loaded.dropped)
+        val at = HashMap<String, Int>()
+        for (i in entries.indices) at[entries[i].id] = i
+        val seen = HashSet<String>()
+        for (s in skills) {
+            val id = s.id.trim()
+            if (id.isEmpty()) {
+                dropped.add("مهارة مثبّتة بلا معرّف")
+                continue
+            }
+            if (!seen.add(id)) {
+                dropped.add("مهارة مثبّتة مكررة: " + id)
+                continue
+            }
+            val entry = Entry(
+                id = "skill." + id,
+                kind = "skill",
+                surface = "installed",
+                titleAr = if (s.titleAr.isBlank()) id else s.titleAr,
+                owner = if (s.pack.isBlank()) "الجهاز" else "الحزمة " + s.pack,
+                function = if (s.whenLine.isBlank()) "مهارة مثبتة من حزمة" else s.whenLine,
+                state = "on",
+                version = 1,
+                testRefs = emptyList(),
+            )
+            val i = at[entry.id]
+            if (i != null) entries[i] = entry else {
+                at[entry.id] = entries.size
+                entries.add(entry)
+            }
+        }
+        return Loaded(entries, dropped)
+    }
+
     /**
      * بيقرا نص السجل. `null` أو فاضي مش استثناء: بيرجع سجل فاضي بسبب واضح، لأن شاشة الحالة
      * لازم تقول «مش مقروء» بدل ما تقع.

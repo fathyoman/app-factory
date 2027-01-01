@@ -34,12 +34,14 @@ object StatusText {
      * سطر السجل: كام عنصر وكام واحد بلا وظيفة، وكام حزمة مثبتة على الجهاز. الصفر مش «تمام»
      * لوحده — لازم يتقال معاه العدد، عشان سجل فاضي ما يبانش زي سجل سليم.
      */
-    fun registry(total: Int, broken: Int, packs: Int = 0): String {
+    fun registry(total: Int, broken: Int, packs: Int = 0, packSkills: Int = 0): String {
         if (total <= 0) return "مش مقروء"
-        val base = total.toString() + " عنصر · " + broken + " بلا وظيفة"
-        /* الحزم بتتقال لما تبقى موجودة بس: صفر حزمة رقم مش خبر، وغالبًا معناه إن مفيش حزمة
+        var line = total.toString() + " عنصر · " + broken + " بلا وظيفة"
+        /* الحزم والمهارات بتتقال لما تبقى موجودة بس: صفر رقم مش خبر، وغالبًا معناه إن مفيش حزمة
            اتثبتت لسه. */
-        return if (packs > 0) base + " · " + packs + " حزمة" else base
+        if (packs > 0) line += " · " + packs + " حزمة"
+        if (packSkills > 0) line += " · " + packSkills + " مهارة من حزم"
+        return line
     }
 
     /** «شغال» ولا «مش شغال»: المفتاح اللي بيتقال قبل أي رقم تاني. */

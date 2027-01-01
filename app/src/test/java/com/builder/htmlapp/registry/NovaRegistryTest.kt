@@ -172,4 +172,26 @@ class NovaRegistryTest {
         assertEquals("skill", first.surface)
         assertEquals(0, l.problems().size)
     }
+
+    @Test
+    fun aSkillFromAPackJoinsTheRegistry() {
+        val base = NovaRegistry.parse("{\"entries\":[{\"id\":\"skill.linksafe\",\"kind\":\"skill\",\"state\":\"on\",\"function\":\"f()\",\"version\":1}]}")
+        val merged = NovaRegistry.withInstalledSkills(
+            base,
+            listOf(
+                NovaRegistry.InstalledSkill("mine-tasir", "تسعير الشحن", "لما يجي سعر شحنة", "skills.trial"),
+                NovaRegistry.InstalledSkill("", "بلا معرّف", "", "skills.trial"),
+                NovaRegistry.InstalledSkill("mine-tasir", "مكررة", "", "skills.trial"),
+            ),
+        )
+        assertEquals(2, merged.entries.size)
+        assertEquals(2, merged.dropped.size)
+        val e = merged.byId("skill.mine-tasir")
+        assertNotNull("مهارة الحزمة مش في السجل", e)
+        assertEquals("skill", e!!.kind)
+        assertEquals("installed", e.surface)
+        assertEquals("لما يجي سعر شحنة", e.function)
+        assertEquals("الحزمة skills.trial", e.owner)
+        assertEquals(0, merged.problems().size)
+    }
 }

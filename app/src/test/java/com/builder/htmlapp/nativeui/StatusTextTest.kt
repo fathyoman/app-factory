@@ -65,6 +65,8 @@ class StatusTextTest {
         assertEquals("12 عنصر · 0 بلا وظيفة · 1 حزمة", StatusText.registry(12, 0, 1))
         assertEquals("12 عنصر · 0 بلا وظيفة", StatusText.registry(12, 0, 0))
         assertEquals("مش مقروء", StatusText.registry(0, 0, 2))
+        assertEquals("12 عنصر · 0 بلا وظيفة · 1 حزمة · 3 مهارة من حزم", StatusText.registry(12, 0, 1, 3))
+        assertEquals("12 عنصر · 0 بلا وظيفة · 3 مهارة من حزم", StatusText.registry(12, 0, 0, 3))
     }
 
     @Test
