@@ -1,0 +1,121 @@
+package com.builder.htmlapp.nativeui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** الحلقة: الصيغة المغلقة، السقوف، إعادة المحاولة، وإشارات الوقوف. */
+class ScreenTaskTest {
+
+    private class FakeHost(
+        var screen: String = "شاشة عادية\n1. زر",
+        var ver: Long = 1L,
+        var changes: Boolean = true,
+        var clockStep: Long = 0L
+    ) : ScreenTask.Host {
+        var t = 0L
+        var taps = ArrayList<Int>()
+        override fun read() = screen
+        override fun version() = ver
+        override fun tap(index: Int, version: Long): Boolean {
+            taps.add(index)
+            if (changes) ver++
+            return true
+        }
+        override fun type(field: String, value: String): String? = if (changes) value else null
+        override fun scroll(): Boolean { if (changes) ver++; return true }
+        override fun back(): Boolean { if (changes) ver++; return true }
+        override fun now(): Long { t += clockStep; return t }
+    }
+
+    private fun planner(vararg replies: String): (String, List<String>) -> String {
+        var i = 0
+        return { _, _ -> replies[minOf(i++, replies.size - 1)] }
+    }
+
+    @Test
+    fun theClosedFormatIsParsedAndAnythingElseIsRejected() {
+        assertEquals(ScreenTask.Step.Tap(3), ScreenTask.parse("TAP 3"))
+        assertEquals(ScreenTask.Step.Type("com.x:id/a", "مرحبا"), ScreenTask.parse("TYPE com.x:id/a|مرحبا"))
+        assertEquals(ScreenTask.Step.Scroll, ScreenTask.parse("scroll"))
+        assertEquals(ScreenTask.Step.Back, ScreenTask.parse("BACK"))
+        assertEquals(ScreenTask.Step.Done, ScreenTask.parse("DONE"))
+        assertTrue(ScreenTask.parse("STOP الشاشة مش مفهومة") is ScreenTask.Step.Stop)
+        assertEquals(null, ScreenTask.parse("أعتقد إننا ندوس على الزرار التاني"))
+        assertEquals(null, ScreenTask.parse("TAP حاجة"))
+        assertEquals(null, ScreenTask.parse("TYPE من-غير-فاصل"))
+    }
+
+    @Test
+    fun dangerSignalsAreNamedExactly() {
+        assertEquals("شاشة فيها طلب صلاحية", ScreenTask.dangerIn("السماح بالوصول إلى الملفات؟ Allow"))
+        assertEquals("شاشة فيها طلب باسورد", ScreenTask.dangerIn("أدخل كلمة السر"))
+        assertEquals("شاشة فيها دفع أو شراء", ScreenTask.dangerIn("Confirm payment 120 EGP"))
+        assertEquals("تطبيق بنك أو دفع", ScreenTask.dangerIn("Visa ending 1234"))
+        assertEquals("شاشة فيها حذف", ScreenTask.dangerIn("Delete all messages"))
+        assertEquals("شاشة فيها إرسال لحد", ScreenTask.dangerIn("Send to Ahmed"))
+        assertEquals(null, ScreenTask.dangerIn("قائمة الملاحظات\n1. اشتري لبن"))
+    }
+
+    @Test
+    fun aCleanTaskRunsToDoneAndSaysTheFinishWasTheModelsCall() {
+        val host = FakeHost()
+        val o = ScreenTask.run("افتح الملاحظات", host, planner("TAP 1", "TAP 2", "DONE"))
+        assertTrue(o.done)
+        assertTrue(o.modelClaimedDone)
+        assertEquals(2, o.lines.size)
+        assertTrue(ScreenTask.report(o).contains("ده قرار الموديل"))
+    }
+
+    @Test
+    fun aStepThatChangesNothingIsRetriedThenCountedAsFailure() {
+        val host = FakeHost(changes = false)
+        val o = ScreenTask.run("حاجة", host, planner("TAP 1"))
+        assertEquals(6, host.taps.size)            // ٣ خطوات فاشلة × محاولتين
+        assertEquals(3, o.lines.size)
+        assertEquals("الشاشة ماغيّرتش", o.lines.first().verified)
+        assertTrue(o.stoppedBy!!.contains("٣ إخفاقات"))
+    }
+
+    @Test
+    fun aDangerousScreenStopsBeforeAnyActionWithTheReason() {
+        val host = FakeHost(screen = "أدخل كلمة السر للدخول")
+        val o = ScreenTask.run("افتح الحساب", host, planner("TAP 1"))
+        assertEquals("شاشة فيها طلب باسورد", o.stoppedBy)
+        assertTrue(host.taps.isEmpty())
+        assertTrue(ScreenTask.report(o).contains("شاشة فيها طلب باسورد"))
+    }
+
+    @Test
+    fun theStepCapStopsTheLoop() {
+        val host = FakeHost()
+        val o = ScreenTask.run("لف", host, planner("TAP 1"))
+        assertEquals(ScreenTask.MAX_STEPS, o.lines.size)
+        assertTrue(o.stoppedBy!!.contains("12"))
+    }
+
+    @Test
+    fun theTimeCapStopsTheLoop() {
+        val host = FakeHost(clockStep = 30_000L)
+        val o = ScreenTask.run("لف", host, planner("TAP 1"))
+        assertTrue(o.stoppedBy!!.contains("الوقت"))
+        assertTrue(o.lines.size < ScreenTask.MAX_STEPS)
+    }
+
+    @Test
+    fun unparseableRepliesStopAfterThree() {
+        val host = FakeHost()
+        val o = ScreenTask.run("حاجة", host, planner("أنا مش متأكد إيه اللي بعد كده"))
+        assertTrue(o.stoppedBy!!.contains("مش بالصيغة"))
+        assertTrue(o.lines.isEmpty())
+        assertTrue(host.taps.isEmpty())
+    }
+
+    @Test
+    fun theModelSayingStopIsHonouredWithItsOwnReason() {
+        val host = FakeHost()
+        val o = ScreenTask.run("حاجة", host, planner("STOP الشاشة فيها حاجة غريبة"))
+        assertEquals("الشاشة فيها حاجة غريبة", o.stoppedBy)
+        assertTrue(!o.done)
+    }
+}
