@@ -74,8 +74,27 @@ class VoiceService : Service() {
         @JvmStatic
         fun prefs(c: Context): SharedPreferences = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+        /** اختيار فتحي المحفوظ. مش دليل إن الخدمة شغالة: ده [isRunning]. */
         @JvmStatic
         fun isOn(c: Context): Boolean = prefs(c).getBoolean(KEY_ON, false)
+
+        /** true بس والخدمة حية في العملية دي؛ بتبدأ false بعد أي قتل أو ريستارت. */
+        @Volatile private var alive = false
+
+        @JvmStatic
+        fun isRunning(): Boolean = alive
+
+        /** بتتنادى والشاشة قدام: لو اختياره «شغال» والخدمة مش موجودة، ترجع. */
+        @JvmStatic
+        fun resumeIfWanted(c: Context) {
+            val mic = c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (!VoiceResume.shouldStart(isOn(c), alive, mic)) return
+            /* إشعار «دوس عشان أشغّل السماع» خلص دوره. */
+            try {
+                (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID + 1)
+            } catch (t: Throwable) { }
+            start(c)
+        }
 
         /**
          * إشارة «الخدمة بقت شغالة»، بدل ما اللي بينادي ينام ويعدّ نص ثانية.
@@ -141,6 +160,9 @@ class VoiceService : Service() {
                     .setContentTitle("نوفا واقفة")
                     .setContentText("دوس عشان أشغّل السماع الدايم تاني")
                     .setContentIntent(open)
+                    /* كل فتح للتطبيق بيحاول يستأنف؛ لو أندرويد رفض، الإشعار بيتحدّث من غير
+                       ما يزن كل مرة. */
+                    .setOnlyAlertOnce(true)
                     .setAutoCancel(true)
                     .build()
                 nm.notify(NOTIF_ID + 1, n)
@@ -163,6 +185,7 @@ class VoiceService : Service() {
             val o = JSONObject()
             try {
                 o.put("on", isOn(c))
+                o.put("running", isRunning())
                 o.put("mic", MicOwner.snapshot())
                 o.put("model", NovaAsr.ready())
                 o.put("permission", c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -209,7 +232,6 @@ class VoiceService : Service() {
             shutdown()
             return START_NOT_STICKY
         }
-        prefs().edit().putBoolean(KEY_ON, true).apply()
         /* الإذن الأول، والنوع بعده. على أندرويد ١٤، startForeground بنوع microphone من غير
            RECORD_AUDIO بيرمي SecurityException وبيقتل الخدمة قبل ما حد يعرف السبب. */
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -224,11 +246,16 @@ class VoiceService : Service() {
         if (refused != null) {
             /* أندرويد رفض خدمة ميك من غير واجهة: بنقول السبب وبنقول لفتحي يدوس. */
             note(refused)
+            /* الإشعار بيتنشر على أي فشل، أول مرة أو غيرها: من غير دوسة مفيش طريقة تانية
+               تبدأ بيها خدمة ميك من غير واجهة. اللي مايتسجلش هو التفعيل، مش الطريقة. */
             postTapToStart(this)
             shutdown()
             return START_NOT_STICKY
         }
         startLoop()
+        /* الاختيار بيتسجّل بعد ما البدء ينجح فعلًا: محاولة فاشلة ما تنشئش تفعيلًا. */
+        prefs().edit().putBoolean(KEY_ON, true).apply()
+        alive = true
         /* الإشارة بعد ما الخدمة بقت شغالة فعلًا، مش بعد ما النداء رجع. */
         signalOn()
         return START_STICKY
@@ -529,6 +556,7 @@ class VoiceService : Service() {
     }
 
     private fun shutdown() {
+        alive = false
         running = false
         mic.close()
         loop?.interrupt()
@@ -536,10 +564,15 @@ class VoiceService : Service() {
         try { MicOwner.release(TOKEN, "voice-stop") } catch (t: Throwable) { }
         try { speaker.shutdown() } catch (t: Throwable) { }
         stopForeground(true)
+        /* إشعار «سامعاك» بيتشال مع الخدمة: بدء فاشل ما يسيبش إشعار مستمر بيقول إنها شغالة. */
+        try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID)
+        } catch (t: Throwable) { }
         stopSelf()
     }
 
     override fun onDestroy() {
+        alive = false
         running = false
         mic.close()
         loop?.interrupt()

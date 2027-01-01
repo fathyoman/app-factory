@@ -2,6 +2,8 @@ package com.builder.htmlapp.voice
 
 import android.Manifest
 import android.app.Activity
+import android.app.Application
+import android.os.Bundle
 import android.content.pm.PackageManager
 import android.webkit.JavascriptInterface
 
@@ -13,6 +15,24 @@ import android.webkit.JavascriptInterface
  * السماع» من غير ما فتحي يلف على شاشة تانية.
  */
 class VoiceBridge(private val act: Activity) {
+
+    /* الجسر بيتركّب في onCreate، فأول onResume بييجي بعده. التسجيل من هنا بيرجّع السماع مع كل
+       فتح للتطبيق من غير تعديل MainActivity. */
+    init {
+        act.application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(a: Activity) {
+                if (a === act) VoiceService.resumeIfWanted(act)
+            }
+            override fun onActivityDestroyed(a: Activity) {
+                if (a === act) act.application.unregisterActivityLifecycleCallbacks(this)
+            }
+            override fun onActivityCreated(a: Activity, s: Bundle?) {}
+            override fun onActivityStarted(a: Activity) {}
+            override fun onActivityPaused(a: Activity) {}
+            override fun onActivityStopped(a: Activity) {}
+            override fun onActivitySaveInstanceState(a: Activity, s: Bundle) {}
+        })
+    }
 
     private fun hasMic(): Boolean =
         act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -36,13 +56,13 @@ class VoiceBridge(private val act: Activity) {
      */
     @JavascriptInterface fun start(): Boolean {
         if (!hasMic()) return false
-        if (VoiceService.isOn(act)) return true
+        if (VoiceService.isRunning()) return true
         /* إشارة من الخدمة نفسها بدل حلقة نوم على thread الجسر: بنستنى اللي الخدمة هترفعه
-           لما تبقى شغالة، وبحد أقصى نص ثانية. */
+           لما تبقى شغالة، وبحد أقصى ثانية ونص. */
         VoiceService.arm()
         VoiceService.start(act)
-        VoiceService.awaitOn(500)
-        return VoiceService.isOn(act)
+        VoiceService.awaitOn(1500)
+        return VoiceService.isRunning()
     }
 
     @JavascriptInterface fun stop() {
