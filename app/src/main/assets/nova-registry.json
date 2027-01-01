@@ -11,7 +11,7 @@
     "pins": "registry/button-ids.json"
   },
   "counts": {
-    "entries": 689,
+    "entries": 690,
     "byKind": {
       "screen": 23,
       "button": 202,
@@ -25,22 +25,22 @@
       "activity": 10,
       "provider": 1,
       "theme": 11,
-      "pack": 1,
+      "pack": 2,
       "skill": 102
     },
     "bySurface": {
       "page": 470,
       "native": 116,
-      "repo": 1,
+      "repo": 2,
       "skill": 102
     },
     "broken": 0,
-    "withTest": 304,
+    "withTest": 305,
     "withoutTest": 385,
     "duplicateIds": 0,
     "stalePins": 0,
     "skills": 102,
-    "packages": 1,
+    "packages": 2,
     "packagesSigned": 0
   },
   "packages": [
@@ -53,6 +53,17 @@
       "theme_id": "orbit_night",
       "tokens": 29,
       "files": 1,
+      "signed": false
+    },
+    {
+      "id": "skills.awrad",
+      "type": "skills",
+      "version": 1,
+      "min_platform": 1400,
+      "title_ar": "أوراد وقناة الحديث",
+      "theme_id": "",
+      "tokens": 0,
+      "files": 2,
       "signed": false
     }
   ],
@@ -5917,9 +5928,9 @@
       "state": "on",
       "version": 1,
       "test_refs": [
+        "ai-agent/pkg-theme.test.mjs",
         "ai-agent/registry-coverage.test.mjs",
-        "ai-agent/selfmap-search.test.mjs",
-        "ai-agent/theme-contrast.test.mjs"
+        "ai-agent/selfmap-search.test.mjs"
       ],
       "members": [
         "current",
@@ -8586,7 +8597,11 @@
       "perms_known": false,
       "state": "on",
       "version": 1,
-      "test_refs": []
+      "test_refs": [
+        "ai-agent/pkg-sign.test.mjs",
+        "app/src/test/java/com/builder/htmlapp/pkg/PkgCompatTest.kt",
+        "app/src/test/java/com/builder/htmlapp/pkg/PkgManagerTest.kt"
+      ]
     },
     {
       "id": "perm.MANAGE_EXTERNAL_STORAGE",
@@ -9748,6 +9763,7 @@
       "state": "on",
       "version": 1,
       "test_refs": [
+        "ai-agent/pkg-theme.test.mjs",
         "ai-agent/registry-coverage.test.mjs"
       ]
     },
@@ -9893,9 +9909,23 @@
       "state": "pending",
       "version": 1,
       "test_refs": [
+        "ai-agent/pkg-theme.test.mjs",
         "ai-agent/registry-coverage.test.mjs",
         "app/src/test/java/com/builder/htmlapp/registry/NovaRegistryTest.kt"
       ]
+    },
+    {
+      "id": "pack.skills.awrad",
+      "kind": "pack",
+      "surface": "repo",
+      "title_ar": "أوراد وقناة الحديث",
+      "owner": "packs/dist/skills.awrad/build.json",
+      "function": "حزمة skills بتتثبت على الجهاز من غير APK (توقيع · توافق · رجوع)",
+      "permissions": [],
+      "perms_known": false,
+      "state": "pending",
+      "version": 1,
+      "test_refs": []
     },
     {
       "id": "skill.linksafe",
@@ -9910,7 +9940,8 @@
       "state": "on",
       "version": 1,
       "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt"
+        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt",
+        "app/src/test/java/com/builder/htmlapp/registry/NovaRegistryTest.kt"
       ]
     },
     {

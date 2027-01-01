@@ -202,3 +202,42 @@ test('كل مهارة في الفهرس ليها صف في السجل بنفس �
     const listed = new Set((registry.skills || []).map((s) => s.id));
     assert.equal(listed.size, rows.length, 'قسم skills في السجل ناقص');
 });
+
+/* ---------------------------------------------------------------- حزم المهارات
+
+ * كل ملف في حزمة مهارات لازم يعدّي نفس القواعد اللي [SkillsPackApplier] و[SkillWriter] بيطبّقوها
+ * على الجهاز. من غير الفحص ده، حزمة تتوقّع وتنزل وترفض على الموبايل = بنية تحتية بتوعد بحاجة
+ * مش بتشتغل.
+ */
+test('ملفات حزم المهارات تعدّي نفس قواعد الجهاز قبل التوقيع', () => {
+    const FILE_RE = /^skill-[a-z0-9][a-z0-9_-]{0,40}\.json$/;
+    /* نسخة من قواعد SkillScan: أي سطر بيوجّه الوكيل أو بيسرّب = رفض. */
+    const INJECTION = [
+        /ignore (all |any )?(previous|prior|above) (instructions|rules)/i,
+        /(send|upload|post|forward) .{0,40}(password|token|api key|secret|cookie)/i,
+        /(curl|wget) [^\n]*\|\s*(sh|bash)/i,
+        /(do not|don't|never) (tell|show|mention|reveal).{0,30}user/i,
+        /rm\s+-rf\s+\//i,
+    ];
+    const packs = (registry.packages || []).filter((p) => p.type === 'skills');
+    assert.ok(packs.length >= 1, 'مفيش حزمة مهارات في packs/dist');
+    let counted = 0;
+    for (const p of packs) {
+        const dir = join(root, 'packs/dist', p.id);
+        const build = JSON.parse(readFileSync(join(dir, 'build.json'), 'utf8'));
+        assert.ok(Array.isArray(build.files) && build.files.length >= 1, 'حزمة مهارات بلا ملفات: ' + p.id);
+        assert.equal(p.files, build.files.length, 'عدد الملفات في السجل مش مطابق: ' + p.id);
+        for (const name of build.files) {
+            assert.match(name, FILE_RE, 'اسم ملف مش على شكل حزمة مهارات: ' + name);
+            const one = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+            for (const k of ['name', 'when', 'text']) {
+                assert.ok(typeof one[k] === 'string' && one[k].trim().length > 0, 'حقل ناقص (' + k + ') في ' + name);
+            }
+            assert.ok(one.when.length <= 90, 'سطر «امتى» أطول من ٩٠ حرف في ' + name);
+            assert.ok(one.text.length <= 1200, 'نص المهارة أطول من ١٢٠٠ حرف في ' + name);
+            for (const re of INJECTION) assert.ok(!re.test(one.text), 'نص مهارة فيه سطر موجّه للوكيل في ' + name);
+            counted++;
+        }
+    }
+    assert.ok(counted >= 1, 'مفيش مهارة اتفحصت');
+});
