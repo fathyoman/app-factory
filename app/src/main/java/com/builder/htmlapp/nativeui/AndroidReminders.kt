@@ -47,6 +47,25 @@ class AndroidReminders(private val ctx: Context) : NativeReminderSkills.Reminder
         return NativeReminderSkills.Reminder(back.id, back.dueAt, exact)
     }
 
+    override fun pending(): List<NativeReminderSkills.Item> {
+        return try {
+            ledger().pending().map { NativeReminderSkills.Item(it.id, it.text, it.dueAt) }
+        } catch (t: Throwable) {
+            emptyList()
+        }
+    }
+
+    override fun cancel(id: Int): Boolean {
+        val app = ctx.applicationContext
+        return try {
+            ledger().cancel(id)
+            PromiseAlarm.cancel(app, id)
+            ledger().pending().none { it.id == id }
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
     override fun format(dueAt: Long): String = try {
         SimpleDateFormat("HH:mm", Locale("ar")).format(Date(dueAt))
     } catch (t: Throwable) {
