@@ -8541,6 +8541,24 @@ function novaVersionCode(){
   try{if(window.__nvVC){return Number(window.__nvVC)||0;}}catch(e){}
   return 0;
 }
+/* الحزمة المحفوظة (OTA) بتحمل جدول بنود فاضي أو لنسختها هي بس، فالصفحة الشغالة من حزمة
+   مابتعرفش بنود النسخة المثبتة. الملف اللي جوه الـAPK (nova-notes.js) فيه بنود نسختنا بالظبط،
+   فبنجيبه مرة واحدة لو الجدول اللي في الصفحة مافيهوش رقمنا — قبل ما notesBlock يحتاجه.
+   (١ يناير: فا شاف «مش مسجلة في قايمة الملاحظات» و١٤٦٩ بنودها موجودة في الـAPK فعلًا.) */
+(function(){
+  try{
+    if(!window.Android){return;}
+    var vc=0;
+    try{vc=Number(Android.appVersion&&Android.appVersion())||0;}catch(e){vc=0;}
+    if(!vc){return;}
+    var have=!!((window.NOVA_NOTES_AUTO||{})[vc]);
+    if(have){return;}
+    var s=document.createElement('script');
+    s.src='nova-notes.js?vc='+vc;
+    s.async=true;
+    (document.head||document.documentElement).appendChild(s);
+  }catch(e){}
+})();
 /* بنود النسخة الحالية بس. لو النسخة مش مسجلة، بيقول كده بصراحة بدل ما يخترع. */
 function notesBlock(){
   var vc=novaVersionCode();
@@ -8548,7 +8566,10 @@ function notesBlock(){
      وقت البناء (nova-notes.js) عشان ما تطلعش نسخة بلا كلام. */
   var items=NOVA_NOTES[vc]||NOVA_NOTES[NOVA_NOTES_ALIAS[vc]]||((window.NOVA_NOTES_AUTO||{})[vc]);
   if(!items||!items.length){
-    return 'النسخة اللي شغالة عندك ('+vc+') مش مسجلة في قايمة الملاحظات، فمش هخترع بنود.';
+    var ota=false;try{ota=!!window.__nvOtaRun;}catch(e){}
+    return 'النسخة اللي شغالة عندك ('+vc+') مش مسجلة في قايمة الملاحظات اللي مع الصفحة دي'
+      +(ota?' (الصفحة دي حزمة محفوظة، وبنود نسختك في التطبيق نفسه — اقفل التطبيق وافتحه تاني عشان تتقرا)':'')
+      +'، فمش هخترع بنود.';
   }
   /* نص للمستخدم، مش تعليمات للموديل (تعليم الأب ٢٦ ديسمبر): مفيش أي صيغة بتكلّم الموديل. */
   var out=['إيه الجديد في النسخة '+vc+':'];
