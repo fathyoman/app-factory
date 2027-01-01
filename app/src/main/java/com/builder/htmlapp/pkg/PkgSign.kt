@@ -31,8 +31,14 @@ object PkgSign {
      * `node scripts/pkg-key.mjs generate`، وأي تغيير له معناه إن كل الحزم القديمة بقت مرفوضة.
      *
      * فاضي = مفيش حزمة موقّعة بتتقبل. ده مقصود: أمان بيفشل مقفول، مش بيفشل مفتوح.
+     *
+     * المفتاح ده اتولّد في ١ يناير ٢٠٢٧ بأمر `node scripts/pkg-key.mjs generate`، والجزء الخاص
+     * منه سرّ في GitHub Actions (`PKG_SIGNING_KEY`) — مش في الريبو ومش في الشات ومش عند الوكيل.
+     * اللي هنا الجزء العام بس، وهو اللي بيوقّع بيه workflow «Sign packages (packs/dist)».
+     * مفتاح الفيكستشر في qa/pkg-fixtures مفتاح تجريبي مختلف: بيانه ما بيتحققش بالمفتاح ده.
      */
-    const val PINNED_PUBLIC_KEY = ""
+    const val PINNED_PUBLIC_KEY =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELl0f39rzVv90mqy+WkC8wg/Jew/S82Fn5C3/FcH1G6OH7LQnyRT+TJ2rOgMXzr2wy9VybRsjFTa7N6jhxfdHCA=="
 
     sealed class Result {
         object Ok : Result()

@@ -57,7 +57,27 @@ class PkgSignTest {
         val result = PkgSign.verifyManifest(fixture("sample.manifest").readText(), "")
         assertTrue(result is PkgSign.Result.Bad)
         assertTrue((result as PkgSign.Result.Bad).why.contains("مفيش مفتاح عام"))
-        assertEquals(false, PkgSign.pinned())
+        /* المفتاح الحقيقي بقى مثبّت: ده اللي بيخلي «مفيش مفتاح» حالة مقصودة في التست، مش
+           الحالة اللي التطبيق بيشتغل بيها. */
+        assertEquals(true, PkgSign.pinned())
+    }
+
+    @Test
+    fun thePinnedKeyIsTheRealPackKeyNotTheFixtureKey() {
+        val pinned = PkgSign.PINNED_PUBLIC_KEY
+        assertTrue("المفتاح المثبّت فاضي", pinned.isNotBlank())
+        /* مفتاح EC P-256 بصيغة SPKI DER = ٩١ بايت بالظبط. الطول ده بيقول إن اللي مثبّت مفتاح
+           حقيقي مقروء، مش سطر اتلزق غلط. */
+        val der = PkgBase64.decode(pinned)
+        assertTrue("المفتاح المثبّت مش base64 صحيح", der != null)
+        assertEquals(91, der!!.size)
+        /* المفتاح التجريبي مش هو المفتاح الحقيقي: بيان الفيكستشر بيتحقق بمفتاحه، وبيترفض
+           بالمفتاح المثبّت. لو الاتنين بقوا واحد يوم، التست ده بيفشل. */
+        assertTrue(fixture("test-public.b64").readText().trim() != pinned)
+        val withFixture = PkgSign.verifyManifest(fixture("sample.manifest").readText(), fixture("test-public.b64").readText().trim())
+        assertTrue("بيان الفيكستشر مش بيتحقق بمفتاحه", withFixture is PkgSign.Result.Ok)
+        val withPinned = PkgSign.verifyManifest(fixture("sample.manifest").readText())
+        assertTrue("بيان الفيكستشر اتحقق بالمفتاح الحقيقي — يعني المفتاحين واحد", withPinned is PkgSign.Result.Bad)
     }
 
     @Test
