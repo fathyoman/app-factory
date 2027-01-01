@@ -38,6 +38,13 @@ class NativeStoreWiringTest {
     }
 
     @Test
+    fun theFileToolIsWiredThroughItsOwnSink() {
+        val src = read(agent)
+        assertTrue("create_file must be wired", src.contains("NativeFileSkills.build("))
+        assertTrue("file writes go through Downloads, not the store", src.contains("AndroidDownloads(app)"))
+    }
+
+    @Test
     fun aStoreThatFailsToOpenLeavesTheReadToolsWorking() {
         val src = read(agent)
         assertTrue("storeSkills must swallow its failure", src.contains("catch (t: Throwable)"))
