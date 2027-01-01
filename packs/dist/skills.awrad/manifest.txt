@@ -5,4 +5,4 @@ version 1
 min_platform 1400
 file skill-hadith-channel.json 608 a5ef2e901d31e2cd24fc05900c53b1738aa59ea56b1d599ebdf22e09313833c8
 file skill-wird-formula.json 521 fbb5aa5430c7ee66fed8fe3bf93f6ac3aa4106b34b8b3727d50fcaf395a0bb50
-signature MEQCID6INqaQGNU2VYpXSHCd/RtlF+a52QueWeWudCuivIGmAiAgHouSwIIAUdb+s4aydB5YZuf+sPsvaa2AvxKMfgoPLQ==
+signature MEYCIQDwkn5hV9ui2BP4qpqgQ2UyY3TlHvxftzZhmDhDG4l/5AIhAI3kC0p5H5FnrqqbqhlTOwRiayu9fRWkLfZFFS/fpaxC

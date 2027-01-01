@@ -4,4 +4,4 @@ type design
 version 1
 min_platform 1400
 file theme.json 1103 57a104f7109c9d3c5b24e56d6f20b9cc8594445f48c6b9a4d088926da46c6fe0
-signature MEQCIAXbv5TsqSVvmaQfzYCFHKXtkfXUZFiKsgCn+FWA28USAiA2RBzWOEj1isO8GFj9tkWk9To2ThbgQCaxFPLbaSmu3g==
+signature MEQCIAcMdpb3WI34B01/ArioXxY3drMmJWsuOylr3NoYGCEuAiAFc4bnd+/Ph96sWKZji5YO3E1pO5VDxI6zZSrhfxgSqw==

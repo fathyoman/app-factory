@@ -5,4 +5,4 @@ version 1
 min_platform 1400
 file skill-dua-quran.json 979 08c65fe7ad32c7eeb643f117ea3a4c5c7410c8fa1bd5ddd4af5eab3e0ece8e34
 file skill-dua-sunnah.json 557 0b122acd04094e4df54dd02c50cdda0c9396a1ee2f2972f26b44e7559cdfd139
-signature MEQCIBCMN4oINRkIa4tILn1orLeIm8m+FbQ9xk0zZzx1cU4gAiAB+Dhddf6f4rWa1pv/e02SZ7Nn0XGOdbzceDOtMPIXHg==
+signature MEUCIG0si+ttOR5LZpYv0WYqOo2l81QjYvr8HgXQU/mKks/NAiEA2TNThCLt3c9BwldMCqOSaxUIrpjo2Azw1d4xknyYS8o=
