@@ -13,7 +13,7 @@ class JniLlamaFailureTest {
         var generates = 0
         var frees = 0
         override fun available() = available
-        override fun init(path: String, nCtx: Int, threads: Int): Long { inits++; return handle }
+        override fun init(path: String, nCtx: Int, threads: Int, threadsBatch: Int): Long { inits++; return handle }
         override fun generate(handle: Long, prompt: String, maxTokens: Int): ByteArray? { generates++; return reply }
         /** What nativeStats would answer. Null means the fake has no counters, like a failed call. */
         var stats: IntArray? = null
@@ -34,7 +34,7 @@ class JniLlamaFailureTest {
     @Test fun missingFileNeverCallsNativeInit() {
         val f = file(); f.delete()
         val n = Native()
-        val engine = JniLlamaEngine(f, 128, 1, n) { true }
+        val engine = JniLlamaEngine(f, 128, 1, n, { true })
         assertFalse(engine.isAvailable())
         fails("not available") { engine.generate("fixture", 16) }
         assertEquals(0, n.inits); assertEquals(0, n.generates)
@@ -44,7 +44,7 @@ class JniLlamaFailureTest {
         val f = file()
         try {
             val n = Native().apply { available = false }
-            fails("not available") { JniLlamaEngine(f, 128, 1, n) { true }.generate("fixture", 16) }
+            fails("not available") { JniLlamaEngine(f, 128, 1, n, { true }).generate("fixture", 16) }
             assertEquals(0, n.inits)
         } finally { f.delete() }
     }
@@ -53,7 +53,7 @@ class JniLlamaFailureTest {
         val f = file()
         try {
             val n = Native()
-            val engine = JniLlamaEngine(f, 128, 1, n) { LlamaModel.verify(it, 5, "0".repeat(64)) }
+            val engine = JniLlamaEngine(f, 128, 1, n, { LlamaModel.verify(it, 5, "0".repeat(64)) })
             fails("verification failed") { engine.generate("fixture", 16) }
             assertEquals(0, n.inits); assertEquals(0, n.generates)
         } finally { f.delete() }
@@ -63,7 +63,7 @@ class JniLlamaFailureTest {
         val f = file()
         try {
             val n = Native().apply { handle = 0 }
-            val engine = JniLlamaEngine(f, 128, 1, n) { true }
+            val engine = JniLlamaEngine(f, 128, 1, n, { true })
             fails("load failed") { engine.generate("fixture", 16) }
             engine.close()
             assertEquals(1, n.inits); assertEquals(0, n.generates); assertEquals(0, n.frees)
@@ -74,7 +74,7 @@ class JniLlamaFailureTest {
         val f = file()
         try {
             val n = Native().apply { missingTemplateEntry = true }
-            val engine = JniLlamaEngine(f, 128, 1, n) { true }
+            val engine = JniLlamaEngine(f, 128, 1, n, { true })
             assertNull(engine.formatChat("system", "user"))
             assertEquals(1, n.inits)
             engine.close()
@@ -86,7 +86,7 @@ class JniLlamaFailureTest {
         val f = file()
         try {
             val n = Native().apply { reply = null }
-            val engine = JniLlamaEngine(f, 128, 1, n) { true }
+            val engine = JniLlamaEngine(f, 128, 1, n, { true })
             fails("generation failed") { engine.generate("fixture", 16) }
             engine.close(); engine.close()
             assertEquals(1, n.frees)
@@ -97,7 +97,7 @@ class JniLlamaFailureTest {
         val f = file()
         try {
             val n = Native(); var checks = 0
-            val engine = JniLlamaEngine(f, 128, 1, n) { checks++; true }
+            val engine = JniLlamaEngine(f, 128, 1, n, { checks++; true })
             assertEquals("ok", engine.generate("fixture", 16))
             assertEquals("ok", engine.generate("fixture", 16))
             assertEquals(1, n.inits); assertEquals(1, checks)

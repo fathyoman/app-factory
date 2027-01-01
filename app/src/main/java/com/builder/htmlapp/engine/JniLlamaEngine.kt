@@ -16,9 +16,16 @@ object NativeLoad {
 class JniLlamaEngine internal constructor(
     private val modelFile: File,
     private val nCtx: Int,
+    /** The one-token decode count. */
     private val threads: Int,
     private val native: NativeBridge,
-    private val verifyModel: (File) -> Boolean
+    private val verifyModel: (File) -> Boolean,
+    /**
+     * The prompt-pass count. Decoding a token is bound by memory bandwidth and loses to overhead
+     * past a few threads, while a prompt pass still gains from more, so the two are not the same
+     * number; the shim keeps them apart. Defaults to [threads] for a caller that has no opinion.
+     */
+    private val threadsBatch: Int = threads
 ) : SlotBound, LlamaEngine, TrimReporting, ChatTemplateFormatter {
     @JvmOverloads
     constructor(
@@ -26,8 +33,9 @@ class JniLlamaEngine internal constructor(
         nCtx: Int = 2048,
         threads: Int = 4,
         /** Which file this engine will accept. Default is the old pinned Qwen2.5; the GGUF brain passes [GgufCheck]. */
-        verifyModel: (File) -> Boolean = { LlamaModel.verify(it) }
-    ) : this(modelFile, nCtx, threads, RealNativeBridge, verifyModel)
+        verifyModel: (File) -> Boolean = { LlamaModel.verify(it) },
+        threadsBatch: Int = threads
+    ) : this(modelFile, nCtx, threads, RealNativeBridge, verifyModel, threadsBatch)
 
     companion object {
         /** This engine's claim on the heavy-model slot, and the name the refusal message uses. */
@@ -46,15 +54,18 @@ class JniLlamaEngine internal constructor(
 
         /** The process-wide engine for [modelFile]. @JvmStatic so the Java call sites can use it. */
         @JvmStatic
-        fun forModel(modelFile: File, nCtx: Int = 2048, threads: Int = 4): JniLlamaEngine =
-            shared.computeIfAbsent(modelFile.absolutePath + "|" + nCtx + "|" + threads) {
-                JniLlamaEngine(modelFile, nCtx, threads)
+        fun forModel(modelFile: File, nCtx: Int = 2048, threads: Int = 4,
+                     threadsBatch: Int = threads): JniLlamaEngine =
+            shared.computeIfAbsent(modelFile.absolutePath + "|" + nCtx + "|" + threads + "|" + threadsBatch) {
+                JniLlamaEngine(modelFile, nCtx, threads, threadsBatch = threadsBatch)
             }
     }
 
     internal interface NativeBridge {
         fun available(): Boolean
-        fun init(path: String, nCtx: Int, threads: Int): Long
+        fun init(path: String, nCtx: Int, threads: Int, threadsBatch: Int): Long
+        /** The counts the engine itself reports, or null when this bridge has no native to ask. */
+        fun threadReport(handle: Long): IntArray? = null
         fun generate(handle: Long, prompt: String, maxTokens: Int): ByteArray?
         /**
          * The same call with the sampling chain. A bridge that cannot pass it (a test fake) keeps the
@@ -94,13 +105,35 @@ class JniLlamaEngine internal constructor(
         check(HeavyModelSlot.process.tryReserve(slotOwner, SLOT_LABEL)) {
             HeavyModelSlot.busyMessage(HeavyModelSlot.process.holderLabel() ?: "موديل تاني")
         }
-        handle = native.init(modelFile.absolutePath, nCtx, threads)
+        handle = native.init(modelFile.absolutePath, nCtx, threads, threadsBatch)
         if (handle == 0L) {
             /* Nothing was loaded, so the slot goes back before the failure is reported. */
             HeavyModelSlot.process.release(slotOwner)
             error("llama model load failed")
         }
+        /* What the engine says it kept, not what it was asked for. One log line is what turns "we
+           pass four and six" into something a run on the phone can be checked against. */
+        try {
+            val report = native.threadReport(handle)
+            if (report != null) {
+                Log.i("NOVA_LLAMA", "engine threads decode=" + report[0] + " batch=" + report[1] +
+                    " (asked " + threads + "/" + threadsBatch + ")")
+                if (report[0] != threads || report[1] != threadsBatch) {
+                    Log.i("NOVA_LLAMA", "ENGINE KEPT DIFFERENT THREAD COUNTS THAN IT WAS GIVEN")
+                }
+            }
+        } catch (_: Throwable) {
+            /* A build without the entry point is no reason to fail a load that worked. */
+        }
     }
+
+    /**
+     * The counts the engine reports: [decode, batch, askedDecode, askedBatch, nCtx, nBatch], or null
+     * before it is open. Read from llama.cpp's own context, so it answers what the engine took rather
+     * than what it was handed.
+     */
+    @Synchronized
+    fun threadReport(): IntArray? = if (handle != 0L) native.threadReport(handle) else null
 
     @Synchronized
     override fun generate(prompt: String, maxTokens: Int): String {
@@ -177,7 +210,9 @@ class JniLlamaEngine internal constructor(
             }
             return loaded
         }
-        override fun init(path: String, nCtx: Int, threads: Int) = LlamaNative.nativeInit(path, nCtx, threads)
+        override fun init(path: String, nCtx: Int, threads: Int, threadsBatch: Int) =
+            LlamaNative.nativeInit(path, nCtx, threads, threadsBatch)
+        override fun threadReport(handle: Long) = LlamaNative.nativeThreadReport(handle)
         override fun generate(handle: Long, prompt: String, maxTokens: Int) =
             LlamaNative.generate(handle, prompt, maxTokens, SamplingParams.GREEDY)
         override fun generate(handle: Long, prompt: String, maxTokens: Int, sampling: SamplingParams) =
@@ -191,7 +226,8 @@ class JniLlamaEngine internal constructor(
 
 /** JNI entry points, implemented in app/src/main/cpp-llama/llama_jni.c. */
 internal object LlamaNative {
-    external fun nativeInit(modelPath: String, nCtx: Int, threads: Int): Long
+    external fun nativeInit(modelPath: String, nCtx: Int, threads: Int, threadsBatch: Int): Long
+    external fun nativeThreadReport(ptr: Long): IntArray?
     external fun nativeFree(ptr: Long)
     external fun nativeApplyChatTemplate(ptr: Long, system: String, user: String): ByteArray?
     external fun nativeGenerate(
