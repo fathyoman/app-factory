@@ -114,7 +114,7 @@ class NovaFilesTest {
     @Test
     fun theToolSaysSavedOnlyWhenTheFileIsThere() {
         val sink = FakeSink()
-        val tool = NativeFileSkills.build(true, sink).first()
+        val tool = NativeFileSkills.build(true, sink, null).first()
         val (ok, text) = tool.execute(mapOf("name" to "تقرير.txt", "text" to "محتوى"))
         assertTrue(ok)
         assertTrue(text.contains("اتقرا تاني"))
@@ -123,9 +123,9 @@ class NovaFilesTest {
 
     @Test
     fun theFileToolIsOffWhenItsSinkIsMissing() {
-        assertEquals(0, NativeFileSkills.build(true, null).size)
-        assertEquals(0, NativeFileSkills.build(false, FakeSink()).size)
+        assertEquals(0, NativeFileSkills.build(true, null, null).size)
+        assertEquals(0, NativeFileSkills.build(false, FakeSink(), null).size)
         /* أداتين دلوقت: create_file وread_file. */
-        assertEquals(2, NativeFileSkills.build(true, FakeSink()).size)
+        assertEquals(2, NativeFileSkills.build(true, FakeSink(), null).size)
     }
 }

@@ -48,6 +48,11 @@ object NovaFiles {
     /** الملف اللي اتكتب فعلًا، زي ما رجع من النظام. */
     data class Written(val name: String, val location: String, val bytes: Int)
 
+    /** قراءة ملف موجود في التنزيلات (مش شرط يكون اتكتب في نفس الجلسة). */
+    interface Reader {
+        fun readExisting(name: String): ByteArray?
+    }
+
     /** اللي بيكتب فعليًا (MediaStore في أندرويد، أو محاكاة في التست). */
     interface Sink {
         fun write(name: String, mime: String, bytes: ByteArray): Written?

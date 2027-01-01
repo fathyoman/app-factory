@@ -18,15 +18,27 @@ class NativeFileReadTest {
     }
 
     private fun run(sink: NovaFiles.Sink, args: Map<String, String>): Pair<Boolean, String> =
-        NativeFileSkills.build(true, sink).first { it.id == "read_file" }.execute(args)
+        NativeFileSkills.build(true, sink, null).first { it.id == "read_file" }.execute(args)
+
+    private fun runWithReader(sink: NovaFiles.Sink, reader: NovaFiles.Reader, args: Map<String, String>) =
+        NativeFileSkills.build(true, sink, reader).first { it.id == "read_file" }.execute(args)
+
+    /** التنزيلات فيها ملفات مش من الجلسة دي: الـReader هو اللي بيقراها. */
+    private class ExistingFiles(var files: Map<String, ByteArray> = emptyMap()) : NovaFiles.Reader {
+        val asked = ArrayList<String>()
+        override fun readExisting(name: String): ByteArray? {
+            asked.add(name)
+            return files[name]
+        }
+    }
 
     @Test
     fun bothFileToolsAreThereAndTheIdIsReadFile() {
         assertEquals(
             listOf("create_file", "read_file"),
-            NativeFileSkills.build(true, FakeSink()).map { it.id }
+            NativeFileSkills.build(true, FakeSink(), null).map { it.id }
         )
-        assertEquals(0, NativeFileSkills.build(true, null).size)
+        assertEquals(0, NativeFileSkills.build(true, null, null).size)
     }
 
     @Test
@@ -83,10 +95,27 @@ class NativeFileReadTest {
     @Test
     fun theFileWrittenByCreateFileCanBeReadBack() {
         val sink = FakeSink()
-        val create = NativeFileSkills.build(true, sink).first { it.id == "create_file" }
+        val create = NativeFileSkills.build(true, sink, null).first { it.id == "create_file" }
         assertTrue(create.execute(mapOf("name" to "خطة.txt", "text" to "الخطة")).first)
         val (ok, text) = run(sink, mapOf("name" to "خطة.txt"))
         assertTrue(ok)
         assertTrue(text.contains("الخطة"))
+    }
+
+    @Test
+    fun aFileThatExistsInDownloadsIsReadEvenIfThisSessionDidNotWriteIt() {
+        val sink = FakeSink()  /* الذاكرة فاضية: الملف اتكتب في جلسة قديمة */
+        val reader = ExistingFiles(mapOf("قديم.txt" to "محتوى قديم".toByteArray()))
+        val (ok, text) = runWithReader(sink, reader, mapOf("name" to "قديم.txt"))
+        assertTrue("المفروض يتقرا من التنزيلات: " + text, ok)
+        assertTrue(text.contains("محتوى قديم"))
+        assertEquals(listOf("قديم.txt"), reader.asked)
+    }
+
+    @Test
+    fun withoutAReaderTheMissingFileIsStillReportedHonestly() {
+        val (ok, text) = run(FakeSink(), mapOf("name" to "قديم.txt"))
+        assertTrue(!ok)
+        assertTrue(text.contains("مفيش ملف"))
     }
 }

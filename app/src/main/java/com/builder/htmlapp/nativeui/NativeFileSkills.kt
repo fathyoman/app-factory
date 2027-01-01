@@ -17,12 +17,16 @@ object NativeFileSkills {
     /** أقصى عدد حروف بنرجّعها من ملف: الباقي بيتقص وبيتقال إنه اتقص. */
     const val READ_CAP = 20_000
 
-    fun ids(enabled: Boolean, sink: NovaFiles.Sink?): List<String> =
-        build(enabled, sink).map { it.id }
+    fun ids(enabled: Boolean, sink: NovaFiles.Sink?, reader: NovaFiles.Reader?): List<String> =
+        build(enabled, sink, reader).map { it.id }
 
-    fun build(enabled: Boolean, sink: NovaFiles.Sink?): List<ToolSkill> {
+    /**
+     * [reader] هو اللي بيقرا الملفات الموجودة في التنزيلات (MediaStore). من غيره، قراءة ملف
+     * اتكتب في جلسة قديمة مستحيلة — واللي بيحصل ساعتها إن الأداة تقول «مفيش ملف» وهي غلطانة.
+     */
+    fun build(enabled: Boolean, sink: NovaFiles.Sink?, reader: NovaFiles.Reader?): List<ToolSkill> {
         if (!enabled || sink == null) return emptyList()
-        return listOf(createTool(sink), readTool(sink))
+        return listOf(createTool(sink), readTool(sink, reader))
     }
 
     private fun createTool(sink: NovaFiles.Sink): ToolSkill = object : ToolSkill {
@@ -46,7 +50,7 @@ object NativeFileSkills {
     }
 
     /** قراءة ملف نصي من التنزيلات. القراءة بس، فمفيش كارت. */
-    private fun readTool(sink: NovaFiles.Sink): ToolSkill = object : ToolSkill {
+    private fun readTool(sink: NovaFiles.Sink, reader: NovaFiles.Reader?): ToolSkill = object : ToolSkill {
         override val id: String = "read_file"
 
         override val description: String
@@ -58,7 +62,9 @@ object NativeFileSkills {
             val raw = args[ARG_NAME]?.trim().orEmpty()
             if (raw.isEmpty()) return false to "محتاج اسم الملف."
             val name = NovaFiles.safeName(raw)
-            val bytes = sink.readBack(name)
+            /* الملفات اللي في التنزيلات فعلاً بتتقرا من MediaStore؛ readBack بترجع بس الملفات
+               اللي اتكتبت في نفس الجلسة، فبتتحاول كخط تاني. */
+            val bytes = reader?.readExisting(name) ?: sink.readBack(name)
                 ?: return false to ("مفيش ملف باسم «" + name + "» في التنزيلات.")
             if (bytes.isEmpty()) return true to ("الملف " + name + " فاضي.")
             /* صفر بايت في أول كيلو = مش نص. مابنحاولش نفسّره كنص ونقول إنه اتقرا. */

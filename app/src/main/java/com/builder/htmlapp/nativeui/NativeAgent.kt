@@ -77,7 +77,7 @@ object NativeAgent {
             val storeTools = NativeStoreSkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() }
             /* الملفات مسارها مختلف (مجلد التنزيلات)، فبتتجمع مع أدوات المخزن مش جواه. */
             storeTools +
-                NativeFileSkills.build(true, AndroidDownloads(app)) +
+                NativeFileSkills.build(true, AndroidDownloads(app), AndroidDownloads(app)) +
                 NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() } +
                 NativeDeviceSkills.build(true, AndroidUi(app)) +
                 NativeThinkSkills.build(true, store) { System.currentTimeMillis() } +
@@ -100,7 +100,7 @@ object NativeAgent {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
                         "مخزن" to NativeStoreSkills.ids(true, VerifiedWrite(store), store),
-                        "ملفات" to NativeFileSkills.ids(true, AndroidDownloads(app)),
+                        "ملفات" to NativeFileSkills.ids(true, AndroidDownloads(app), AndroidDownloads(app)),
                         "إعدادات" to NativeSettingsSkills.ids(true, PrefsSettingsStore(app)),
                         "جهاز" to NativeDeviceSkills.ids(true, AndroidUi(app)),
                         "تفكير" to NativeThinkSkills.ids(true, store),
