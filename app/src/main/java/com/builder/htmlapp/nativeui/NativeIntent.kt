@@ -83,6 +83,9 @@ object NativeIntent {
         /* التنزيل أمر مش سؤال، فبيتفحص قبل شرط السؤال. */
         if (installRequest(t) != null) return NativeTool.INSTALL_PACK
         if (!questionish(t)) return null
+        /* مش كل سؤال فيه كلمة جهاز بيبقى طلب جهاز. «البطارية بتنزل بسرعة، أعمل إيه؟» سؤال
+           محتاج رد، مش قراءة نسبة — الأداة كانت بتخطفه وترد «٤٢٪» وتسيب السؤال. */
+        if (!pureDeviceQuestion(t)) return null
 
         fun hit(words: List<String>) = words.any { hasWord(t, it) }
 
@@ -126,6 +129,24 @@ object NativeIntent {
     private val questionWords = listOf(
         "كام", "قد ايه", "قدايه", "ايه", "هل", "فين", "امتي", "ازاي"
     )
+
+    /** كلمات معناها «انصحني/إيه أعمل» — معاها الأداة مابتخطفش الكلام. */
+    private val adviceWords = listOf(
+        "اعمل ايه", "ازاي", "ليه", "تنصحني", "انصحني",
+        "بتنزل", "بيسخن", "بتخلص", "بتهنج", "مش عارف", "افضل", "ايه الحل"
+    )
+
+    /** عدد كلمات الرسالة بعد التطبيع. */
+    fun wordCount(t: String): Int = t.split(" ").count { it.isNotBlank() }
+
+    /**
+     * سؤال جهاز «خالص»: مفيش كلمة نصيحة، وقصير (٥ كلمات أو أقل). أطول من كده = فيه كلام تاني،
+     * والموديل هو اللي يرد.
+     */
+    fun pureDeviceQuestion(t: String): Boolean {
+        if (adviceWords.any { t.contains(norm(it)) }) return false
+        return wordCount(t) <= 5
+    }
 
     /** سؤال فعلي: علامة سؤال، أو أداة استفهام كلمة. */
     fun questionish(t: String): Boolean {
