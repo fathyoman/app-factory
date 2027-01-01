@@ -1,0 +1,47 @@
+name: Sign packages (packs/dist)
+
+# التوقيع مش بيحصل على جهاز حد: المفتاح الخاص سرّ في GitHub Actions اسمه PKG_SIGNING_KEY،
+# والتطبيق بيتحقق بالمفتاح العام المثبّت في PkgSign.PINNED_PUBLIC_KEY. مفيش مفتاح في الريبو
+# ومفيش مفتاح في أي لوج — السكربت بيقرا السرّ من البيئة وبس.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'packs/dist/**'
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    # الكوميت اللي بيكتبه الشغل ده نفسه ما يشغّلش الشغل تاني (الحلقة بتقف عند أول كوميت).
+    if: "${{ github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'packs: توقيع') }}"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Sign every pack in packs/dist with the pinned key
+        env:
+          PKG_SIGNING_KEY: ${{ secrets.PKG_SIGNING_KEY }}
+        run: |
+          set -e
+          node scripts/pkg-sign-dist.mjs
+      - name: Refuse to continue when any pack is still unsigned
+        run: node scripts/pkg-sign-dist.mjs --check
+      - name: Commit the signed manifests and the index
+        run: |
+          set -e
+          git config user.name 'Nova release'
+          git config user.email 'nova@local'
+          if git diff --quiet -- packs/dist; then
+            echo "مفيش تغيير في packs/dist"
+            exit 0
+          fi
+          git add packs/dist
+          git commit -m "packs: توقيع الحزم + الفهرس (workflow، مفتاح من السرّ)"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
