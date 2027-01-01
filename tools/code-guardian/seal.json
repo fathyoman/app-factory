@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "aa714abd755eb4691b123bf4984fd602a0b165365a88114ab7937431975e352d",
+  "self_pin": "806c60b9cdf38ea2c333280801f40081aeaa5ad9b0e654bed525632b95f900b8",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "554610b96bc47d7bf4a6e1878adff938f60b9952b67fef80fea622925f5de16a",
-      "bytes": 2153049,
-      "lines": 25838
+      "sha256": "5b077c527515efa37ec1ea352e98894f4ba2a57f8f217bd385bcc778cc373f92",
+      "bytes": 2153690,
+      "lines": 25841
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -35,9 +35,9 @@
     },
     {
       "path": "app/src/main/AndroidManifest.xml",
-      "sha256": "db06a3db6b39d05e314add6ced9ff06a6a6ba15c1be62f37d7a1b0b868591d7a",
-      "bytes": 9941,
-      "lines": 117
+      "sha256": "99336a3026d597dedc610dc60275be1b8e33bd56ebb7c1f0ce664473c1e1ff9b",
+      "bytes": 10953,
+      "lines": 132
     },
     {
       "path": "app/src/main/aidl/com/builder/htmlapp/shizuku/INovaUserService.aidl",
@@ -77,9 +77,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "d1c8e02aafb2eabdec067c09fb618c11d9de9162d8edbae4045c071a985a6d10",
-      "bytes": 343099,
-      "lines": 5349
+      "sha256": "479ebffd091ee0e7f9ccdea392e31e0405280919dffd0886a2938a054e53e119",
+      "bytes": 344726,
+      "lines": 5369
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
@@ -1734,5 +1734,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "b46d4757246b4df3ecd35cde060e83abf1cb126ba7214760a57d555764f2093d"
+  "registry_sha256": "f70c0cb3351d43c942ac59985b290fce7a28c6ee8f44cea66e54854a7d4e2912"
 }
