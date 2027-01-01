@@ -50,11 +50,31 @@ class SkillCatalog(
     }
 
     @Volatile private var cached: List<Row>? = null
+    @Volatile private var loadedGeneration: Int = -1
     @Volatile private var dropped: List<String> = emptyList()
 
     /** Rows that survived the checks, in file order (the files-dir index wins on a duplicate id). */
-    fun rows(): List<Row> = cached ?: synchronized(this) {
-        cached ?: load().also { cached = it }
+    /**
+     * الصفوف، مع مراعاة العدّاد العام: أي نسخة قديمة من الكتالوج (زي اللي MainActivity بيمسكها
+     * للعملية كلها) بتعيد القراءة أول ما حد ينادي [invalidateAll] — يعني مهارة اتنزّلت من حزمة
+     * بتدخل الاختيار من الرسالة اللي بعدها، مش بعد إعادة تشغيل التطبيق.
+     */
+    fun rows(): List<Row> {
+        val g = generation
+        val have = cached
+        if (have != null && loadedGeneration == g) return have
+        return synchronized(this) {
+            val again = cached
+            if (again != null && loadedGeneration == generation) {
+                again
+            } else {
+                val g2 = generation
+                load().also {
+                    cached = it
+                    loadedGeneration = g2
+                }
+            }
+        }
     }
 
     /** Every row the checks threw away, with the reason, for the diagnostics log. */
@@ -67,6 +87,7 @@ class SkillCatalog(
     @Synchronized
     fun invalidate() {
         cached = null
+        loadedGeneration = -1
         dropped = emptyList()
     }
 
@@ -226,6 +247,17 @@ class SkillCatalog(
     }
 
     companion object {
+        /**
+         * عدّاد عام لكل النسخ: بيتزوّد لما مهارة تتكتب أو تتشال (حزمة أو `save_skill`)، فأي
+         * كتالوج قديم في الرام بيعرف إن اللي في إيده بقى قديم ويعيد القراءة.
+         */
+        @Volatile private var generation: Int = 0
+
+        /** بيبلّغ كل الكتالوجات إن الفهرس اللي في الرام بقى قديم. رخيص: رقم. */
+        fun invalidateAll() {
+            generation++
+        }
+
         private const val ASSET_INDEX = "skills/index.tsv"
         private const val INDEX = "index.tsv"
         const val WHEN_MAX = 90

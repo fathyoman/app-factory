@@ -1,6 +1,7 @@
 package com.builder.htmlapp.pkg
 
 import android.content.Context
+import com.builder.htmlapp.engine.skills.SkillCatalog
 import com.builder.htmlapp.packs.PackInstall
 import com.builder.htmlapp.registry.NovaRegistry
 import java.io.File
@@ -160,7 +161,11 @@ object PackStore {
             log = changeLog(app),
         )
         return when (step) {
-            is PkgManager.Step.Ok -> Outcome(true, "«" + item.titleAr + "» اتنزّلت — شغالة من دلوقتي")
+            is PkgManager.Step.Ok -> {
+                /* أي كتالوج مهارات في الرام بيعيد القراءة من الرسالة اللي بعدها. */
+                try { SkillCatalog.invalidateAll() } catch (e: Throwable) { /* كاش بس */ }
+                Outcome(true, "«" + item.titleAr + "» اتنزّلت — شغالة من دلوقتي")
+            }
             is PkgManager.Step.Refused -> Outcome(false, step.why)
             is PkgManager.Step.Failed -> Outcome(false, "فشل التثبيت: " + step.why)
         }

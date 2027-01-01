@@ -1,5 +1,6 @@
 package com.builder.htmlapp.pkg
 
+import com.builder.htmlapp.engine.skills.SkillCatalog
 import com.builder.htmlapp.engine.skills.SkillWriter
 import com.builder.htmlapp.packs.PackInstall
 import org.json.JSONArray
@@ -115,6 +116,7 @@ class SkillsPackApplier(
             deleteTree(dir)
             return PkgManager.Step.Failed("مقدرتش أكتب سجل الحزمة — اترجعت كلها")
         }
+        try { SkillCatalog.invalidateAll() } catch (e: Throwable) { /* كاش بس */ }
         note("skills install " + manifest.id + " v" + manifest.version + " skills=" + done.size +
             " replaced=" + done.count { it.replaced })
         return PkgManager.Step.Ok
@@ -133,6 +135,7 @@ class SkillsPackApplier(
             }
         }
         val ok = deleteTree(dir)
+        try { SkillCatalog.invalidateAll() } catch (e: Throwable) { /* كاش بس */ }
         note("skills remove " + id + " skills=" + record.size)
         return if (ok) PkgManager.Step.Ok else PkgManager.Step.Failed("اتشالت المهارات، ومجلد الحزمة ماقدرتش أمسحه")
     }
