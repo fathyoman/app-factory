@@ -89,7 +89,7 @@ object NativeSettingsSkills {
                 }
             }
             /* مفيش تنفيذ هنا: الكارت بيتعرض، والقرار لفا. */
-            return true to ("محتاج موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
+            return false to ("مستني موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
         }
     }
 }

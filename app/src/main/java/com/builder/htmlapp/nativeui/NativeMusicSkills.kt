@@ -59,7 +59,7 @@ object NativeMusicSkills {
         val card = PendingActions.create("تشغيل موسيقى", "أشغّل «" + q + "» من مكتبة الموبايل", now()) {
             playLine(music.play(q), q)
         }
-        true to ("محتاج موافقتك: أشغّل «" + q + "».\n" +
+        false to ("مستني موافقتك: أشغّل «" + q + "».\n" +
             "دوس «" + card.approveLabel + "» وأنا أشغّل، أو «" + card.cancelLabel + "» وأنا ألغي.")
     }
 

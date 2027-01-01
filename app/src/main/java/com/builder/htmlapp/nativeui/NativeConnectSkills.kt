@@ -55,7 +55,7 @@ object NativeConnectSkills {
                     val r = link.run(TIMEOUT_MS)
                     true to text(r)
                 }
-                return true to ("محتاج موافقتك: أشغّل سلسلة الربط بالتصحيح اللاسلكي.\n" +
+                return false to ("مستني موافقتك: أشغّل سلسلة الربط بالتصحيح اللاسلكي.\n" +
                     "دوس «" + card.approveLabel + "» وأنا أبدأ، أو «" + card.cancelLabel + "» وأنا ألغي.")
             }
         })

@@ -85,8 +85,8 @@ class NativeScreenSkillsTest {
     fun aTapAsksFirstAndDoesNotTouchTheScreen() {
         val s = Fake()
         val (asked, prompt) = run(s, "screen_tap", mapOf("index" to "2"))
-        assertTrue(asked)
-        assertTrue(prompt.contains("محتاج موافقتك"))
+        assertTrue(!asked)
+        assertTrue(prompt.contains("مستني موافقتك"))
         assertTrue("ماينفعش تدوس قبل الموافقة", s.taps.isEmpty())
     }
 
@@ -122,8 +122,8 @@ class NativeScreenSkillsTest {
     fun typingAsksFirstThenVerifiesTheField() {
         val s = Fake(readBack = "مرحبا")
         val (asked, prompt) = run(s, "screen_type", mapOf("field" to "com.x:id/name", "value" to "مرحبا"))
-        assertTrue(asked)
-        assertTrue(prompt.contains("محتاج موافقتك"))
+        assertTrue(!asked)
+        assertTrue(prompt.contains("مستني موافقتك"))
         assertEquals(null, s.typed)
         val (ok, text) = PendingActions.approve(PendingActions.pending(now).first().id, now)!!
         assertTrue(ok)
@@ -160,8 +160,8 @@ class NativeScreenSkillsTest {
     fun fillingAFormTypesEveryFieldAndVerifiesEachOne() {
         val s = Fake(readBack = "مرحبا")
         val (asked, prompt) = run(s, "screen_fill", mapOf("fields" to "com.x:id/a=مرحبا\ncom.x:id/b=مرحبا"))
-        assertTrue(asked)
-        assertTrue(prompt.contains("محتاج موافقتك"))
+        assertTrue(!asked)
+        assertTrue(prompt.contains("مستني موافقتك"))
         assertTrue(s.typedFields.isEmpty())
         val (ok, text) = PendingActions.approve(PendingActions.pending(now).first().id, now)!!
         assertTrue(ok)

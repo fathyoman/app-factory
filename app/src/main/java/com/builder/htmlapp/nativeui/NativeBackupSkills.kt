@@ -62,7 +62,7 @@ object NativeBackupSkills {
                             false to ("الاستيراد وقع: " + (t.message ?: t.javaClass.simpleName))
                         }
                     }
-                    return true to ("محتاج موافقتك: أستورد من «" + name + "»." +
+                    return false to ("مستني موافقتك: أستورد من «" + name + "»." +
                         "هاخد نسخة احتياطية من بياناتك الحالية الأول، وبعدها أكتب.\n" +
                         "دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
                 }

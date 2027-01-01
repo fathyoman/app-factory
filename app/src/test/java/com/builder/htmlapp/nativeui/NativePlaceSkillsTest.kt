@@ -71,8 +71,9 @@ class NativePlaceSkillsTest {
     fun armingGoesThroughTheCardAndReportsTheSystemAnswer() {
         val p = Fake()
         val (ok, text) = run(p, home)
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertTrue(p.armed.isEmpty())
 
         val card = PendingActions.pending(now).single()

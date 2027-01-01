@@ -56,7 +56,7 @@ class NativeStoreEndToEndTest {
         val list = tools(true)
         list.first { it.id == "add_task" }.execute(mapOf("title" to "ادفع الكهربا"))
         val (asked, _) = list.first { it.id == "complete_task" }.execute(mapOf("index" to "1"))
-        assertTrue(asked)
+        assertTrue(!asked)
         val card = PendingActions.pending(1_700_000_000_000L).first()
         val (ok, text) = PendingActions.approve(card.id, 1_700_000_000_000L)!!
         assertTrue(ok)

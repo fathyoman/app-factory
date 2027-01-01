@@ -71,7 +71,7 @@ object NativeSystemSkills {
                 else -> true to ("الصوت بقى " + after + " من " + max + " (اتقرا بعد التغيير).")
             }
         }
-        true to ("محتاج موافقتك: أخلي الصوت " + target + " من " + max + note + ".\n" +
+        false to ("مستني موافقتك: أخلي الصوت " + target + " من " + max + note + ".\n" +
             "دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
     }
 
@@ -86,7 +86,7 @@ object NativeSystemSkills {
             if (sys.openLink(url)) true to ("فتحت اللينك في المتصفح: " + url)
             else false to "مفيش تطبيق فتح اللينك ده، فما اتفتحش."
         }
-        true to ("محتاج موافقتك: أفتح " + url + ".\n" +
+        false to ("مستني موافقتك: أفتح " + url + ".\n" +
             "دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
     }
 

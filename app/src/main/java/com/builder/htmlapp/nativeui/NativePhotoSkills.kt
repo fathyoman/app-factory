@@ -52,7 +52,7 @@ object NativePhotoSkills {
                 false to "مفيش تطبيق كاميرا اتفتح على الموبايل، فما فتحتش حاجة."
             }
         }
-        true to ("محتاج موافقتك: أفتح الكاميرا.\n" +
+        false to ("مستني موافقتك: أفتح الكاميرا.\n" +
             "دوس «" + card.approveLabel + "» وأنا أفتح، أو «" + card.cancelLabel + "» وأنا ألغي.")
     }
 

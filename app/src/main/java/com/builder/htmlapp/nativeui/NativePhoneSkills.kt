@@ -51,7 +51,7 @@ object NativePhoneSkills {
             if (opened == null) false to ("مفيش تطبيق على الموبايل بالاسم «" + name + "»، فما فتحتش حاجة.")
             else true to ("فتحت " + opened + ".")
         }
-        true to askFor(card, "أفتح «" + name + "»")
+        false to askFor(card, "أفتح «" + name + "»")
     }
 
     private fun torchTool(phone: Phone, now: () -> Long) = tool(
@@ -74,7 +74,7 @@ object NativePhoneSkills {
                 false to ("النظام رفض " + (if (on) "تشغيل" else "تطفية") + " الفلاشة، فما اعتبرتهاش حصلت.")
             }
         }
-        true to askFor(card, what)
+        false to askFor(card, what)
     }
 
     private fun notifyTool(phone: Phone) = tool(
@@ -90,7 +90,7 @@ object NativePhoneSkills {
     }
 
     private fun askFor(card: PendingActions.Card, desc: String): String =
-        "محتاج موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel +
+        "مستني موافقتك: " + desc + ".\nالكارت جاهز — دوس «" + card.approveLabel +
             "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي."
 
     private fun tool(

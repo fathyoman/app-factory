@@ -54,8 +54,9 @@ class NativeMusicSkillsTest {
     fun playingWaitsForTheCardThenReportsWhatIsPlaying() {
         val m = Fake()
         val (ok, text) = run(m, "play_music", mapOf("query" to "فيروز"))
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertTrue(m.asked.isEmpty())
 
         val card = PendingActions.pending(now).single()

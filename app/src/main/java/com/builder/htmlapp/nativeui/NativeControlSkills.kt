@@ -67,7 +67,7 @@ object NativeControlSkills {
                             if (opened) true to ("فتحت " + title + ". الباقي بإيدك إنت.")
                             else false to ("مقدرتش أفتح شاشة " + title + "، فما اعتبرتوش حصل.")
                         }
-                        true to ("محتاج موافقتك: " + what + ".\n" + warn + "\n" +
+                        false to ("مستني موافقتك: " + what + ".\n" + warn + "\n" +
                             "دوس «" + card.approveLabel + "» وأنا أفتح، أو «" + card.cancelLabel + "» وأنا ألغي.")
                     }
                     "labs_run", "labs_undo" -> {
@@ -84,7 +84,7 @@ object NativeControlSkills {
                             val failed = out.contains("مش") && out.contains("مقدر")
                             (!failed) to out
                         }
-                        true to ("محتاج موافقتك: " + what + ".\n" +
+                        false to ("مستني موافقتك: " + what + ".\n" +
                             "دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
                     }
                     else -> false to ("الأمر «" + action + "» مش موجود. المتاح: " + ACTIONS.joinToString(", "))

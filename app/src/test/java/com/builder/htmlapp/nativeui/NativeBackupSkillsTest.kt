@@ -66,7 +66,7 @@ class NativeBackupSkillsTest {
     fun restoringNamesTheFileAndWaitsForTheCard() {
         val f = Fake()
         val (ok, text) = run(f, "restore_data")
-        assertTrue(ok)
+        assertTrue(!ok)
         assertTrue(text.contains("nova-export-2027-01-01-2230.json"))
         assertTrue(text.contains("نسخة احتياطية"))
         assertEquals(0, f.restores)

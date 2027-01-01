@@ -58,8 +58,9 @@ class NativeConnectSkillsTest {
     fun connectingWaitsForTheCardAndThenReportsTheRealState() {
         val f = Fake()
         val (ok, text) = run(f)
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertEquals(0, f.runs)
 
         val card = PendingActions.pending(now).single()

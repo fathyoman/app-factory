@@ -70,7 +70,7 @@ object NativeTaskSkills {
             val started = tasks.start(goal)
             true to started
         }
-        true to ("محتاج موافقتك على مهمة على الشاشة.\n" + cardBody(goal) +
+        false to ("مستني موافقتك على مهمة على الشاشة.\n" + cardBody(goal) +
             "\nدوس «" + card.approveLabel + "» وأنا أبدأ، أو «" + card.cancelLabel + "» وأنا ألغي.")
     }
 

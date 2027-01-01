@@ -64,7 +64,7 @@ object NativePlaceSkills {
                         false to "النظام رفض التنبيه المكاني، فما اعتبرتوش اتظبط."
                     }
                 }
-                return true to ("محتاج موافقتك: " + desc + ".\n" +
+                return false to ("مستني موافقتك: " + desc + ".\n" +
                     "دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
             }
         })

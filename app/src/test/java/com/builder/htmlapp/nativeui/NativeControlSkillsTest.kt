@@ -69,7 +69,7 @@ class NativeControlSkillsTest {
     fun openingDevOptionsWarnsThatItIsAPrivilegedScreenAndWaitsForTheCard() {
         val c = Fake()
         val (ok, text) = run(c, mapOf("action" to "dev_options"))
-        assertTrue(ok)
+        assertTrue(!ok)
         assertTrue(text.contains("إعدادات تخريبية"))
         assertEquals(0, c.dev)
 
@@ -84,7 +84,7 @@ class NativeControlSkillsTest {
     fun notificationAccessSaysItIsABroadPermission() {
         val c = Fake()
         val (ok, text) = run(c, mapOf("action" to "notif_access"))
-        assertTrue(ok)
+        assertTrue(!ok)
         assertTrue(text.contains("إذن واسع"))
         assertEquals(0, c.notif)
     }
@@ -115,8 +115,9 @@ class NativeControlSkillsTest {
         assertTrue(badText.contains("id"))
 
         val (ok, text) = run(c, mapOf("action" to "labs_run", "id" to "tool_a", "arg" to "x"))
-        assertTrue(ok)
-        assertTrue(text.contains("محتاج موافقتك"))
+        /* الكارت معناه «مستني موافقة» — مش نجاح. */
+        assertTrue(!ok)
+        assertTrue(text.contains("مستني موافقتك"))
         assertTrue(c.ran.isEmpty())
 
         val card = PendingActions.pending(now).single()

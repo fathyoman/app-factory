@@ -117,7 +117,7 @@ object NativeReminderSkills {
                     false to ("التذكير #" + id + " لسه مستني، فما اعتبرتوش اتلغى.")
                 }
             }
-            return true to ("محتاج موافقتك: ألغي تذكير «" + item.text + "» (" + reminders.format(item.dueAt) + ").\n" +
+            return false to ("مستني موافقتك: ألغي تذكير «" + item.text + "» (" + reminders.format(item.dueAt) + ").\n" +
                 "دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
         }
     }
