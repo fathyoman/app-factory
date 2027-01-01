@@ -44,6 +44,7 @@ class ChatScreen(
     private lateinit var sendBtn: Button
     private lateinit var micBtn: Button
     private lateinit var statusLine: TextView
+    private lateinit var cardBar: LinearLayout
     private var bubble: TextView? = null
     private val pending = StringBuilder()
     private var lastPaint = 0L
@@ -60,6 +61,7 @@ class ChatScreen(
     /* ---------- دورة الحياة ---------- */
 
     override fun resume() {
+        try { refreshCard() } catch (_: Throwable) {}
         voice.attach(this)
     }
 
@@ -135,6 +137,13 @@ class ChatScreen(
         scroller.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
+        /* كارت التأكيد: بيتحط بين الشات وصندوق الكتابة، وبيظهر بس لما فيه طلب مستني قرار فا. */
+        cardBar = LinearLayout(act)
+        cardBar.orientation = LinearLayout.VERTICAL
+        cardBar.visibility = View.GONE
+        cardBar.setPadding(dp(10), dp(6), dp(10), dp(6))
+        root.addView(cardBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         val bar = LinearLayout(act)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
@@ -162,6 +171,77 @@ class ChatScreen(
         bar.addView(sendBtn)
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return root
+    }
+
+    /**
+     * بيرسم كارت التأكيد من [PendingActions]. مفيش تنفيذ هنا: الزرار هو اللي بينفّذ.
+     * لو مفيش طلب مستني، الكارت بيختفي خالص.
+     */
+    private fun refreshCard() {
+        val now = System.currentTimeMillis()
+        val pending = try { PendingActions.pending(now) } catch (t: Throwable) { emptyList() }
+        cardBar.removeAllViews()
+        val card = pending.firstOrNull()
+        if (card == null) {
+            cardBar.visibility = View.GONE
+            return
+        }
+        cardBar.visibility = View.VISIBLE
+        cardBar.setBackgroundColor(CARD)
+
+        val title = TextView(act)
+        title.text = card.title
+        title.setTextColor(TXT)
+        title.textSize = 14f
+        title.setTypeface(null, android.graphics.Typeface.BOLD)
+        cardBar.addView(title)
+
+        val body = TextView(act)
+        body.text = card.body
+        body.setTextColor(TXT)
+        body.textSize = 14f
+        body.setPadding(0, dp(4), 0, dp(6))
+        cardBar.addView(body)
+
+        val row = LinearLayout(act)
+        row.orientation = LinearLayout.HORIZONTAL
+        val yes = Button(act)
+        yes.text = card.approveLabel
+        yes.setOnClickListener { onCardApprove(card.id) }
+        row.addView(yes, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val no = Button(act)
+        no.text = card.cancelLabel
+        no.setOnClickListener { onCardCancel(card.id) }
+        row.addView(no, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        cardBar.addView(row)
+        scrollBottom()
+    }
+
+    private fun onCardApprove(id: String) {
+        val result = PendingActions.approve(id, System.currentTimeMillis())
+        refreshCard()
+        if (result == null) {
+            addBubble("الطلب ده مش موجود — يمكن اتلغى أو استنى كتير.", mine = false, failed = true)
+            return
+        }
+        val (ok, text) = result
+        addBubble(text, mine = false, failed = !ok)
+        save(session.addNova(text, failed = !ok))
+    }
+
+    private fun onCardCancel(id: String) {
+        val card = PendingActions.cancel(id, System.currentTimeMillis())
+        refreshCard()
+        val said = if (card == null) "مفيش طلب مستني ألغيه." else "تمام، لغيت: " + card.body
+        addBubble(said, mine = false)
+        save(session.addNova(said))
+    }
+
+    /** «ما تعملش» بالكلام بتلغي الطلب المستني — زي زرار الإلغاء بالظبط. */
+    private fun cancelPhrase(text: String): Boolean {
+        val t = NativeIntent.norm(text)
+        return listOf("ما تعملش", "متعملهاش", "ماتعملهاش", "الغيه", "الغي", "بلاش", "لأ يعمل", "لا تعمل")
+            .any { t.contains(NativeIntent.norm(it)) }
     }
 
     private fun dp(v: Int): Int = Math.round(v * act.resources.displayMetrics.density)
@@ -241,6 +321,17 @@ class ChatScreen(
             return
         }
         val raw = input.text.toString()
+        /* لو فيه كارت مستني وفا قال «ما تعملش»، بنلغي ومابنروحش للموديل. */
+        if (cancelPhrase(raw) && PendingActions.pending(System.currentTimeMillis()).isNotEmpty()) {
+            val card = PendingActions.cancel(PendingActions.pending(System.currentTimeMillis()).first().id, System.currentTimeMillis())
+            input.setText("")
+            refreshCard()
+            val said = if (card == null) "مفيش طلب مستني ألغيه." else "تمام، لغيت: " + card.body
+            addBubble(raw, mine = true)
+            addBubble(said, mine = false)
+            save(session.addNova(said))
+            return
+        }
         val line = session.addUser(raw)
         if (line == null) {
             if (raw.trim().isNotEmpty()) toast("الرسالة طويلة أوي")
@@ -389,6 +480,8 @@ class ChatScreen(
     private fun setBusy(on: Boolean) {
         sendBtn.text = if (on) "وقّف" else "ابعت"
         input.isEnabled = !on
+        /* الكارت بيتحدّث بعد كل دور: لو أداة حطّت طلب، بيظهر فورًا. */
+        if (!on) refreshCard()
     }
 
     /* ---------- الرسم والحفظ ---------- */
