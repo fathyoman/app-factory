@@ -94,6 +94,15 @@ class ChatScreen(
         return NativePrompt.compose(persona, self)
     }
 
+    /** اللي جه من برّه: نص مشارك بيتحط في الخانة، وquicktalk بيفتح المايك. */
+    fun applyIncoming(sharedText: String?, talk: Boolean) {
+        if (!sharedText.isNullOrBlank()) {
+            input.setText(sharedText)
+            input.setSelection(input.text.length)
+        }
+        if (talk) onMic()
+    }
+
     /** محادثة جديدة: الذاكرة المحفوظة بتتمسح، والشاشة بترجع فاضية. */
     fun reset() {
         if (!session.canReset()) {

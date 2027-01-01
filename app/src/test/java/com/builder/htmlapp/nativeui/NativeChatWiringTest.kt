@@ -76,6 +76,18 @@ class NativeChatWiringTest {
         assertTrue("orientation must be covered", tag.contains("orientation"))
     }
 
+    /** «شير لنوفا» وquicktalk مايضيعوش لما الشل هو اللي بيفتح. */
+    @Test
+    fun shareAndQuickTalkReachTheShell() {
+        val main = read("app/src/main/java/com/builder/htmlapp/MainActivity.java")
+        assertTrue("MainActivity must forward its intent to the shell", main.contains("shell.putExtras(getIntent())"))
+        val shell = read("app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt")
+        assertTrue("the shell must handle an incoming share", shell.contains("Intent.EXTRA_TEXT"))
+        assertTrue("the shell must handle quicktalk", shell.contains("getBooleanExtra(\"quicktalk\", false)"))
+        val manifest = read("app/src/main/AndroidManifest.xml")
+        assertTrue("the shell must be singleTop so onNewIntent fires", manifest.contains("launchMode=\"singleTop\""))
+    }
+
     @Test
     fun theShellIsDeclaredAndHostsTheScreens() {
         val manifest = read("app/src/main/AndroidManifest.xml")

@@ -1,6 +1,7 @@
 package com.builder.htmlapp.nativeui
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
@@ -125,6 +126,27 @@ class NativeShellActivity : Activity() {
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showChat()
+        handleIncoming(intent)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncoming(intent)
+    }
+
+    /**
+     * الشير وquicktalk بيوصلوا هنا لما الشل هو اللي بيفتح. قبل كده كانوا بيروحوا لمسار الصفحة
+     * اللي مابيتنفذش والشل شغال، فكانوا بيضيعوا بصمت.
+     */
+    private fun handleIncoming(intent: Intent?) {
+        if (intent == null) return
+        val talk = intent.getBooleanExtra("quicktalk", false)
+        val shared = if (Intent.ACTION_SEND == intent.action) intent.getStringExtra(Intent.EXTRA_TEXT) else null
+        if (!talk && shared.isNullOrBlank()) return
+        val s = chat ?: ChatScreen(this, host).also { chat = it }
+        show(s, chatBtn)
+        s.applyIncoming(shared, talk)
     }
 
     override fun onResume() {

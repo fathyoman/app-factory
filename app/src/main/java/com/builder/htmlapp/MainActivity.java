@@ -349,7 +349,14 @@ public class MainActivity extends Activity {
                 || com.builder.htmlapp.nativeui.NativeUiFlag.chatEnabled(this));
         if (getIntent() != null && getIntent().getBooleanExtra("force_web", false)) { wantNativeChat = false; }
         if (wantNativeChat) {
-            startActivity(new android.content.Intent(this, com.builder.htmlapp.nativeui.NativeShellActivity.class));
+            /* الشير وquicktalk بيتنقلوا للشل: قبل كده كانوا بيتحطوا في pendingShare/pendingTalk
+               اللي محتاجين WebView، وMainActivity بتقفل نفسها — فكانوا بيضيعوا بصمت. */
+            android.content.Intent shell = new android.content.Intent(this, com.builder.htmlapp.nativeui.NativeShellActivity.class);
+            if (getIntent() != null) {
+                shell.setAction(getIntent().getAction());
+                shell.putExtras(getIntent());
+            }
+            startActivity(shell);
             finish();
             return;
         }
