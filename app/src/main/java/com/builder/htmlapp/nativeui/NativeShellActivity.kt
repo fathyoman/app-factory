@@ -150,6 +150,20 @@ class NativeShellActivity : Activity() {
         super.onDestroy()
     }
 
+    /**
+     * زر الرجوع: من الإعدادات أو الحالة بيرجع للشات، ومن الشات بيقفل التطبيق زي أي تطبيق.
+     * قبل كده ما كانش فيه معالجة خالص، فالرجوع من الإعدادات كان بيقفل نوفا.
+     */
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        val cur = current
+        if (cur != null && cur !== chat) {
+            showChat()
+            return
+        }
+        super.onBackPressed()
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         current?.onPermissionResult(requestCode, permissions, grantResults)

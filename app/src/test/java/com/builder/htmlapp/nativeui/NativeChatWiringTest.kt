@@ -37,6 +37,14 @@ class NativeChatWiringTest {
         assertTrue("the flag must default to off", flag.contains("getBoolean(KEY_CHAT, false)"))
     }
 
+    /** الرجوع من الإعدادات/الحالة لازم يرجّع للشات، مش يقفل التطبيق. */
+    @Test
+    fun theShellHandlesBack() {
+        val shell = read("app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt")
+        assertTrue("the shell must override onBackPressed", shell.contains("override fun onBackPressed()"))
+        assertTrue("back from another screen must land on the chat", shell.contains("showChat()"))
+    }
+
     @Test
     fun theShellIsDeclaredAndHostsTheScreens() {
         val manifest = read("app/src/main/AndroidManifest.xml")
