@@ -19,6 +19,58 @@ public final class NovaThemeBridge {
         this.ctx = ctx.getApplicationContext();
     }
 
+    /** الثيمات المبنيّة + اللي جاية من حزم مثبتة، في قايمة واحدة للصفحة. */
+    private java.util.List<NovaTheme> allThemes() {
+        java.util.List<NovaTheme> out = new java.util.ArrayList<>(NovaThemes.all());
+        out.addAll(packThemes().getThemes());
+        return out;
+    }
+
+    private NovaTheme theme(String id) {
+        if (NovaThemes.has(id)) return NovaThemes.get(id);
+        for (NovaTheme t : packThemes().getThemes()) if (t.id.equals(id)) return t;
+        return null;
+    }
+
+    /**
+     * ثيمات الحزم: `packs/<id>/current/theme.json` — نفس مكان تثبيت الحزم. القراءة محدودة
+     * بالحجم وبالاسم، والحزمة اللي ملفها بايظ بتتشال بسببها في NovaThemePacks مش هنا.
+     */
+    private NovaThemePacks.Loaded packThemes() {
+        final java.io.File root = new java.io.File(ctx.getFilesDir(), "packs");
+        return NovaThemePacks.INSTANCE.load(
+            () -> {
+                java.util.List<String> ids = new java.util.ArrayList<>();
+                java.io.File[] kids = root.listFiles();
+                if (kids != null) {
+                    for (java.io.File f : kids) if (f.isDirectory()) ids.add(f.getName());
+                }
+                return ids;
+            },
+            (pack, name) -> {
+                java.io.File f = new java.io.File(new java.io.File(new java.io.File(root, pack), "current"), name);
+                if (!f.isFile() || f.length() <= 0 || f.length() > 256 * 1024) return null;
+                try {
+                    byte[] data = new byte[(int) f.length()];
+                    java.io.FileInputStream in = new java.io.FileInputStream(f);
+                    try {
+                        int off = 0;
+                        while (off < data.length) {
+                            int r = in.read(data, off, data.length - off);
+                            if (r <= 0) break;
+                            off += r;
+                        }
+                    } finally {
+                        in.close();
+                    }
+                    return new String(data, "UTF-8");
+                } catch (Throwable t) {
+                    return null;
+                }
+            }
+        );
+    }
+
     @JavascriptInterface
     public String current() {
         if (!trusted.ok()) return "";
@@ -30,7 +82,7 @@ public final class NovaThemeBridge {
         if (!trusted.ok()) return "";
         StringBuilder sb = new StringBuilder("[");
         boolean first = true;
-        for (NovaTheme t : NovaThemes.all()) {
+        for (NovaTheme t : allThemes()) {
             if (!first) sb.append(',');
             first = false;
             sb.append(quote(t.id));
@@ -44,7 +96,7 @@ public final class NovaThemeBridge {
         if (!trusted.ok()) return "";
         StringBuilder sb = new StringBuilder("[");
         boolean first = true;
-        for (NovaTheme t : NovaThemes.all()) {
+        for (NovaTheme t : allThemes()) {
             if (!first) sb.append(',');
             first = false;
             sb.append("{\"id\":").append(quote(t.id))
@@ -62,8 +114,8 @@ public final class NovaThemeBridge {
     @JavascriptInterface
     public String tokens(String id) {
         if (!trusted.ok()) return "";
-        if (!NovaThemes.has(id)) return "{}";
-        NovaTheme t = NovaThemes.get(id);
+        NovaTheme t = theme(id);
+        if (t == null) return "{}";
         StringBuilder sb = new StringBuilder("{");
         boolean first = true;
         for (java.util.Map.Entry<String, String> e : t.tokens.entrySet()) {
