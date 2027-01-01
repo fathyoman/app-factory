@@ -42,6 +42,8 @@ class SettingsScreen(
     private var scrolledOnce = false
     /** سطر الحالة لكل تير، عشان التنزيل يحدّث كلمة واحدة بدل ما يعيد بناء الشاشة كلها كل ثانية. */
     private val stateViews = HashMap<String, TextView>()
+    /** المسح بدوستين: دوسة واحدة مايمسحش موديل بحجم جيجابايت. */
+    private val confirmDelete = DeleteConfirm()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -216,9 +218,17 @@ class SettingsScreen(
             },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
+        val now = System.currentTimeMillis()
+        val armed = confirmDelete.armed(row.tier, now)
         actions.addView(
-            action("امسح", false, enabled = row.ready || row.percent > 0) {
-                note(NativeModels.delete(act, row.tier))
+            action(if (armed) "متأكد؟ امسح" else "امسح", false, enabled = row.ready || row.percent > 0) {
+                if (armed) {
+                    confirmDelete.clear()
+                    note(NativeModels.delete(act, row.tier))
+                } else {
+                    confirmDelete.arm(row.tier, System.currentTimeMillis())
+                    note("دوس «امسح» تاني عشان أمسح " + row.label + ".")
+                }
                 last = null
                 render()
             },
