@@ -18,6 +18,12 @@ object ScreenTask {
     const val MAX_TRIES_PER_STEP = 2
     const val MAX_CONSECUTIVE_FAILURES = 3
 
+    /** بنستنى فا يفتح التطبيق اللي عايزه بدل ما نقرا شات نوفا نفسه. */
+    const val WAIT_FOR_TARGET_MS = 8_000L
+
+    /** سبب الوقوف لما الشاشة اللي قدامنا تكون شات نوفا نفسه. */
+    const val OWN_APP_IN_FRONT = "لسه شات نوفا قدامي — افتح التطبيق اللي عايزني أشتغل فيه وقولي كمّل"
+
     sealed class Step {
         data class Tap(val index: Int) : Step()
         data class Type(val field: String, val value: String) : Step()
@@ -87,6 +93,12 @@ object ScreenTask {
         fun scroll(): Boolean
         fun back(): Boolean
         fun now(): Long
+
+        /** شات نوفا نفسه قدام؟ بنستنى بدل ما نقراه كأنه هدف. */
+        fun ownApp(): Boolean = false
+
+        /** وقفة قصيرة بين المحاولات. */
+        fun pause(ms: Long) {}
     }
 
     /**
@@ -117,6 +129,13 @@ object ScreenTask {
             if (cancelled()) { stopped = STOPPED_BY_USER; break }
             if (steps >= MAX_STEPS) { stopped = "وصلت لحد " + MAX_STEPS + " خطوة"; break }
             if (host.now() - t0 >= MAX_MS) { stopped = "خلص الوقت (" + (MAX_MS / 1000) + " ثانية)"; break }
+            /* الكارت بيقعد في شات نوفا، وشات نوفا فيه كلام زي «باسورد» و«دفع».
+               فمابنقراش شاتنا كأنه الشاشة الهدف: بنستنى فا يفتح التطبيق التاني. */
+            if (host.ownApp()) {
+                val until = host.now() + WAIT_FOR_TARGET_MS
+                while (host.ownApp() && host.now() < until) host.pause(250L)
+                if (host.ownApp()) { stopped = OWN_APP_IN_FRONT; break }
+            }
             val seen = host.read()
             if (seen.isNullOrBlank()) { stopped = "الشاشة مش مقروءة"; break }
             val danger = dangerIn(seen)

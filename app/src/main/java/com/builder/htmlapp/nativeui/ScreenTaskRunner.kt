@@ -129,6 +129,8 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
 
     /** [ScreenTask.Host] فوق خدمة الشاشة. */
     private class AndroidHost(private val s: AndroidScreen) : ScreenTask.Host {
+        override fun ownApp(): Boolean = s.ownAppInFront()
+        override fun pause(ms: Long) { try { Thread.sleep(ms) } catch (e: InterruptedException) { } }
         override fun read(): String? = s.read()
         override fun version(): Long = s.version()
         override fun tap(index: Int, version: Long): Boolean = s.tap(index, version)

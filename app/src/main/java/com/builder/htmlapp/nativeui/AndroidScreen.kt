@@ -18,8 +18,19 @@ class AndroidScreen : NativeScreenSkills.Screen {
 
     override fun available(): Boolean = svc() != null
 
+    /** شات نوفا نفسه قدام؟ بنقارن الحزمة اللي قدام بحزمة التطبيق. */
+    fun ownAppInFront(): Boolean {
+        return try {
+            val s = svc() ?: return false
+            s.foregroundPackage() == s.packageName
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    /* نص الشاشة الهدف بس: لو شات نوفا هو اللي قدام، مفيش نص — مش نص شاتنا. */
     override fun read(): String? = try {
-        svc()?.screenText()
+        if (ownAppInFront()) null else svc()?.screenText()
     } catch (t: Throwable) {
         null
     }
