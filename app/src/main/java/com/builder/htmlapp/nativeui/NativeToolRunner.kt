@@ -27,28 +27,32 @@ object NativeToolRunner {
     }
 
     fun run(act: Activity, tool: NativeTool, said: String, done: (Answer) -> Unit) {
+        worker.execute { done(execute(act, tool, said)) }
+    }
+
+    /** نفس التنفيذ بس على الخيط اللي بيناديه: الحلقة بتاعت الأدوات بتشتغل في خيطها هي. */
+    fun runBlocking(act: Activity, tool: NativeTool, said: String): Answer = execute(act, tool, said)
+
+    private fun execute(act: Activity, tool: NativeTool, said: String): Answer {
         val app = act.applicationContext
-        worker.execute {
-            val answer = try {
-                when (tool) {
-                    NativeTool.TIME -> Answer(timeSentence(), true)
-                    NativeTool.BATTERY -> battery(app)
-                    NativeTool.STORAGE -> Answer(
-                        "المساحة الفاضية على الموبايل: " + BrainPins.sizeLabel(AndroidProbes.freeBytes(app.filesDir)) + ".",
-                        true
-                    )
-                    NativeTool.RAM -> Answer(
-                        "الرام الفاضية: " + BrainPins.sizeLabel(AndroidProbes.availRamBytes(app)) +
-                            " من " + BrainPins.sizeLabel(AndroidProbes.totalRamBytes(app)) + ".",
-                        true
-                    )
-                    NativeTool.STATUS -> status(app)
-                    NativeTool.MEMORY -> memory(app, said)
-                }
-            } catch (t: Throwable) {
-                Answer("مقدرتش أقرا دي: " + (t.message ?: t.javaClass.simpleName), false)
+        return try {
+            when (tool) {
+                NativeTool.TIME -> Answer(timeSentence(), true)
+                NativeTool.BATTERY -> battery(app)
+                NativeTool.STORAGE -> Answer(
+                    "المساحة الفاضية على الموبايل: " + BrainPins.sizeLabel(AndroidProbes.freeBytes(app.filesDir)) + ".",
+                    true
+                )
+                NativeTool.RAM -> Answer(
+                    "الرام الفاضية: " + BrainPins.sizeLabel(AndroidProbes.availRamBytes(app)) +
+                        " من " + BrainPins.sizeLabel(AndroidProbes.totalRamBytes(app)) + ".",
+                    true
+                )
+                NativeTool.STATUS -> status(app)
+                NativeTool.MEMORY -> memory(app, said)
             }
-            done(answer)
+        } catch (t: Throwable) {
+            Answer("مقدرتش أقرا دي: " + (t.message ?: t.javaClass.simpleName), false)
         }
     }
 
