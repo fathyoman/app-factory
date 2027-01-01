@@ -99,7 +99,10 @@ jobs:
           # بنود «إيه الجديد» بتتولد وقت البناء زي بناء الـAPK بالظبط. قبل كده الحزمة كانت
           # بتضم الملف الفاضي اللي في الريبو، فالصفحة اللي جوّاها كانت ترد «مش مسجلة».
           BASE=$(python3 -c "import json;print(json.load(open('ota/ota.json'))['base'])")
-          node ai-agent/nova-notes.gen.mjs --vc "$BASE"
+          # البنود من آخر تاج nova-* مش من آخر ٤٠ كوميت: الـ٤٠ بيضم بنود إصدارات اتنشرت خلاص
+          # (١٤٦٤/١٤٦٦/١٤٦٨) فتتكرر في «إيه الجديد». لو مفيش تاج، بنولّد بلا --since.
+          PREV_TAG=$(git describe --tags --abbrev=0 --match 'nova-*' 2>/dev/null || true)
+          node ai-agent/nova-notes.gen.mjs --vc "$BASE" ${PREV_TAG:+--since "$PREV_TAG"}
           head -3 ai-agent/nova-notes.js
           node scripts/inline-js.mjs ai-agent/index.html out/nova-web.html
       - name: Refuse to publish when a device-generation checker rejects it
