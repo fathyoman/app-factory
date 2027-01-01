@@ -86,6 +86,10 @@ object NativeAgent {
                 NativePhoneSkills.build(true, AndroidPhone(app)) { System.currentTimeMillis() } +
                 NativeSystemSkills.build(true, AndroidSystem(app)) { System.currentTimeMillis() } +
                 NativeSpeechSkills.build(true, AndroidVoice(app)) +
+                NativeReminderSkills.build(true, AndroidReminders(app)) +
+                NativeMemorySkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() } +
+                NativeMusicSkills.build(true, AndroidMusic(app)) { System.currentTimeMillis() } +
+                NativePhotoSkills.build(true, AndroidPhotos(app)) { System.currentTimeMillis() } +
                 NativeSelfMap.build(true) {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
@@ -98,7 +102,11 @@ object NativeAgent {
                         "مهمة" to NativeTaskSkills.ids(true, ScreenTaskRunner),
                         "تليفون" to NativePhoneSkills.ids(true, AndroidPhone(app)),
                         "نظام" to NativeSystemSkills.ids(true, AndroidSystem(app)),
-                        "نطق" to NativeSpeechSkills.ids(true, AndroidVoice(app))
+                        "نطق" to NativeSpeechSkills.ids(true, AndroidVoice(app)),
+                        "تذكير" to NativeReminderSkills.ids(true, AndroidReminders(app)),
+                        "ذاكرة" to NativeMemorySkills.ids(true, VerifiedWrite(store), store),
+                        "موسيقى" to NativeMusicSkills.ids(true, AndroidMusic(app)),
+                        "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app))
                     )
                 }
         }

@@ -42,6 +42,61 @@ class AndroidDownloads(private val ctx: Context) : NovaFiles.Sink {
         }
     }
 
+    /**
+     * بيقرا ملف موجود في التنزيلات/Nova بالاسم — مش شرط يكون اتكتب في نفس الجلسة.
+     * null = مفيش ملف بالاسم ده (أو مش مقروء).
+     */
+    fun readExisting(name: String): ByteArray? {
+        return try {
+            uris[name]?.let { u ->
+                ctx.contentResolver.openInputStream(u)?.use { return it.readBytes() }
+            }
+            val resolver = ctx.contentResolver
+            val cols = arrayOf(MediaStore.Downloads._ID)
+            val where = MediaStore.Downloads.DISPLAY_NAME + "=?"
+            val cur = resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols, where, arrayOf(name), null)
+                ?: return null
+            try {
+                if (!cur.moveToFirst()) return null
+                val id = cur.getLong(0)
+                val uri = android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id)
+                resolver.openInputStream(uri)?.use { it.readBytes() }
+            } finally {
+                cur.close()
+            }
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * أحدث ملف اسمه بيبدأ بـ[prefix] (زي `nova-export-`). null = مفيش.
+     * بيرجّع (الاسم، المحتوى).
+     */
+    fun latest(prefix: String): Pair<String, ByteArray>? {
+        return try {
+            val resolver = ctx.contentResolver
+            val cols = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME)
+            val where = MediaStore.Downloads.DISPLAY_NAME + " LIKE ?"
+            val args = arrayOf(prefix + "%")
+            val order = MediaStore.Downloads.DATE_ADDED + " DESC"
+            val cur = resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols, where, args, order)
+                ?: return null
+            try {
+                if (!cur.moveToFirst()) return null
+                val id = cur.getLong(0)
+                val name = cur.getString(1) ?: return null
+                val uri = android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id)
+                val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+                name to bytes
+            } finally {
+                cur.close()
+            }
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
     override fun readBack(name: String): ByteArray? {
         return try {
             val uri = uris[name] ?: return null
