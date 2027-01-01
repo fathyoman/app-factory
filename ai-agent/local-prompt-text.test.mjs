@@ -1,8 +1,10 @@
 /* Test: السؤال مايتقطعش بصمت · سبب الفشل بالعربي · تنبيه المحرك المعلّق.
  *
+ * ١ يناير: السؤال بيتبعت مرة واحدة كامل في رسالة الـuser، ومفيش نسخة منه في الـsystem ولا سقف
+ *   قص في أي مكان. اللي فاضل من «السؤال الطويل» هو تحذير الوقت عند ١٢٠٠ حرف.
  * ٣١ ديسمبر (فا):
  *  ١. السؤال الطويل كان بيوصل للموديل مقطوع عند ٢٠٠ حرف (والمسار الطويل عند ٣٠٠)، فالرد يبقى عن
- *     أول سطرين — أو «سؤالك مش واضح». السقف بقى ٢٥٠٠ حرف، والقطع بيتقال في الشاشة وفي الرد.
+ *     أول سطرين — أو «سؤالك مش واضح».
  *  ٢. سبب فشل المحرك كان بيتحط في الفقاعة خام بالإنجليزي وبأقواس التشخيص.
  *  ٣. حقل engineHung كان بيتحسب في statusJson ومفيش سطر في الصفحة بيقراه، فالتنبيه مش موجود.
  *
@@ -29,27 +31,21 @@ function fn(name) {
   return html.slice(m.index, i);
 }
 const sandbox = new Function(
-  'var NV_ASK_CHARS=2500,NV_ASK_SLOW=1200;\n' +
-  fn('nvModelText') + '\n' + fn('nvAskNote') + '\n' + fn('nvAskText') + '\n' +
-  'return {nvModelText:nvModelText,nvAskNote:nvAskNote,nvAskText:nvAskText};'
+  'var NV_ASK_SLOW=1200;\n' +
+  fn('nvModelText') + '\n' + fn('nvAskNote') + '\n' +
+  'return {nvModelText:nvModelText,nvAskNote:nvAskNote};'
 );
-const win = {};
-globalThis.window = win;
-const { nvModelText, nvAskNote, nvAskText } = sandbox();
+const { nvModelText, nvAskNote } = sandbox();
 const hungLine = new Function(fn('nvHungLine') + '\nreturn nvHungLine;')();
 
-test('سؤال ١٢٠٠ حرف بيوصل كامل ومن غير تحذير', () => {
-  const q = 'ا'.repeat(1200);
-  assert.equal(nvAskNote(q.length), '');
-  assert.equal(nvAskText(q).length, 1200);
-  assert.equal(win.__nvAskNote, '');
+/* ١ يناير: nvAskText (نسخة السؤال جوه البرومبت) اتشالت مع الباني الطويل، فالسؤال مابيتقصش في
+   أي مكان. اللي فاضل هنا هو عتبة التحذير: طويل = «ممكن ياخد وقت». */
+test('سؤال ١٢٠٠ حرف: من غير تحذير', () => {
+  assert.equal(nvAskNote(1200), '');
 });
 
-test('سؤال بين ١٢٠٠ و٢٥٠٠ بيوصل كامل، ومعاه تحذير «ممكن ياخد وقت»', () => {
-  const q = 'ب'.repeat(2000);
-  assert.equal(nvAskNote(q.length), 'slow');
-  assert.equal(nvAskText(q).length, 2000);
-  assert.equal(win.__nvAskNote, 'slow');
+test('سؤال بين ١٢٠٠ و٢٥٠٠: تحذير «ممكن ياخد وقت»', () => {
+  assert.equal(nvAskNote(2000), 'slow');
   assert.ok(html.includes('سؤال طويل — ممكن ياخد وقت'), 'التحذير مش معروض');
 });
 
@@ -58,12 +54,9 @@ test('سؤال بين ١٢٠٠ و٢٥٠٠ بيوصل كامل، ومعاه تح�
    askNow، ومفيش أي nvModelText على `user`. اللي بيتقص عند ٢٥٠٠ هو **نسخة التاريخ جوه البرومبت**
    بس. يعني «جاوبت على أوله» كانت ادّعاء بقص مش بيحصل — وده اللي اتشال. الحالة الصح لسؤال فوق
    ٢٥٠٠ هي 'slow' (تحذير وقت) مش 'cut'. */
-test('سؤال أطول من ٢٥٠٠: تحذير وقت بس، ومفيش ادّعاء بقص', () => {
-  const q = 'ج'.repeat(4000);
-  assert.equal(nvAskNote(q.length), 'slow');
-  const out = nvAskText(q);            // نسخة البرومبت/التاريخ — دي اللي بتتقص عند السقف
-  assert.equal(out.length, 2500);
-  assert.equal(win.__nvAskNote, 'slow');
+test('سؤال أطول من ٢٥٠٠: تحذير وقت بس، ومفيش قص ولا ادّعاء بقص', () => {
+  assert.equal(nvAskNote(4000), 'slow');
+  assert.ok(!html.includes('NV_ASK_CHARS'), 'سقف قص السؤال لسه موجود في الصفحة');
   assert.ok(!html.includes('جاوبت على أوله'), 'لسه فيه ادّعاء بقص');
   assert.ok(!html.includes('قسمه على سؤالين'), 'لسه فيه ادّعاء بقص');
 });
@@ -74,12 +67,17 @@ test('نص فاضي أو null مايكسرش', () => {
   assert.equal(nvAskNote(0), '');
 });
 
-/* ١ يناير: التاريخ بياخد نسخة ٢٠٠ حرف عمدًا عشان السؤال ما يتبعتش مرتين في البرومبت (مرة في
-   الـsystem ومرة في `text`)؛ السؤال الكامل بيتبعت في `text`. العقد القديم كان بيبعته مرتين. */
-test('الصفحة بتستخدم nvAskText للسؤال في المسارين', () => {
-  assert.ok(html.includes("turn='فتحي: '+nvModelText(HIST[ui].text,200)"), 'نسخة التاريخ من السؤال لازم تكون ٢٠٠ حرف');
-  assert.ok(html.includes("(m.role==='user'?nvAskText(m.text):nvModelText(m.text,300))"), 'المسار الطويل لسه بيقطع السؤال');
-  assert.ok(!html.includes("String(HIST[ui].text).replace(/\\s+/g,' ').slice(0,200)"), 'القطع القديم لسه موجود');
+/* ١ يناير: نسخة الـ٢٠٠ حرف من السؤال اتشالت خالص. التعليل القديم («عشان السؤال ما يتبعتش مرتين»)
+   كان هو نفسه العيب: آخر دور في HIST هو السؤال الحالي، فأي نسخة منه في الـsystem هي التكرار.
+   السؤال بيتبعت مرة واحدة في `text`، والبرومبت المختصر مابيقراش HIST ولا بيقص أي نص سؤال. */
+test('البرومبت المختصر مافيهوش أي نسخة من السؤال', () => {
+  assert.ok(!html.includes("turn='فتحي: '+nvModelText(HIST[ui].text,200)"), 'نسخة ٢٠٠ حرف من السؤال لسه في الـsystem');
+  const short = fn('nvLocalShortSys');
+  assert.ok(!/HIST\s*\[/.test(short), 'nvLocalShortSys لسه بيقرا HIST وبيحط السؤال في الـsystem');
+  assert.ok(!/nvModelText|nvAskText/.test(short), 'nvLocalShortSys لسه بيحط نص السؤال في الـsystem');
+  assert.ok(html.includes("offlineJob('ask',_lsys,text,localBudget())"), 'السؤال مش بيتبعت كامل في رسالة الـuser');
+  assert.ok(html.includes("nvLocalShortSys(text,null)") && html.includes("nvLocalShortSys(text,_nvLr.names)"),
+    'المسار المحلي مش بيستخدم البرومبت المختصر');
 });
 
 test('سبب الفشل بيمر على brainHuman ومن غير أقواس', () => {
