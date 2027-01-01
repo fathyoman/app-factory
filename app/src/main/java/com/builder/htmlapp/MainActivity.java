@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
                 || com.builder.htmlapp.nativeui.NativeUiFlag.chatEnabled(this));
         if (getIntent() != null && getIntent().getBooleanExtra("force_web", false)) { wantNativeChat = false; }
         if (wantNativeChat) {
-            startActivity(new android.content.Intent(this, com.builder.htmlapp.nativeui.NativeChatActivity.class));
+            startActivity(new android.content.Intent(this, com.builder.htmlapp.nativeui.NativeShellActivity.class));
             finish();
             return;
         }

@@ -1,0 +1,168 @@
+package com.builder.htmlapp.nativeui
+
+import android.app.Activity
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * الشاشة الأصلية الواحدة: هي اللي بتملك الهيدر وبتحوّل بين الشاشات.
+ *
+ * ليه نشاط واحد مش نشاط لكل شاشة: يوم ما الصفحة تتشال، نوفا لازم تبقى تطبيق واحد بشريط واحد
+ * ومسار رجوع واحد. كل شاشة هنا بتقدّم `view` وبتستقبل `resume/pause/destroy` بس، فإضافة شاشة
+ * جديدة أو شيل الـWebView مش بيلمس أي حاجة تانية.
+ *
+ * المفتاح لسه مقفول: الشاشة دي مابتفتحش غير لما MainActivity تفتحه.
+ */
+class NativeShellActivity : Activity() {
+
+    /** اللي أي شاشة محتاجة من الشل: تتنقّل، أو ترجع للصفحة القديمة. */
+    interface Host {
+        fun openChat()
+        fun openSettings()
+        fun leaveToWeb()
+    }
+
+    /**
+     * شاشة واحدة. [resume]/[pause] بتتنادى لما الشاشة تكون هي المعروضة والActivity في المقدمة،
+     * و[destroy] مرة واحدة عند خروج النشاط. مفيش شاشة بتاخد المايك وهي مش معروضة.
+     */
+    interface Screen {
+        val view: View
+        val title: String
+        fun resume() {}
+        fun pause() {}
+        fun destroy() {}
+        /** true معناها إن الشاشة دي هي اللي طلبت الإذن ومعالجته. */
+        fun onPermissionResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean = false
+    }
+
+    private lateinit var content: FrameLayout
+    private lateinit var titleView: TextView
+    private lateinit var chatBtn: Button
+    private lateinit var settingsBtn: Button
+    private var chat: ChatScreen? = null
+    private var settings: SettingsScreen? = null
+    private var current: Screen? = null
+    private var resumed = false
+
+    private val host = object : Host {
+        override fun openChat() = showChat()
+        override fun openSettings() = showSettings()
+        override fun leaveToWeb() {
+            /* للصفحة القديمة صراحةً: المفتاح مايتغيّرش، والصفحة بتفتح بغض النظر عنه. */
+            try {
+                val cls = Class.forName("com.builder.htmlapp.MainActivity")
+                startActivity(android.content.Intent(this@NativeShellActivity, cls).putExtra("force_web", true))
+            } catch (_: Throwable) {}
+            finish()
+        }
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(BG)
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        header.setPadding(dp(12), dp(8), dp(12), dp(8))
+
+        titleView = TextView(this)
+        titleView.setTextColor(TXT)
+        titleView.textSize = 18f
+        titleView.setTypeface(titleView.typeface, Typeface.BOLD)
+        header.addView(titleView)
+
+        chatBtn = Button(this)
+        chatBtn.text = "الشات"
+        chatBtn.textSize = 12f
+        chatBtn.setOnClickListener { showChat() }
+        header.addView(chatBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        settingsBtn = Button(this)
+        settingsBtn.text = "الإعدادات"
+        settingsBtn.textSize = 12f
+        settingsBtn.setOnClickListener { showSettings() }
+        header.addView(settingsBtn)
+
+        val old = Button(this)
+        old.text = "الواجهة القديمة"
+        old.textSize = 11f
+        old.setOnClickListener { host.leaveToWeb() }
+        header.addView(old)
+        root.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        content = FrameLayout(this)
+        root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+        showChat()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        current?.resume()
+    }
+
+    override fun onPause() {
+        resumed = false
+        current?.pause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        chat?.destroy()
+        settings?.destroy()
+        chat = null
+        settings = null
+        current = null
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        current?.onPermissionResult(requestCode, permissions, grantResults)
+    }
+
+    private fun showChat() {
+        val s = chat ?: ChatScreen(this, host).also { chat = it }
+        show(s, chatBtn)
+    }
+
+    private fun showSettings() {
+        val s = settings ?: SettingsScreen(this, host).also { settings = it }
+        show(s, settingsBtn)
+    }
+
+    private fun show(next: Screen, active: Button) {
+        if (current === next) {
+            active.isEnabled = false
+            return
+        }
+        current?.pause()
+        content.removeAllViews()
+        current = next
+        content.addView(next.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        titleView.text = next.title
+        chatBtn.isEnabled = next !== chat
+        settingsBtn.isEnabled = next !== settings
+        if (resumed) next.resume()
+    }
+
+    private fun dp(v: Int): Int = Math.round(v * resources.displayMetrics.density)
+
+    private companion object {
+        val BG = 0xFF0B1020.toInt()
+        val TXT = 0xFFE3E3E3.toInt()
+    }
+}
