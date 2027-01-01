@@ -23,7 +23,15 @@ class SqliteNovaStore(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        /* إصدار ١ بس لحد الآن. كل جملة بـIF NOT EXISTS، فمافيش صف موجود بيتمسح. */
+        /* 1 -> 2: عمود حالة المهارة. الجدول موجود، فالعمود بيتضاف بـALTER، ومفيش صف بيتمسح. */
+        if (oldVersion < 2) {
+            try {
+                db.execSQL("ALTER TABLE skills ADD COLUMN status TEXT")
+            } catch (_: Throwable) {
+                /* موجود بالفعل: قاعدة جديدة اتعملت بالشكل الجديد. */
+            }
+        }
+        /* كل جملة تانية بـIF NOT EXISTS، فمافيش صف موجود بيتمسح. */
         NovaStoreCore(AndroidNovaSql(db)).ensureSchema()
     }
 

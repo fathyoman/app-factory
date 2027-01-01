@@ -48,7 +48,9 @@ object NativeAgent {
         if (!NativeUiFlag.storeEnabled(app)) emptyList()
         else {
             val store = SqliteNovaStore(app)
-            NativeStoreSkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() }
+            val storeTools = NativeStoreSkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() }
+            /* الملفات مسارها مختلف (مجلد التنزيلات)، فبتتجمع مع أدوات المخزن مش جواه. */
+            storeTools + NativeFileSkills.build(true, AndroidDownloads(app))
         }
     } catch (t: Throwable) {
         emptyList()

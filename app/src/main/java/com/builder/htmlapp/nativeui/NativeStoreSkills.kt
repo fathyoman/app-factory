@@ -52,6 +52,10 @@ object NativeStoreSkills {
     const val ARG_SCORE = "score"
     const val ARG_GOOD = "good"
     const val ARG_IMPROVE = "improve"
+    const val ARG_WHEN = "when_to_use"
+
+    /** حالة المهارة اللي لسه محتاجة موافقة فا. */
+    const val STATUS_PENDING = "pending"
 
     /** فوق الطول ده المقطع بيتقص في نتايج البحث. */
     const val EXCERPT = 120
@@ -86,7 +90,9 @@ object NativeStoreSkills {
             tasbeeh(write, store, now),
             wirdLog(write, store, now),
             hifzLog(write, store, now),
-            muhasaba(write, store, now)
+            muhasaba(write, store, now),
+            saveSkill(write, store, now),
+            listSkills(store)
         )
     }
 
@@ -639,6 +645,50 @@ object NativeStoreSkills {
         true to ("آخر " + rows.size + " أيام، المتوسط " + r2(avg) + "/10\n" +
             rows.joinToString("\n") { it.text("day") + ": " + it.text("score") +
                 (if (it.text("improve").isEmpty()) "" else " | أحسّن: " + it.text("improve")) })
+    }
+
+    // ---------- مهارات ----------
+
+    /**
+     * حفظ مهارة نصية. المهارة بتتحفظ **مسودة بحالة pending**، ومابتشتغلش لوحدها:
+     * حلقة الأدوات بترفض أي موافقة افتراضيًا، فمفيش طريق إن مهارة تكتبها تبقى شغالة من غير فا.
+     * والرسالة بتقول ده بالظبط — مش بتقول «اتفعلت».
+     */
+    private fun saveSkill(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "save_skill",
+        "احفظ مهارة نصية كمسودة محتاجة موافقة. الوسايط: " + ARG_NAME + " (مطلوب)، " + ARG_TEXT + " (مطلوب)، " + ARG_WHEN + ".",
+        mapOf(ARG_NAME to "اسم المهارة", ARG_TEXT to "نص المهارة")
+    ) { args ->
+        val name = (args[ARG_NAME] ?: "").trim()
+        val exists = store.readAll("skills").any { NativeIntent.norm(it.text("name")) == NativeIntent.norm(name) }
+        if (exists) return@tool false to "فيه مهارة بالاسم ده بالفعل، فمش هكتب نسخة تانية فوقها."
+        val r = write.insert(
+            "skills",
+            mapOf(
+                "name" to name,
+                "text" to (args[ARG_TEXT] ?: "").trim(),
+                "when_to_use" to (args[ARG_WHEN] ?: ""),
+                "created_ts" to now(),
+                "status" to STATUS_PENDING
+            )
+        )
+        reply(r) {
+            "اتحفظت مسودة مهارة رقم " + it.id + " باسم " + it.text("name") +
+                "، حالتها " + it.text("status") + " — مش شغالة لحد ما توافق عليها."
+        }
+    }
+
+    private fun listSkills(store: NovaStore) = tool(
+        "list_skills",
+        "المهارات المحفوظة وحالتها. مفيش وسايط.",
+        emptyMap()
+    ) { _ ->
+        val all = store.readAll("skills")
+        if (all.isEmpty()) return@tool true to "مفيش مهارات محفوظة."
+        true to all.joinToString("\n") { i ->
+            i.id.toString() + ". " + i.text("name") + " [" + i.text("status").ifEmpty { STATUS_PENDING } + "]" +
+                (if (i.text("when_to_use").isEmpty()) "" else " — " + excerpt(i.text("when_to_use")))
+        }
     }
 
     private fun r2(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)

@@ -54,7 +54,7 @@ class NativeStoreSkillsTest {
     }
 
     @Test
-    fun theFlagOnRegistersExactlyTheseTwentySevenTools() {
+    fun theFlagOnRegistersExactlyTheseTwentyNineTools() {
         val store = Mem()
         assertEquals(
             listOf(
@@ -62,7 +62,8 @@ class NativeStoreSkillsTest {
                 "kb_add", "kb_search", "decision_add", "decision_search",
                 "project_new", "project_task", "project_status", "project_log",
                 "card_add", "card_next", "health_log", "asset_add", "asset_list", "lab_log",
-                "time_log", "time_report", "tasbeeh", "wird_log", "hifz_log", "muhasaba"
+                "time_log", "time_report", "tasbeeh", "wird_log", "hifz_log", "muhasaba",
+                "save_skill", "list_skills"
             ),
             NativeStoreSkills.ids(true, VerifiedWrite(store), store)
         )
@@ -472,5 +473,35 @@ class NativeStoreSkillsTest {
         run(store, "muhasaba", mapOf("score" to "8"))
         assertEquals(1, store.count("muhasaba"))
         assertTrue(store.readAll("muhasaba").first().text("score") == "8")
+    }
+
+    @Test
+    fun aSkillIsSavedAsAPendingDraftAndNeverClaimedActive() {
+        val store = Mem()
+        val (ok, text) = run(store, "save_skill", mapOf("name" to "تلخيص", "text" to "لخص في ٣ سطور", "when_to_use" to "لما أطلب تلخيص"))
+        assertTrue(ok)
+        assertTrue("الرسالة لازم تقول إنها مسودة", text.contains("مسودة"))
+        assertTrue("الرسالة لازم تقول إنها مش شغالة", text.contains("مش شغالة"))
+        assertEquals("pending", store.readAll("skills").first().text("status"))
+    }
+
+    @Test
+    fun aSecondSkillWithTheSameNameIsRefused() {
+        val store = Mem()
+        run(store, "save_skill", mapOf("name" to "تلخيص", "text" to "أ"))
+        val (ok, text) = run(store, "save_skill", mapOf("name" to "تلخيص", "text" to "ب"))
+        assertTrue(!ok)
+        assertTrue(text.contains("بالفعل"))
+        assertEquals(1, store.count("skills"))
+    }
+
+    @Test
+    fun listingSkillsShowsTheState() {
+        val store = Mem()
+        run(store, "save_skill", mapOf("name" to "تلخيص", "text" to "أ"))
+        val (ok, text) = run(store, "list_skills")
+        assertTrue(ok)
+        assertTrue(text.contains("تلخيص"))
+        assertTrue(text.contains("[pending]"))
     }
 }

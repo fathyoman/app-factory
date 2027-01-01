@@ -11,7 +11,7 @@ data class StoreTable(val name: String, val columns: List<String>)
 object NovaStoreSchema {
 
     const val DB_NAME = "nova_store.db"
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** عمود الصف في كل جدول. الجداول كلها بنفس الشكل عشان البوابة تبقى واحدة. */
     const val ID = "id"
@@ -34,7 +34,7 @@ object NovaStoreSchema {
         StoreTable("assets", listOf(ID, "name", "warranty_end", "maintenance", "note")),
         StoreTable("lab", listOf(ID, "ts", "experiment", "note", "value", "unit")),
         StoreTable("cards", listOf(ID, "front", "back", "deck", "due_ts", "iv")),
-        StoreTable("skills", listOf(ID, "name", "text", "when_to_use", "created_ts"))
+        StoreTable("skills", listOf(ID, "name", "text", "when_to_use", "created_ts", "status"))
     )
 
     /**
