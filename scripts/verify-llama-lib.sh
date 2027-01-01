@@ -17,7 +17,8 @@ SINCE=""
 ABI="arm64-v8a"
 PROVENANCE=1
 MIN_SIZE=${MIN_SIZE:-1000000}
-JNI_EXPORTS=${JNI_EXPORTS:-5}
+# 6: nativeThreadReport added with the decode/batch thread split (#204)
+JNI_EXPORTS=${JNI_EXPORTS:-6}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 while [ $# -gt 0 ]; do
