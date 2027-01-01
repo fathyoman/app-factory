@@ -19,26 +19,50 @@ class NativeChatWiringTest {
         throw AssertionError("repository root not found")
     }
 
+    private fun read(rel: String): String = File(repoRoot(), rel).readText()
+
     @Test
     fun theNativeScreenSitsBehindAClosedFlag() {
-        val main = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/MainActivity.java").readText()
+        val main = read("app/src/main/java/com/builder/htmlapp/MainActivity.java")
         assertTrue(
             "MainActivity must check NativeUiFlag before it creates the WebView",
             main.contains("NativeUiFlag.chatEnabled(this)")
         )
-        val flag = File(
-            repoRoot(),
-            "app/src/main/java/com/builder/htmlapp/nativeui/NativeUiFlag.kt"
-        ).readText()
+        assertTrue(
+            "the flag must open the one native shell, not a screen of its own",
+            main.contains("com.builder.htmlapp.nativeui.NativeShellActivity.class")
+        )
+        val flag = read("app/src/main/java/com/builder/htmlapp/nativeui/NativeUiFlag.kt")
         assertTrue("the flag must default to off", flag.contains("getBoolean(KEY_CHAT, false)"))
     }
 
     @Test
-    fun theActivityIsDeclared() {
-        val manifest = File(repoRoot(), "app/src/main/AndroidManifest.xml").readText()
+    fun theShellIsDeclaredAndHostsTheScreens() {
+        val manifest = read("app/src/main/AndroidManifest.xml")
         assertTrue(
-            "NativeChatActivity must be declared in the manifest",
-            manifest.contains("android:name=\".nativeui.NativeChatActivity\"")
+            "NativeShellActivity must be declared in the manifest",
+            manifest.contains("android:name=\".nativeui.NativeShellActivity\"")
         )
+        val shell = read("app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt")
+        assertTrue("the shell must host the chat screen", shell.contains("ChatScreen("))
+        assertTrue("the shell must host the settings screen", shell.contains("SettingsScreen("))
+    }
+
+    /**
+     * الصفحة بتفضل المصدر الوحيد للواجهة لحد ما تتشال: الشاشات الأصلية مابتعدّلش عليها.
+     */
+    @Test
+    fun theNativeScreensNeverWriteThePage() {
+        val dir = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/nativeui")
+        val files = dir.listFiles() ?: throw AssertionError("nativeui package is missing")
+        assertTrue("the nativeui package has no sources", files.isNotEmpty())
+        for (f in files) {
+            if (!f.isFile) continue
+            val text = f.readText()
+            assertTrue(
+                f.name + " must not touch the web page",
+                !text.contains("index.html") && !text.contains("app.html")
+            )
+        }
     }
 }

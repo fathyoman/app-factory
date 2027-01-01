@@ -1,0 +1,238 @@
+package com.builder.htmlapp.nativeui
+
+import android.app.Activity
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import com.builder.htmlapp.localbrain.EngineKind
+
+/**
+ * شاشة الإعدادات الأصلية — المرحلة الأولى منها: المحرك والموديلات.
+ *
+ * كل رقم هنا مقروء من الجهاز (رام فاضية، حالة الملف، نسبة التنزيل) مش من تخمين، وكل زرار
+ * بينادي نفس المسار اللي الصفحة بتناديه. الشاشة بترسم بس.
+ *
+ * بتتحدّث كل ثانية وهي معروضة بس، وبتقف عن التحديث أول ما تتخبى، عشان ما تسحبش بطارية وهي مش
+ * قدام صاحبها.
+ */
+class SettingsScreen(
+    private val act: Activity,
+    private val host: NativeShellActivity.Host
+) : NativeShellActivity.Screen {
+
+    override val title: String get() = "الإعدادات"
+    override val view: View
+
+    private lateinit var list: LinearLayout
+    private lateinit var scroller: ScrollView
+    private lateinit var noteLine: TextView
+    private val handler = Handler(Looper.getMainLooper())
+    private var ticking = false
+    private var last: NativeModels.Snapshot? = null
+    /** السكرول بيترجع لفوق أول رسمة بس: التحديث كل ثانية مش المفروض يزحّط اللي بيقرا. */
+    private var scrolledOnce = false
+
+    private val tick = object : Runnable {
+        override fun run() {
+            render()
+            if (ticking) handler.postDelayed(this, 1000L)
+        }
+    }
+
+    init {
+        view = build()
+    }
+
+    override fun resume() {
+        ticking = true
+        handler.post(tick)
+    }
+
+    override fun pause() {
+        ticking = false
+        handler.removeCallbacks(tick)
+    }
+
+    override fun destroy() {
+        ticking = false
+        handler.removeCallbacks(tick)
+    }
+
+    private fun build(): View {
+        val root = LinearLayout(act)
+        root.orientation = LinearLayout.VERTICAL
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+
+        noteLine = TextView(act)
+        noteLine.setTextColor(NOTE)
+        noteLine.textSize = 12f
+        noteLine.setPadding(dp(12), dp(6), dp(12), dp(6))
+        root.addView(noteLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        scroller = ScrollView(act)
+        list = LinearLayout(act)
+        list.orientation = LinearLayout.VERTICAL
+        list.setPadding(dp(10), 0, dp(10), dp(12))
+        scroller.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return root
+    }
+
+    private fun render() {
+        val snap = try {
+            NativeModels.snapshot(act)
+        } catch (t: Throwable) {
+            note("مقدرتش أقرا حالة الموديلات: " + (t.message ?: t.javaClass.simpleName))
+            return
+        }
+        if (snap == last) return
+        last = snap
+        list.removeAllViews()
+
+        val running = if (snap.runningTier.isBlank()) "مفيش" else snap.runningTier
+        list.addView(
+            line(
+                "شغال دلوقتي: $running · رام فاضية: ${snap.freeRamText}",
+                size = 13f,
+                color = TEXT
+            )
+        )
+
+        /* المحرك */
+        list.addView(header("المحرك"))
+        val engineRow = LinearLayout(act)
+        engineRow.orientation = LinearLayout.HORIZONTAL
+        engineRow.setPadding(0, dp(2), 0, dp(6))
+        engineRow.addView(
+            action("llama.cpp", snap.engine != EngineKind.GGUF) { note(NativeModels.setEngine(act, EngineKind.GGUF)) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        engineRow.addView(
+            action("LiteRT-LM", snap.engine == EngineKind.LITERTLM) { note(NativeModels.setEngine(act, EngineKind.LITERTLM)) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        list.addView(engineRow)
+
+        /* الموديلات */
+        list.addView(header("الموديلات اللي على الموبايل"))
+        for (row in snap.rows) {
+            list.addView(rowView(row, snap))
+        }
+        if (snap.anyDownloading) {
+            list.addView(action("وقّف التنزيل", false) { note(NativeModels.cancelDownload(act)) })
+        }
+        scrollToTopOnce()
+    }
+
+    private fun rowView(row: NativeModels.Row, snap: NativeModels.Snapshot): View {
+        val card = LinearLayout(act)
+        card.orientation = LinearLayout.VERTICAL
+        card.setBackgroundColor(CARD)
+        card.setPadding(dp(12), dp(10), dp(12), dp(10))
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(8)
+        card.layoutParams = lp
+
+        val head = TextView(act)
+        head.text = row.label + " · " + row.sizeText + " · محتاج رام " + row.ramText +
+            (if (row.running) " · شغال" else "") + (if (row.chosen) " · مختار" else "")
+        head.setTextColor(TEXT)
+        head.textSize = 14f
+        head.setTypeface(head.typeface, Typeface.BOLD)
+        card.addView(head)
+
+        val state = TextView(act)
+        state.text = row.stateText
+        state.setTextColor(if (row.ready) GOOD else NOTE)
+        state.textSize = 12f
+        card.addView(state)
+
+        val actions = LinearLayout(act)
+        actions.orientation = LinearLayout.HORIZONTAL
+        actions.setPadding(0, dp(6), 0, 0)
+        actions.addView(
+            action(if (row.chosen) "مختار" else "اختار", false, enabled = !row.chosen) {
+                note(NativeModels.choose(act, row.tier))
+                last = null
+                render()
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        actions.addView(
+            action("نزّل", false, enabled = !row.ready && !row.downloading) {
+                note(NativeModels.download(act))
+                last = null
+                render()
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        actions.addView(
+            action("امسح", false, enabled = row.ready || row.percent > 0) {
+                note(NativeModels.delete(act, row.tier))
+                last = null
+                render()
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        card.addView(actions)
+        return card
+    }
+
+    private fun header(text: String): View {
+        val tv = TextView(act)
+        tv.text = text
+        tv.setTextColor(NOTE)
+        tv.textSize = 12f
+        tv.setPadding(0, dp(12), 0, dp(2))
+        return tv
+    }
+
+    private fun line(text: String, size: Float, color: Int): View {
+        val tv = TextView(act)
+        tv.text = text
+        tv.setTextColor(color)
+        tv.textSize = size
+        return tv
+    }
+
+    private fun action(text: String, active: Boolean, enabled: Boolean = true, onTap: () -> Unit): Button {
+        val b = Button(act)
+        b.text = text
+        b.textSize = 12f
+        b.isEnabled = enabled
+        b.alpha = if (active) 1f else if (enabled) 0.9f else 0.4f
+        b.gravity = Gravity.CENTER
+        b.setOnClickListener { onTap() }
+        return b
+    }
+
+    private fun note(msg: String) {
+        noteLine.text = msg
+        Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
+        last = null
+        render()
+    }
+
+    private fun scrollToTopOnce() {
+        if (scrolledOnce || list.childCount == 0) return
+        scrolledOnce = true
+        scroller.post { scroller.scrollTo(0, 0) }
+    }
+
+    private fun dp(v: Int): Int = Math.round(v * act.resources.displayMetrics.density)
+
+    private companion object {
+        val CARD = 0xFF1E1F20.toInt()
+        val TEXT = 0xFFE3E3E3.toInt()
+        val NOTE = 0xFF9AA0A6.toInt()
+        val GOOD = 0xFF7FD1A0.toInt()
+    }
+}

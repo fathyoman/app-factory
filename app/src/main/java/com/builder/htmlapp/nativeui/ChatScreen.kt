@@ -2,7 +2,6 @@ package com.builder.htmlapp.nativeui
 
 import android.app.Activity
 import android.graphics.Typeface
-import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -20,128 +19,98 @@ import com.builder.htmlapp.localbrain.SqliteMemoryStore
 import com.builder.htmlapp.localbrain.StoredMessage
 
 /**
- * المرحلة ١ من «نوفا كلها كوتلن»: شاشة الشات الأصلية.
+ * شاشة الشات الأصلية.
  *
- * اللي بتعمله: بتقرا وبتكتب في نفس الذاكرة اللي على الموبايل، وبترد من نفس الموديل اللي على
- * الموبايل عن طريق NativeBrain، والشخصية من نفس `assets/persona.json` (Persona.block) — مش
- * برومبت جديد مكتوب هنا.
+ * بتقرا وبتكتب في نفس ذاكرة الموبايل، وبترد من نفس الموديل اللي على الموبايل عن طريق
+ * [NativeBrain]، والشخصية من نفس `assets/persona.json` — مفيش برومبت جديد هنا.
  *
- * اللي مابتعملهوش بقصد: مفيش أدوات، مفيش صوت، مفيش مزوّد سحابي، ومفيش لمس للصفحة. دي مرحلة
- * واحدة صغيرة بتتبني وتتجرّب لوحدها، والباقي بييجي فوقها بالترتيب.
+ * الصوت من [NativeVoice]: ميك بموديل السمع اللي على الموبايل، ونطق بمحرك أندرويد.
  */
-class NativeChatActivity : Activity(), NativeVoice.Listener {
+class ChatScreen(
+    private val act: Activity,
+    private val host: NativeShellActivity.Host
+) : NativeShellActivity.Screen, NativeVoice.Listener {
 
-    private companion object {
-        const val CONV = "native-chat"
-        const val PAINT_MS = 120L
-        const val MIC_PERMISSION = 71
-        /* ألوان الشكل: مش const لأن toInt() مش ثابت وقت الترجمة. */
-        val BG = 0xFF0B1020.toInt()
-        val CARD = 0xFF1E1F20.toInt()
-        val MINE = 0xFF2A2B2D.toInt()
-        val TXT = 0xFFE3E3E3.toInt()
-        val MUTED = 0xFF9AA0A6.toInt()
-        val BAD = 0xFFFFB4AB.toInt()
-    }
+    override val title: String get() = "نوفا"
+    override val view: View
 
     private lateinit var session: NativeChatSession
+    private lateinit var voice: NativeVoice
     private var store: SqliteMemoryStore? = null
     private lateinit var list: LinearLayout
     private lateinit var scroller: ScrollView
     private lateinit var input: EditText
     private lateinit var sendBtn: Button
-    private lateinit var statusLine: TextView
-    private lateinit var voice: NativeVoice
     private lateinit var micBtn: Button
+    private lateinit var statusLine: TextView
     private var bubble: TextView? = null
     private val pending = StringBuilder()
     private var lastPaint = 0L
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
-        try { Persona.attach(applicationContext) } catch (_: Throwable) {}
+    init {
+        voice = NativeVoice(act)
         session = NativeChatSession(safePersona())
-        voice = NativeVoice(this)
-        store = try { SqliteMemoryStore(this) } catch (_: Throwable) { null }
-        setContentView(buildScreen())
+        store = try { SqliteMemoryStore(act) } catch (_: Throwable) { null }
+        view = build()
         restoreHistory()
         refreshStatus()
     }
 
-    override fun onResume() {
-        super.onResume()
+    /* ---------- دورة الحياة ---------- */
+
+    override fun resume() {
         voice.attach(this)
     }
 
-    override fun onPause() {
+    override fun pause() {
         voice.attach(null)
         if (voice.isRecording()) voice.cancel()
-        super.onPause()
+        voice.stopSpeaking()
     }
 
-    override fun onDestroy() {
+    override fun destroy() {
         NativeBrain.stop()
         voice.shutdown()
         try { store?.close() } catch (_: Throwable) {}
         store = null
-        super.onDestroy()
+    }
+
+    override fun onPermissionResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean {
+        if (requestCode != MIC_PERMISSION) return false
+        val granted = grantResults.isNotEmpty() &&
+            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) voice.start() else toast("من غير إذن المايك مفيش كلام.")
+        return true
     }
 
     private fun safePersona(): String = try { Persona.block() } catch (_: Throwable) { "" }
 
     /* ---------- الشكل ---------- */
 
-    private fun buildScreen(): View {
-        val root = LinearLayout(this)
+    private fun build(): View {
+        val root = LinearLayout(act)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(BG)
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-        val header = LinearLayout(this)
-        header.orientation = LinearLayout.HORIZONTAL
-        header.gravity = Gravity.CENTER_VERTICAL
-        header.setPadding(dp(12), dp(10), dp(12), dp(10))
-
-        val title = TextView(this)
-        title.text = "نوفا"
-        title.setTextColor(TXT)
-        title.textSize = 20f
-        title.setTypeface(title.typeface, Typeface.BOLD)
-        header.addView(title)
-
-        statusLine = TextView(this)
+        statusLine = TextView(act)
         statusLine.setTextColor(MUTED)
-        statusLine.textSize = 12f
-        statusLine.gravity = Gravity.CENTER
-        header.addView(statusLine, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        statusLine.textSize = 11f
+        statusLine.setPadding(dp(12), dp(4), dp(12), 0)
+        root.addView(statusLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val old = Button(this)
-        old.text = "الواجهة القديمة"
-        old.textSize = 12f
-        old.setOnClickListener {
-            /* للصفحة القديمة صراحةً: المفتاح مايتغيّرش، والصفحة بتفتح بغض النظر عنه. */
-            try {
-                val cls = Class.forName("com.builder.htmlapp.MainActivity")
-                startActivity(android.content.Intent(this, cls).putExtra("force_web", true))
-            } catch (_: Throwable) {}
-            finish()
-        }
-        header.addView(old)
-        root.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        scroller = ScrollView(this)
-        list = LinearLayout(this)
+        scroller = ScrollView(act)
+        list = LinearLayout(act)
         list.orientation = LinearLayout.VERTICAL
         list.setPadding(dp(10), dp(4), dp(10), dp(10))
         scroller.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        val bar = LinearLayout(this)
+        val bar = LinearLayout(act)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.setPadding(dp(8), dp(8), dp(8), dp(8))
 
-        input = EditText(this)
+        input = EditText(act)
         input.hint = "اكتب لنوفا…"
         input.setTextColor(TXT)
         input.setHintTextColor(MUTED)
@@ -151,13 +120,13 @@ class NativeChatActivity : Activity(), NativeVoice.Listener {
         input.setPadding(dp(10), dp(8), dp(10), dp(8))
         bar.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        micBtn = Button(this)
+        micBtn = Button(act)
         micBtn.text = "🎤"
         micBtn.textSize = 18f
         micBtn.setOnClickListener { onMic() }
         bar.addView(micBtn)
 
-        sendBtn = Button(this)
+        sendBtn = Button(act)
         sendBtn.text = "ابعت"
         sendBtn.setOnClickListener { onSendOrStop() }
         bar.addView(sendBtn)
@@ -165,11 +134,12 @@ class NativeChatActivity : Activity(), NativeVoice.Listener {
         return root
     }
 
-    private fun dp(v: Int): Int = Math.round(v * resources.displayMetrics.density)
+    private fun dp(v: Int): Int = Math.round(v * act.resources.displayMetrics.density)
 
     private fun refreshStatus() {
-        val kind = try { EngineChoice.get(applicationContext) } catch (_: Throwable) { EngineKind.GGUF }
-        statusLine.text = if (kind == EngineKind.LITERTLM) "LiteRT-LM" else "llama.cpp"
+        val kind = try { EngineChoice.get(act.applicationContext) } catch (_: Throwable) { EngineKind.GGUF }
+        val engine = if (kind == EngineKind.LITERTLM) "LiteRT-LM" else "llama.cpp"
+        statusLine.text = "المحرك: $engine"
     }
 
     /* ---------- التاريخ ---------- */
@@ -206,41 +176,31 @@ class NativeChatActivity : Activity(), NativeVoice.Listener {
             voice.stop()
             return
         }
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+        if (act.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MIC_PERMISSION)
+            act.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MIC_PERMISSION)
             return
         }
         voice.start()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != MIC_PERMISSION) return
-        val granted = grantResults.isNotEmpty() &&
-            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (granted) voice.start() else toast("من غير إذن المايك مفيش كلام.")
-    }
-
     override fun onTranscript(text: String) {
-        runOnUiThread {
-            if (isFinishing) return@runOnUiThread
+        act.runOnUiThread {
             input.setText(text)
             if (!session.busy) onSendOrStop()
         }
     }
 
     override fun onProblem(note: String, canOfferGoogle: Boolean) {
-        runOnUiThread {
-            if (isFinishing) return@runOnUiThread
+        act.runOnUiThread {
             val tail = if (canOfferGoogle) " تقدر تكتب بدل الكلام." else ""
             addBubble(note + tail, mine = false, failed = true)
         }
     }
 
     override fun onListening(on: Boolean) {
-        runOnUiThread { micBtn.text = if (on) "⏹" else "🎤" }
+        act.runOnUiThread { micBtn.text = if (on) "⏹" else "🎤" }
     }
 
     /* ---------- الإرسال ---------- */
@@ -270,7 +230,7 @@ class NativeChatActivity : Activity(), NativeVoice.Listener {
         bubble = tv
         setBusy(true)
         NativeBrain.ask(
-            this,
+            act,
             session.system(),
             session.prompt(),
             onChunk = { piece ->
@@ -279,10 +239,10 @@ class NativeChatActivity : Activity(), NativeVoice.Listener {
                 if (now - lastPaint >= PAINT_MS) {
                     lastPaint = now
                     val shown = synchronized(pending) { pending.toString() }
-                    runOnUiThread { if (bubble === tv) tv.text = shown }
+                    act.runOnUiThread { if (bubble === tv) tv.text = shown }
                 }
             },
-            done = { answer -> runOnUiThread { finishReply(answer, tv) } }
+            done = { answer -> act.runOnUiThread { finishReply(answer, tv) } }
         )
     }
 
@@ -312,7 +272,7 @@ class NativeChatActivity : Activity(), NativeVoice.Listener {
     }
 
     private fun explain(kind: String, reason: String): String = when (kind) {
-        "MODEL_FILE" -> "مفيش موديل منزّل. نزّل موديل من الإعدادات في الواجهة القديمة وارجع هنا."
+        "MODEL_FILE" -> "مفيش موديل منزّل. افتح «الإعدادات» ونزّل موديل، وبعدها ارجع هنا."
         "OUT_OF_MEMORY" -> "الذاكرة مش كفاية للموديل ده. جرّب موديل أصغر من الإعدادات."
         "STORAGE" -> "المساحة مش كفاية."
         "BUSY" -> "فيه رد شغال بالفعل. استنى ثانية."
@@ -328,14 +288,14 @@ class NativeChatActivity : Activity(), NativeVoice.Listener {
     /* ---------- الرسم والحفظ ---------- */
 
     private fun addBubble(text: String, mine: Boolean, failed: Boolean = false): TextView {
-        val tv = TextView(this)
+        val tv = TextView(act)
         tv.text = text
         tv.setTextColor(if (failed) BAD else TXT)
         tv.textSize = 15f
         tv.setTextIsSelectable(true)
         tv.setPadding(dp(12), dp(10), dp(12), dp(10))
         tv.setBackgroundColor(if (mine) MINE else CARD)
-        tv.maxWidth = (resources.displayMetrics.widthPixels - dp(48)).coerceAtLeast(dp(120))
+        tv.maxWidth = (act.resources.displayMetrics.widthPixels - dp(48)).coerceAtLeast(dp(120))
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.topMargin = dp(6)
         list.addView(tv, lp)
@@ -356,6 +316,17 @@ class NativeChatActivity : Activity(), NativeVoice.Listener {
     }
 
     private fun toast(msg: String) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private companion object {
+        const val CONV = "native-chat"
+        const val PAINT_MS = 120L
+        const val MIC_PERMISSION = 71
+        val CARD = 0xFF1E1F20.toInt()
+        val MINE = 0xFF2A2B2D.toInt()
+        val TXT = 0xFFE3E3E3.toInt()
+        val MUTED = 0xFF9AA0A6.toInt()
+        val BAD = 0xFFFFB4AB.toInt()
     }
 }
