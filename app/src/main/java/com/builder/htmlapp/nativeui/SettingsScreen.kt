@@ -166,6 +166,23 @@ class SettingsScreen(
             NativeUiFlag.setChatEnabled(act, !asDefault)
             note(if (!asDefault) "من المرة الجاية، أيقونة نوفا بتفتح الواجهة الجديدة." else "رجعنا للصفحة القديمة.")
         })
+        /* أدوات الموديل والمخزن: المفتاحين دول كانوا مقفولين ومالهمش سويتش، يعني الأدوات كانت
+           متسجلة في الكود ومش قابلة للتشغيل من غير ADB. السويتشين دول هما الطريق الوحيد لفتحهم. */
+        list.addView(header("أدوات الموديل والمخزن"))
+        val loopOn = try { NativeUiFlag.toolLoopEnabled(act) } catch (_: Throwable) { false }
+        list.addView(action("الموديل يختار أدواته بنفسه: " + (if (loopOn) "أيوه" else "لأ"), false) {
+            NativeUiFlag.setToolLoopEnabled(act, !loopOn)
+            note(if (!loopOn) "اتفتح: الموديل يقدر يطلب أدوات في الشات الأصلي." else "اتقفل: الردود بترجع للمسار العادي.")
+            last = null
+            render()
+        })
+        val storeOn = try { NativeUiFlag.storeEnabled(act) } catch (_: Throwable) { false }
+        list.addView(action("أدوات المخزن (ملاحظات ومهام وروتين): " + (if (storeOn) "أيوه" else "لأ"), false) {
+            NativeUiFlag.setStoreEnabled(act, !storeOn)
+            note(if (!storeOn) "اتفتح: نوفا تقدر تحفظ ملاحظة ومهمة من الشات." else "اتقفل: مفيش أداة مخزن متسجلة.")
+            last = null
+            render()
+        })
         val offline = try { NovaNet.isOffline(act) } catch (_: Throwable) { false }
         list.addView(action("بدون نت: " + (if (offline) "أيوه" else "لأ"), false) {
             try { NovaNet.setOffline(act, !offline) } catch (_: Throwable) {}

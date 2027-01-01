@@ -6,6 +6,7 @@ import com.builder.htmlapp.localbrain.EngineChoice
 import com.builder.htmlapp.localbrain.EngineKind
 import com.builder.htmlapp.localbrain.GenResult
 import com.builder.htmlapp.localbrain.GgufBrain
+import com.builder.htmlapp.localbrain.LocalBrain
 import com.builder.htmlapp.localbrain.QwenToolLoop
 import com.builder.htmlapp.localbrain.ToolSkillAdapter
 import java.util.concurrent.Executors
@@ -33,11 +34,29 @@ object NativeAgent {
         Thread(r, "nova-native-agent").apply { isDaemon = true }
     }
 
-    /** الحلقة متاحة للمحرك ده؟ */
+    /**
+     * الحلقة متاحة على المحركين. قبل كده كانت GGUF بس، فلو فا مختار LiteRT الشات كان بيرجع
+     * للمسار العادي من غير أدوات — نفس المفتاح بنفس الاسم ونتيجتين مختلفتين.
+     */
     fun available(ctx: android.content.Context): Boolean = try {
-        EngineChoice.get(ctx.applicationContext) == EngineKind.GGUF
+        val kind = EngineChoice.get(ctx.applicationContext)
+        kind == EngineKind.GGUF || kind == EngineKind.LITERTLM
     } catch (_: Throwable) {
         false
+    }
+
+    /**
+     * التوليد للحلقة. GGUF بياخد النص زي ما هو (raw)، وLiteRT بيبني البرومبت بنفسه فبياخده كنص
+     * عادي — الفرق ده مقصود ومكتوب، ومحتاج قياس على موديل حقيقي قبل ما يتقال عليه «تمام».
+     */
+    private fun generateFor(app: android.content.Context, prompt: String): String {
+        val kind = try { EngineChoice.get(app.applicationContext) } catch (_: Throwable) { EngineKind.GGUF }
+        val manager = if (kind == EngineKind.LITERTLM) LocalBrain.manager(app) else GgufBrain.manager(app)
+        val r = manager.generate(null, prompt, {}, kind != EngineKind.LITERTLM)
+        return when (r) {
+            is GenResult.Ok -> r.text
+            is GenResult.Failed -> throw IllegalStateException(r.reason)
+        }
     }
 
     /**
@@ -69,12 +88,7 @@ object NativeAgent {
                 /* أدوات المخزن بتتسجل بس لو مفتاحها مفتوح. مقفول = القايمة فاضية = مفيش مسار كتابة. */
                 val skills = read + storeSkills(app)
                 val loop = QwenToolLoop(
-                    generate = { prompt ->
-                        when (val r = GgufBrain.generateRaw(app, prompt)) {
-                            is GenResult.Ok -> r.text
-                            is GenResult.Failed -> throw IllegalStateException(r.reason)
-                        }
-                    },
+                    generate = { prompt -> generateFor(app, prompt) },
                     skills = skills.map { ToolSkillAdapter(it) },
                     /* كل الأدوات قراءة، فالموافقة مش بتتسأل. لو أداة محتاجة موافقة دخلت يوم،
                        الجواب الافتراضي «مرفوض» — مش «موافق» بالغلط. */
