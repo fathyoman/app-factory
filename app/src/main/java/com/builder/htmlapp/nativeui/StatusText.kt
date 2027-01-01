@@ -18,6 +18,16 @@ object StatusText {
         else -> if (reason.isBlank()) state else state + " — " + reason
     }
 
+    /**
+     * سطر الموديل: التير اللي بيتكلم فعلًا وحالته. قبل كده كان «جاهز» بيتقال لو أي تير نازل،
+     * حتى لو اللي شغال ناقص — والشاشة دي هدفها بالظبط «شغال ولا لأ».
+     */
+    fun model(tier: String, runningReady: Boolean): String = when {
+        tier.isBlank() -> "مفيش موديل شغال"
+        runningReady -> tier + " · جاهز"
+        else -> tier + " · مش جاهز"
+    }
+
     fun yesNo(v: Boolean): String = if (v) "أيوه" else "لأ"
 
     /** «شغال» ولا «مش شغال»: المفتاح اللي بيتقال قبل أي رقم تاني. */

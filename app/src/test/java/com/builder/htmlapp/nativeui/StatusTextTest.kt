@@ -46,6 +46,13 @@ class StatusTextTest {
     }
 
     @Test
+    fun theModelLineSpeaksForTheRunningTierOnly() {
+        assertEquals("مفيش موديل شغال", StatusText.model("", false))
+        assertEquals("1.7b · جاهز", StatusText.model("1.7b", true))
+        assertEquals("1.7b · مش جاهز", StatusText.model("1.7b", false))
+    }
+
+    @Test
     fun yesNoIsArabic() {
         assertEquals("أيوه", StatusText.yesNo(true))
         assertEquals("لأ", StatusText.yesNo(false))

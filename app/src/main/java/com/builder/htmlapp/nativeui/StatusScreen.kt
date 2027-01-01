@@ -73,7 +73,7 @@ class StatusScreen(
         last = snap
         body.removeAllViews()
         row("المحرك", snap.engine)
-        row("الموديل", snap.modelTier + (if (snap.modelReady) " · جاهز" else " · مش جاهز"))
+        row("الموديل", StatusText.model(snap.modelTier, snap.modelReady))
         row("السمع (التفريغ)", snap.asr)
         row("إذن المايك", snap.mic)
         row("بدون نت", snap.offline)

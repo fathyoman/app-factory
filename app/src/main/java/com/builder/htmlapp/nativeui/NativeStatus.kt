@@ -53,7 +53,8 @@ object NativeStatus {
         try {
             val snap = NativeModels.snapshot(app)
             tier = snap.runningTier
-            modelReady = snap.rows.any { it.ready }
+            /* «جاهز» معناها التير اللي بيتكلم فعلًا جاهز — مش إن فيه تير تاني نازل على الموبايل. */
+            modelReady = tier.isNotBlank() && snap.rows.firstOrNull { it.tier == tier }?.ready == true
         } catch (_: Throwable) {}
 
         val freeRam = try { BrainPins.sizeLabel(AndroidProbes.availRamBytes(app)) } catch (_: Throwable) { "؟" }
