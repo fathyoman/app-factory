@@ -154,11 +154,25 @@ class NovaRegistryTest {
         assertEquals(base.entries.size, NovaRegistry.withInstalled(base, emptyList()).entries.size)
     }
 
+    /**
+     * عدد الحزم بيتعدّ من `packs/dist` نفسه، مش رقم مكتوب هنا: الحزم بتزيد طبيعيًا، وتست بيقفل
+     * الرقم بيفضل أحمر كل ما حزمة تتضاف — والرقم المكتوب مش بيثبت حاجة أصلًا.
+     */
     @Test
-    fun theRealRegistryKnowsTheFirstThemePack() {
+    fun everyPackInDistHasARowAndNoRowIsInvented() {
         val l = loaded()
-        assertNotNull("حزمة الثيم الأولى مش في السجل", l.byId("pack.design.orbit_night"))
-        assertEquals(1, l.ofKind("pack").size)
+        val dist = listOf(File("../packs/dist"), File("packs/dist"), File("../../packs/dist"))
+            .firstOrNull { it.isDirectory }
+            ?: throw AssertionError("مفيش packs/dist — التست محتاج جذر الريبو")
+        val dirs = (dist.listFiles() ?: emptyArray()).filter { it.isDirectory }
+        val withBuild = dirs.filter { File(it, "build.json").isFile }
+        assertEquals("عدد صفوف الحزم في السجل مش مطابق لعدد الحزم في packs/dist", withBuild.size, l.ofKind("pack").size)
+        for (d in withBuild) {
+            val id = JSONObject(File(d, "build.json").readText()).optString("id")
+            assertTrue("حزمة في packs/dist مش في السجل: " + d.name, id.isNotEmpty())
+            assertNotNull("حزمة في packs/dist مش في السجل: " + id, l.byId("pack." + id))
+        }
+        assertTrue("مفيش حزمة واحدة في packs/dist", withBuild.isNotEmpty())
     }
 
     @Test

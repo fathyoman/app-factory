@@ -175,14 +175,17 @@ class SkillWriter @JvmOverloads constructor(
         }
 
     private fun idFor(name: String): String {
+        /* المسافات الزيادة بتتشال **قبل** أي حاجة: الاسم اللي زي «  تسعير الشحن  » و«تسعير الشحن»
+           لازم يطلعوا نفس المعرّف، وإلا سؤال «هتستبدل مين» بيغلط والاستبدال بيعدّي صامت. */
+        val trimmed = name.trim()
         val latin = StringBuilder()
-        for (c in name.lowercase(Locale.US)) {
+        for (c in trimmed.lowercase(Locale.US)) {
             if (c in 'a'..'z' || c in '0'..'9') latin.append(c)
             else if (c == ' ' || c == '-' || c == '_') latin.append('-')
         }
         var slug = latin.toString().trim('-').replace(Regex("-+"), "-")
         if (slug.length > 24) slug = slug.substring(0, 24).trim('-')
-        if (slug.isEmpty() || !ID.matches(slug)) slug = "s" + Integer.toHexString(name.hashCode())
+        if (slug.isEmpty() || !ID.matches(slug)) slug = "s" + Integer.toHexString(trimmed.hashCode())
         val id = "mine-" + slug
         return if (id.length > 40) id.substring(0, 40).trim('-') else id
     }
