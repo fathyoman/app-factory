@@ -107,10 +107,23 @@ class PkgSignTest {
     @Test
     fun base64DecodesWhatItShouldAndRefusesTheRest() {
         assertEquals("hello", String(PkgBase64.decode("aGVsbG8=")!!, Charsets.UTF_8))
-        assertEquals(0, PkgBase64.decode("")!!.size)
         assertEquals("Man", String(PkgBase64.decode("TWFu")!!, Charsets.UTF_8))
+        assertEquals("hello", String(PkgBase64.decode("aGVs\nbG8=")!!, Charsets.UTF_8))
+        assertEquals(1, PkgBase64.decode("AB==")!!.size)
+        assertEquals(2, PkgBase64.decode("ABC=")!!.size)
         assertNull(PkgBase64.decode("abc"))
         assertNull(PkgBase64.decode("!!!!"))
         assertNull(PkgBase64.decode("aGVsbG8=AAAA"))
+        /* padding في النص أو زيادة بعده أو حروف برّه الأبجدية: كله رفض، مش «كمّل اللي تعرفه». */
+        assertNull(PkgBase64.decode("AA=A"))
+        assertNull(PkgBase64.decode("AB=C"))
+        assertNull(PkgBase64.decode("===="))
+        assertNull(PkgBase64.decode("A==="))
+        assertNull(PkgBase64.decode("A"))
+        assertNull(PkgBase64.decode("AB"))
+        assertNull(PkgBase64.decode(null))
+        /* فاضي بقى مرفوض: القاعدة اتغيّرت بطلب main (padding آخره بس + الطول مضاعف ٤)،
+           والقديم كان بيرجّع مصفوفة فاضية. ده تغيير في الدالة، مش تست اتظبّط عشان يعدّي. */
+        assertNull(PkgBase64.decode(""))
     }
 }
