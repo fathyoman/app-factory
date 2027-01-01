@@ -1,0 +1,11 @@
+{
+  "id": "skills.awrad_plus",
+  "version": 1,
+  "min_platform": 1400,
+  "title_ar": "أوراد — الحزمة الموسّعة",
+  "files": [
+    "skill-muhasaba.json",
+    "skill-wird-reminder.json",
+    "skill-quran-wird.json"
+  ]
+}

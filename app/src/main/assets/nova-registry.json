@@ -11,7 +11,7 @@
     "pins": "registry/button-ids.json"
   },
   "counts": {
-    "entries": 694,
+    "entries": 699,
     "byKind": {
       "screen": 24,
       "button": 204,
@@ -25,25 +25,47 @@
       "activity": 10,
       "provider": 1,
       "theme": 11,
-      "pack": 2,
+      "pack": 7,
       "skill": 102
     },
     "bySurface": {
       "page": 470,
       "native": 120,
-      "repo": 2,
+      "repo": 7,
       "skill": 102
     },
     "broken": 0,
-    "withTest": 309,
-    "withoutTest": 385,
+    "withTest": 310,
+    "withoutTest": 389,
     "duplicateIds": 0,
     "stalePins": 0,
     "skills": 102,
-    "packages": 2,
+    "packages": 7,
     "packagesSigned": 2
   },
   "packages": [
+    {
+      "id": "design.layl_hadi",
+      "type": "design",
+      "version": 1,
+      "min_platform": 1400,
+      "title_ar": "ليل هادي",
+      "theme_id": "layl_hadi",
+      "tokens": 29,
+      "files": 1,
+      "signed": false
+    },
+    {
+      "id": "design.nahari_fateh",
+      "type": "design",
+      "version": 1,
+      "min_platform": 1400,
+      "title_ar": "نهاري فاتح",
+      "theme_id": "nahari_fateh",
+      "tokens": 29,
+      "files": 1,
+      "signed": false
+    },
     {
       "id": "design.orbit_night",
       "type": "design",
@@ -56,6 +78,17 @@
       "signed": true
     },
     {
+      "id": "skills.adhkar",
+      "type": "skills",
+      "version": 1,
+      "min_platform": 1400,
+      "title_ar": "أذكار الصباح والمساء",
+      "theme_id": "",
+      "tokens": 0,
+      "files": 2,
+      "signed": false
+    },
+    {
       "id": "skills.awrad",
       "type": "skills",
       "version": 1,
@@ -65,6 +98,28 @@
       "tokens": 0,
       "files": 2,
       "signed": true
+    },
+    {
+      "id": "skills.awrad_plus",
+      "type": "skills",
+      "version": 1,
+      "min_platform": 1400,
+      "title_ar": "أوراد — الحزمة الموسّعة",
+      "theme_id": "",
+      "tokens": 0,
+      "files": 3,
+      "signed": false
+    },
+    {
+      "id": "skills.dua",
+      "type": "skills",
+      "version": 1,
+      "min_platform": 1400,
+      "title_ar": "أدعية من الكتاب والسنة",
+      "theme_id": "",
+      "tokens": 0,
+      "files": 2,
+      "signed": false
     }
   ],
   "skills": [
@@ -7245,7 +7300,8 @@
       "version": 1,
       "test_refs": [
         "ai-agent/backup.test.mjs",
-        "app/src/test/java/com/builder/htmlapp/BackupReadBackTest.kt"
+        "app/src/test/java/com/builder/htmlapp/BackupReadBackTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/NovaBackupTest.kt"
       ]
     },
     {
@@ -7525,7 +7581,7 @@
       "test_refs": [
         "ai-agent/backup.test.mjs",
         "app/src/test/java/com/builder/htmlapp/BackupReadBackTest.kt",
-        "app/src/test/java/com/builder/htmlapp/nativeui/NovaExportTest.kt"
+        "app/src/test/java/com/builder/htmlapp/nativeui/NovaBackupTest.kt"
       ]
     },
     {
@@ -9374,7 +9430,7 @@
       "surface": "native",
       "title_ar": "🎤",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 163,
+      "line": 174,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9390,7 +9446,7 @@
       "surface": "native",
       "title_ar": "ابعت",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 169,
+      "line": 180,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9408,7 +9464,7 @@
       "surface": "native",
       "title_ar": "yes",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 209,
+      "line": 220,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9422,7 +9478,7 @@
       "surface": "native",
       "title_ar": "no",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 213,
+      "line": 224,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9520,7 +9576,7 @@
       "surface": "native",
       "title_ar": "b",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SettingsScreen.kt",
-      "line": 291,
+      "line": 313,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9960,6 +10016,32 @@
       "test_refs": []
     },
     {
+      "id": "pack.design.layl_hadi",
+      "kind": "pack",
+      "surface": "repo",
+      "title_ar": "ليل هادي",
+      "owner": "packs/dist/design.layl_hadi/build.json",
+      "function": "حزمة design بتتثبت على الجهاز من غير APK (توقيع · توافق · رجوع)",
+      "permissions": [],
+      "perms_known": false,
+      "state": "pending",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "pack.design.nahari_fateh",
+      "kind": "pack",
+      "surface": "repo",
+      "title_ar": "نهاري فاتح",
+      "owner": "packs/dist/design.nahari_fateh/build.json",
+      "function": "حزمة design بتتثبت على الجهاز من غير APK (توقيع · توافق · رجوع)",
+      "permissions": [],
+      "perms_known": false,
+      "state": "pending",
+      "version": 1,
+      "test_refs": []
+    },
+    {
       "id": "pack.design.orbit_night",
       "kind": "pack",
       "surface": "repo",
@@ -9977,6 +10059,19 @@
       ]
     },
     {
+      "id": "pack.skills.adhkar",
+      "kind": "pack",
+      "surface": "repo",
+      "title_ar": "أذكار الصباح والمساء",
+      "owner": "packs/dist/skills.adhkar/build.json",
+      "function": "حزمة skills بتتثبت على الجهاز من غير APK (توقيع · توافق · رجوع)",
+      "permissions": [],
+      "perms_known": false,
+      "state": "pending",
+      "version": 1,
+      "test_refs": []
+    },
+    {
       "id": "pack.skills.awrad",
       "kind": "pack",
       "surface": "repo",
@@ -9990,6 +10085,32 @@
       "test_refs": [
         "app/src/test/java/com/builder/htmlapp/pkg/PackStoreTest.kt"
       ]
+    },
+    {
+      "id": "pack.skills.awrad_plus",
+      "kind": "pack",
+      "surface": "repo",
+      "title_ar": "أوراد — الحزمة الموسّعة",
+      "owner": "packs/dist/skills.awrad_plus/build.json",
+      "function": "حزمة skills بتتثبت على الجهاز من غير APK (توقيع · توافق · رجوع)",
+      "permissions": [],
+      "perms_known": false,
+      "state": "pending",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "pack.skills.dua",
+      "kind": "pack",
+      "surface": "repo",
+      "title_ar": "أدعية من الكتاب والسنة",
+      "owner": "packs/dist/skills.dua/build.json",
+      "function": "حزمة skills بتتثبت على الجهاز من غير APK (توقيع · توافق · رجوع)",
+      "permissions": [],
+      "perms_known": false,
+      "state": "pending",
+      "version": 1,
+      "test_refs": []
     },
     {
       "id": "skill.linksafe",
@@ -10314,7 +10435,9 @@
       "perms_known": false,
       "state": "on",
       "version": 1,
-      "test_refs": []
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/ScreenTaskTest.kt"
+      ]
     },
     {
       "id": "skill.routine",

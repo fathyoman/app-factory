@@ -1,0 +1,10 @@
+{
+  "id": "skills.dua",
+  "version": 1,
+  "min_platform": 1400,
+  "title_ar": "أدعية من الكتاب والسنة",
+  "files": [
+    "skill-dua-quran.json",
+    "skill-dua-sunnah.json"
+  ]
+}
