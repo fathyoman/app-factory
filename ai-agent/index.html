@@ -3921,6 +3921,12 @@ function offlineJob(kind,system,user,ms){
   if(st.busy){return Promise.resolve({ok:false,kind:'BUSY',wedged:!!st.wedged,age:st.age||0,reason:String(st.reason||'')});}
   var id=st.id,t0=Date.now();
   NV_JOB_ID=id;
+  /* ٣١ ديسمبر (مراجعة): الحالة دي عمرها عمر الصفحة، والعدّاد اللي بتخزنه (_sec) عمره عمر
+     **الطلب**. فبعد طلب علّق، الطلب اللي بعده يبدأ بـ_sec=0 و__nvHung لسه ١٤٠ → التنبيه يظهر
+     فورًا بقيمة قديمة والمحرك سليم. بتتصفّر هنا مع أول الطلب. */
+  try{window.__nvHung=0;window.__nvHungAt=-99;}catch(e){}
+  /* وعلم «سؤال طويل» بيتكتب من النص اللي بيتبعت فعلًا، مش من أي نص تاني بيتبني في البرومبت. */
+  try{window.__nvAskNote=nvAskNote(String(user||'').length);}catch(e){}
   /* الشريط الحي بيمشي مع المهمة: بيبدأ معاها، وبياخد مرحلتها لو قالته، وبيتشال في كل طريق خروج
      (نجاح، مهلة، جسر وقع) — مفيش طريق بيرجع من غير ما يقفله. */
   bandStart('بفكر…');
@@ -3946,7 +3952,7 @@ function offlineJob(kind,system,user,ms){
     function finish(v){
       if(NV_JOB_ID===id){NV_JOB_ID=0;}
       var _k=String((v&&v.kind)||'');
-      var _anote='';try{_anote=String(window.__nvAskNote||'');window.__nvAskNote='';}catch(e){}
+      try{window.__nvAskNote='';}catch(e){}
       if(v&&v.ok&&v.text!=null){
         /* الرد المحلي بيتنضّف من وسوم التفكير قبل ما يتعرض أو يتسجل — أي شكل من الأشكال. */
         var _clean=nvStripThink(v.text);
@@ -3959,8 +3965,6 @@ function offlineJob(kind,system,user,ms){
           v={ok:false,kind:'THINKONLY',reason:'الرد كله كان تفكير من غير إجابة',blockedChars:_tc,blockedCount:_tn};
         }
         else{v.text=_clean;}
-        /* ٣١ ديسمبر: القطع مايحصلش في السكات — الرد نفسه بيقول إنه على أول السؤال. */
-        if(_anote==='cut'){v.text=String(v.text)+'\n\n'+NV_ASK_CUT_MSG;}
       }
       if(v&&v.ok){liveDone();}
       else if(_k==='TIMEOUT'||_k==='CANCELLED'){liveStop();}
@@ -3985,7 +3989,7 @@ function offlineJob(kind,system,user,ms){
           var _line;
           var _an=String((function(){try{return window.__nvAskNote||'';}catch(e){return '';}})());
           if(_tk>0){_line='بكتب… '+_tk+' توكن · '+_sec+' ث';}
-          else if(_an){_line=(_an==='cut'?'سؤالك طويل، هجاوب على أوله':'سؤال طويل — ممكن ياخد وقت')+' · '+_sec+' ث';}
+          else if(_an){_line='سؤال طويل — ممكن ياخد وقت · '+_sec+' ث';}
           else if(nvLocalLikely()&&nvEngineReady()===false){_line='بيحمّل الموديل على الموبايل… أول مرة بتاخد حوالي دقيقة · '+_sec+' ث';}
           else if(nvLocalLikely()&&_sec>=5){_line='الموديل شغال على الموبايل، لسه مطلعش أول كلمة · '+_sec+' ث';}
           else{_line='بفكر… '+_sec+' ث';}
@@ -4150,7 +4154,6 @@ function nvHungLine(sec){
    بيبقى عن أول سطرين — أو «سؤالك مش واضح» — والرد يبان غبي مش مقطوع. السؤال بيتبعت كامل لحد
    السقف بقى ٢٥٠٠ حرف، والقطع بيتقال في الشاشة وفي الرد بدل ما يحصل في السكات. */
 var NV_ASK_CHARS=2500,NV_ASK_SLOW=1200;
-var NV_ASK_CUT_MSG='(سؤالك طويل، جاوبت على أوله. لو محتاج كله، قسمه على سؤالين.)';
 function nvModelText(t,cap){
   var s=String(t==null?'':t).replace(/\s+/g,' ').trim();
   if(!cap||s.length<=cap){return s;}
@@ -4161,13 +4164,16 @@ function nvModelText(t,cap){
    في السكات: بنقول لفتحي إن الرد على أوله. وفوق ١٢٠٠ حرف بنحذّره إنه ممكن ياخد وقت. */
 function nvAskNote(len){
   var n=Number(len)||0;
-  if(n>NV_ASK_CHARS){return 'cut';}
+  /* ٣١ ديسمبر: مفيش قص فعلًا — السؤال بيتبعت كامل. فالحالة الوحيدة اللي تتقال هي «ممكن ياخد
+     وقت»، ومفيش أي ادّعاء إن الرد على أول السؤال. */
   if(n>NV_ASK_SLOW){return 'slow';}
   return '';
 }
+/* ٣١ ديسمبر (مراجعة): الدالة دي بترجع نص بس. كانت بتكتب window.__nvAskNote، وبتتنادى كمان
+   وهي ببني تاريخ البرومبت (nvLocalShortSys)، فالعلم كان بيتلوّث برسالة قديمة — و«سؤالك طويل»
+   يطلع غلط أو يضيع. العلم بيتكتب في offlineJob من نص الطلب نفسه. */
 function nvAskText(t){
   var s=String(t==null?'':t).replace(/\s+/g,' ').trim();
-  try{window.__nvAskNote=nvAskNote(s.length);}catch(e){}
   return nvModelText(s,NV_ASK_CHARS);
 }
 function nvStripThink(t){
@@ -4228,7 +4234,9 @@ function nvLocalShortSys(question,names){
       if(m.role==='user'){ui=i;break;}
     }
     if(ui>=0){
-      turn='فتحي: '+nvAskText(HIST[ui].text);
+      /* ٣١ ديسمبر: السؤال الحالي بيتبعت كامل في `text`، فحطه هنا بسقف ٢٥٠٠ كان بيبعته مرتين
+         (system + user) ويضاعف الـprefill. التاريخ سقفه ٢٠٠ زي الأول. */
+      turn='فتحي: '+nvModelText(HIST[ui].text,200);
       var nx=HIST[ui+1];
       if(nx&&nx.text&&!nvIsUiText(nx.text)){turn+='\nنوفا: '+nvModelText(nx.text,200);}
     }
