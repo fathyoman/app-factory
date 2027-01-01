@@ -47,6 +47,10 @@ class NativeChatWiringTest {
         assertTrue("the shell must host the chat screen", shell.contains("ChatScreen("))
         assertTrue("the shell must host the settings screen", shell.contains("SettingsScreen("))
         assertTrue("the shell must host the status screen", shell.contains("StatusScreen("))
+        assertTrue(
+            "the shell needs a launcher entry of its own: Fa opens it with a finger, not adb",
+            manifest.contains("android:name=\".nativeui.NewUiAlias\"")
+        )
     }
 
     /**
