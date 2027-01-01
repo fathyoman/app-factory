@@ -86,6 +86,7 @@ object NativeAgent {
                 NativePhoneSkills.build(true, AndroidPhone(app)) { System.currentTimeMillis() } +
                 NativeSystemSkills.build(true, AndroidSystem(app)) { System.currentTimeMillis() } +
                 NativeSpeechSkills.build(true, AndroidVoice(app)) +
+                NativeSpeechRateSkills.build(true, AndroidSpeechRate(app)) +
                 NativeReminderSkills.build(true, AndroidReminders(app)) +
                 NativeSummarySkills.build(true, store, AndroidReminders(app)) +
                 NativePlaceSkills.build(true, AndroidPlaces(app)) { System.currentTimeMillis() } +
@@ -109,6 +110,7 @@ object NativeAgent {
                         "تليفون" to NativePhoneSkills.ids(true, AndroidPhone(app)),
                         "نظام" to NativeSystemSkills.ids(true, AndroidSystem(app)),
                         "نطق" to NativeSpeechSkills.ids(true, AndroidVoice(app)),
+                        "سرعة" to NativeSpeechRateSkills.ids(true, AndroidSpeechRate(app)),
                         "تذكير" to NativeReminderSkills.ids(true, AndroidReminders(app)),
                         "ملخص" to NativeSummarySkills.ids(true, store, AndroidReminders(app)),
                         "مكان" to NativePlaceSkills.ids(true, AndroidPlaces(app)),

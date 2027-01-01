@@ -84,7 +84,10 @@ class NativeMemorySkillsTest {
     fun everyWordMustMatch() {
         val s = Mem()
         s.insert("notes", mapOf("ts" to now, "text" to "قهوة سادة"))
-        assertTrue(!run(s, "recall", mapOf("query" to "قهوة شاي")).first)
+        val (ok, text) = run(s, "recall", mapOf("query" to "قهوة شاي"))
+        /* مفيش تطابق كامل = مفيش نتيجة، والإجابة نفسها نجاح. */
+        assertTrue(ok)
+        assertTrue(text.contains("مفيش حاجة متسجّلة"))
     }
 
     @Test
@@ -97,7 +100,8 @@ class NativeMemorySkillsTest {
     fun noHitSaysThereIsNoRecordInsteadOfGuessing() {
         val s = Mem()
         val (ok, text) = run(s, "recall", mapOf("query" to "حاجة-مش-موجودة"))
-        assertTrue(!ok)
+        /* مفيش نتيجة = إجابة، مش فشل. */
+        assertTrue(ok)
         assertTrue(text.contains("مفيش حاجة متسجّلة"))
     }
 

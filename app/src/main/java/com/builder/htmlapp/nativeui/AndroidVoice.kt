@@ -81,6 +81,9 @@ class AndroidVoice(private val ctx: Context) : NativeSpeechSkills.Voice {
             }
         })
 
+        /* السرعة المحفوظة بتتطبّق قبل النطق: «سرّع صوتك» يفضل شغال في الكلام اللي بعده. */
+        try { t.setSpeechRate(AndroidSpeechRate.stored(ctx)) } catch (e: Throwable) { }
+
         val queued = try {
             val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 TextToSpeech.QUEUE_FLUSH

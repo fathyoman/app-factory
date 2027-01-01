@@ -75,8 +75,10 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
      */
     fun startWith(goal: String, generate: (String) -> String): String {
         if (running) return "فيه مهمة شغالة بالفعل — استنى لما تخلص."
-        running = true
+        /* الترتيب مقصود: بنصفّر علم الوقف **قبل** ما نعلن إن المهمة شغالة، عشان «وقّف» اللي
+           بييجي في أول ثانية ما يتصفّرش تحتها. */
         stopRequested = false
+        running = true
         val host = AndroidHost(screen())
         worker.execute {
             val outcome = try {

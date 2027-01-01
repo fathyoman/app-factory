@@ -66,9 +66,24 @@ class AndroidReminders(private val ctx: Context) : NativeReminderSkills.Reminder
         }
     }
 
-    override fun format(dueAt: Long): String = try {
-        SimpleDateFormat("HH:mm", Locale("ar")).format(Date(dueAt))
-    } catch (t: Throwable) {
-        dueAt.toString()
+    /** الوقت **بيومه**: «النهاردة ٢٢:٣٠» أو «الأحد ٣ يناير ٢٢:٣٠» — مش ساعة لوحدها. */
+    override fun format(dueAt: Long): String {
+        return try {
+            val cal = java.util.Calendar.getInstance()
+            val now = cal.timeInMillis
+            val sameDay = try {
+                val a = java.util.Calendar.getInstance().apply { timeInMillis = now }
+                val b = java.util.Calendar.getInstance().apply { timeInMillis = dueAt }
+                a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
+                    a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
+            } catch (t: Throwable) {
+                false
+            }
+            val time = SimpleDateFormat("HH:mm", Locale("ar")).format(Date(dueAt))
+            if (sameDay) "النهاردة " + time
+            else SimpleDateFormat("EEEE d MMMM HH:mm", Locale("ar")).format(Date(dueAt))
+        } catch (t: Throwable) {
+            dueAt.toString()
+        }
     }
 }
