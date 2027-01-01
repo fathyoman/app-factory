@@ -40,6 +40,8 @@ class SettingsScreen(
     private var last: NativeModels.Snapshot? = null
     /** السكرول بيترجع لفوق أول رسمة بس: التحديث كل ثانية مش المفروض يزحّط اللي بيقرا. */
     private var scrolledOnce = false
+    /** سطر الحالة لكل تير، عشان التنزيل يحدّث كلمة واحدة بدل ما يعيد بناء الشاشة كلها كل ثانية. */
+    private val stateViews = HashMap<String, TextView>()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -95,7 +97,20 @@ class SettingsScreen(
             return
         }
         if (snap == last) return
+        val before = last
         last = snap
+        /* نفس الصفوف بنفس الشكل؟ بيتغيّر سطر الحالة بس: إعادة بناء الشاشة كل ثانية عشان نسبة
+           نزلت ١٪ بتخلي اللمس يتوه. */
+        if (before != null && sameShape(before, snap)) {
+            for (row in snap.rows) {
+                stateViews[row.tier]?.let { v ->
+                    v.text = row.stateText
+                    v.setTextColor(if (row.ready) GOOD else NOTE)
+                }
+            }
+            return
+        }
+        stateViews.clear()
         list.removeAllViews()
 
         val running = if (snap.runningTier.isBlank()) "مفيش" else snap.runningTier
@@ -174,6 +189,7 @@ class SettingsScreen(
         state.setTextColor(if (row.ready) GOOD else NOTE)
         state.textSize = 12f
         card.addView(state)
+        stateViews[row.tier] = state
 
         val actions = LinearLayout(act)
         actions.orientation = LinearLayout.HORIZONTAL
@@ -204,6 +220,20 @@ class SettingsScreen(
         )
         card.addView(actions)
         return card
+    }
+
+    /** نفس التيرز ونفس الأعلام: اللي اتغيّر هو الكلام مش الشكل. */
+    private fun sameShape(a: NativeModels.Snapshot, b: NativeModels.Snapshot): Boolean {
+        if (a.rows.size != b.rows.size) return false
+        if (a.engine != b.engine || a.runningTier != b.runningTier || a.anyDownloading != b.anyDownloading) return false
+        for (i in a.rows.indices) {
+            val x = a.rows[i]
+            val y = b.rows[i]
+            if (x.tier != y.tier || x.ready != y.ready || x.downloading != y.downloading ||
+                x.chosen != y.chosen || x.running != y.running
+            ) return false
+        }
+        return true
     }
 
     private fun header(text: String): View {
