@@ -77,6 +77,9 @@ class NativeVoice(private val ctx: Context) {
     }
 
     fun shutdown() {
+        /* الـsink عام على مستوى التطبيق: لو الشاشة ماتت وهو ماسكها، أول تفريغ جاي بيروح لشاشة
+           ميتة. الفك هنا مش في attach(null) بس، لأن destroy بينادي shutdown مباشرة. */
+        attach(null)
         stopSpeaking()
         try { speaker?.shutdown() } catch (_: Throwable) {}
         speaker = null

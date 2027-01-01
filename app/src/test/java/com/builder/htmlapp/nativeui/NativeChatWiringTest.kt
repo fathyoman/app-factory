@@ -45,6 +45,17 @@ class NativeChatWiringTest {
         assertTrue("back from another screen must land on the chat", shell.contains("showChat()"))
     }
 
+    /** sink السمع عام: لازم يتفكّ لما الشاشة تموت، مش بس لما تتخبى. */
+    @Test
+    fun shutdownDetachesTheAsrSink() {
+        val voice = read("app/src/main/java/com/builder/htmlapp/nativeui/NativeVoice.kt")
+        val shut = voice.substring(voice.indexOf("fun shutdown()"))
+        assertTrue(
+            "shutdown must detach the ASR sink before it dies with the screen",
+            shut.substring(0, shut.indexOf("}") + 1).contains("attach(null)")
+        )
+    }
+
     @Test
     fun theShellIsDeclaredAndHostsTheScreens() {
         val manifest = read("app/src/main/AndroidManifest.xml")
