@@ -88,4 +88,29 @@ class NativeThinkSkillsTest {
         val (_, text) = NativeThinkSkills.weekly(store, now, 7)
         assertTrue(text.contains("وقت مسجل: 0 دقيقة"))
     }
+
+    /* الأداتين بيتنادوا من نفس المكان اللي الموديل بينادي منه — مش الدالة الداخلية بس. */
+    @Test
+    fun theDecisionMatrixToolItselfRanksAndRefusesBadInput() {
+        val tools = NativeThinkSkills.build(true, Mem()) { now }
+        val matrix = tools.first { it.id == "decision_matrix" }
+        val (ok, text) = matrix.execute(mapOf("options" to "سريع:9,3\nرخيص:4,9", "weights" to "0.6,0.4"))
+        assertTrue(ok)
+        assertTrue(text.contains("سريع"))
+        assertTrue(!matrix.execute(mapOf("options" to "أ:1,2", "weights" to "0.5")).first)
+    }
+
+    @Test
+    fun theWeeklyReportToolItselfCountsFromTheStore() {
+        val store = Mem()
+        /* التقرير بيعدّ المهام والوقت والورد والحفظ — فبندخل الصفوف اللي بيعدّها فعلًا. */
+        store.insert("tasks", mapOf("title" to "مهمة", "priority" to 2L, "due" to "", "done" to 1L, "created_ts" to 0L, "done_ts" to 0L))
+        store.insert("time_log", mapOf("ts" to now, "day" to "2027-01-01", "activity" to "شغل", "minutes" to 45L))
+        val tools = NativeThinkSkills.build(true, store) { now }
+        val weekly = tools.first { it.id == "weekly_report" }
+        val (ok, text) = weekly.execute(mapOf("days" to "7"))
+        assertTrue(ok)
+        assertTrue(text.contains("خلصت 1"))
+        assertTrue(text.contains("45"))
+    }
 }
