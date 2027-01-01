@@ -26,6 +26,7 @@ class NativeShellActivity : Activity() {
     interface Host {
         fun openChat()
         fun openSettings()
+        fun openStatus()
         fun leaveToWeb()
     }
 
@@ -47,14 +48,17 @@ class NativeShellActivity : Activity() {
     private lateinit var titleView: TextView
     private lateinit var chatBtn: Button
     private lateinit var settingsBtn: Button
+    private lateinit var statusBtn: Button
     private var chat: ChatScreen? = null
     private var settings: SettingsScreen? = null
+    private var status: StatusScreen? = null
     private var current: Screen? = null
     private var resumed = false
 
     private val host = object : Host {
         override fun openChat() = showChat()
         override fun openSettings() = showSettings()
+        override fun openStatus() = showStatus()
         override fun leaveToWeb() {
             /* للصفحة القديمة صراحةً: المفتاح مايتغيّرش، والصفحة بتفتح بغض النظر عنه. */
             try {
@@ -95,6 +99,12 @@ class NativeShellActivity : Activity() {
         settingsBtn.setOnClickListener { showSettings() }
         header.addView(settingsBtn)
 
+        statusBtn = Button(this)
+        statusBtn.text = "الحالة"
+        statusBtn.textSize = 12f
+        statusBtn.setOnClickListener { showStatus() }
+        header.addView(statusBtn)
+
         val old = Button(this)
         old.text = "الواجهة القديمة"
         old.textSize = 11f
@@ -123,8 +133,10 @@ class NativeShellActivity : Activity() {
     override fun onDestroy() {
         chat?.destroy()
         settings?.destroy()
+        status?.destroy()
         chat = null
         settings = null
+        status = null
         current = null
         super.onDestroy()
     }
@@ -144,6 +156,11 @@ class NativeShellActivity : Activity() {
         show(s, settingsBtn)
     }
 
+    private fun showStatus() {
+        val s = status ?: StatusScreen(this, host).also { status = it }
+        show(s, statusBtn)
+    }
+
     private fun show(next: Screen, active: Button) {
         if (current === next) {
             active.isEnabled = false
@@ -156,6 +173,7 @@ class NativeShellActivity : Activity() {
         titleView.text = next.title
         chatBtn.isEnabled = next !== chat
         settingsBtn.isEnabled = next !== settings
+        statusBtn.isEnabled = next !== status
         if (resumed) next.resume()
     }
 
