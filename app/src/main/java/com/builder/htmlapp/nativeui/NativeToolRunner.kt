@@ -73,10 +73,37 @@ object NativeToolRunner {
                 NativeTool.DAY_DIGEST -> dayDigest(app)
                 NativeTool.STORAGE_SCAN -> storageScan(app)
                 NativeTool.LIST_APPS -> listApps(app)
+                NativeTool.INSTALL_PACK -> installPack(app, said)
             }
         } catch (t: Throwable) {
             Answer("مقدرتش أقرا دي: " + (t.message ?: t.javaClass.simpleName), false)
         }
+    }
+
+    /**
+     * «نزّل مهارة أوراد»: الاسم من الكلام، والحزمة من السجل، والتنزيل من [PackStore].
+     *
+     * لو الاسم مش واضح أو فيه أكتر من حزمة مطابقة، الرد بيقول الكلام ده بدل ما ينزّل حاجة
+     * بالغلط. ولو الحزمة مش منشورة، السبب بيتقال زي ما هو.
+     */
+    private fun installPack(app: android.content.Context, said: String): Answer {
+        val want = NativeIntent.installRequest(said) ?: return Answer("مش فاهم أنزّل إيه.", false)
+        val packs = com.builder.htmlapp.pkg.PackStore
+        val known = packs.items(packs.registryJson(app), emptySet())
+        if (known.isEmpty()) return Answer("مفيش حزم في السجل لسه.", false)
+        if (want.isBlank()) {
+            return Answer("أنزّل أنهي حزمة؟ المتاح: " + known.joinToString("، ") { it.titleAr }, false)
+        }
+        val hits = known.filter { NativeIntent.norm(it.titleAr).contains(want) || it.id.contains(want) }
+        if (hits.isEmpty()) {
+            return Answer("مفيش حزمة اسمها «" + want + "». المتاح: " + known.joinToString("، ") { it.titleAr }, false)
+        }
+        if (hits.size > 1) {
+            return Answer("فيه أكتر من حزمة بالاسم ده: " + hits.joinToString("، ") { it.titleAr } + " — حدّد أنهي واحدة.", false)
+        }
+        val one = hits.first()
+        val outcome = packs.installNow(app, one.id)
+        return Answer(outcome.text, outcome.ok)
     }
 
     private fun arg(args: Map<String, String>, key: String): String = args[key]?.trim().orEmpty()

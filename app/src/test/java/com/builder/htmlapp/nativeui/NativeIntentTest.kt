@@ -72,4 +72,32 @@ class NativeIntentTest {
     fun arabicDigitsAreNotLetters() {
         assertEquals(NativeTool.TIME, NativeIntent.match("الساعة ١٢ كام"))
     }
+
+    @Test
+    fun askingToDownloadAPackIsAnInstallCommand() {
+        assertEquals(NativeTool.INSTALL_PACK, NativeIntent.match("نزّل مهارة أوراد"))
+        assertEquals(NativeTool.INSTALL_PACK, NativeIntent.match("نزللي حزمة الأوراد"))
+        assertEquals(NativeTool.INSTALL_PACK, NativeIntent.match("حمّل الثيم الجديد"))
+        /* طلب تنزيل من غير اسم: بيتحسب أمر، والرد بيسأل عن الاسم. */
+        assertEquals(NativeTool.INSTALL_PACK, NativeIntent.match("نزّل مهارة"))
+        assertEquals("", NativeIntent.installRequest("نزّل مهارة"))
+    }
+
+    @Test
+    fun thePackNameIsWhatTheUserSaid() {
+        assertEquals("اوراد", NativeIntent.installRequest("نزّل مهارة أوراد"))
+        assertEquals("اوراد", NativeIntent.installRequest("نزّل الحزمة بتاعة الأوراد"))
+        assertEquals("ليل مداري", NativeIntent.installRequest("نزّل ثيم ليل مداري"))
+        assertEquals("اوراد", NativeIntent.installRequest("نزّل مهارة الأوراد من دلوقتي"))
+    }
+
+    @Test
+    fun downloadingSomethingElseIsNotAPackCommand() {
+        /* فعل بلا كلمة حزمة، أو كلمة حزمة بلا فعل: الاتنين محادثة عادية. */
+        assertNull(NativeIntent.match("حمّل الصفحة"))
+        assertNull(NativeIntent.match("عايز أتعلم مهارة جديدة"))
+        assertNull(NativeIntent.installRequest("حمّل الصفحة"))
+        assertNull(NativeIntent.installRequest("عايز أتعلم مهارة جديدة"))
+        assertNull(NativeIntent.installRequest(""))
+    }
 }

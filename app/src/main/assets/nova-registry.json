@@ -11,12 +11,12 @@
     "pins": "registry/button-ids.json"
   },
   "counts": {
-    "entries": 693,
+    "entries": 694,
     "byKind": {
       "screen": 24,
       "button": 204,
       "row": 23,
-      "tool": 118,
+      "tool": 119,
       "bridge": 19,
       "setting": 134,
       "permission": 30,
@@ -30,12 +30,12 @@
     },
     "bySurface": {
       "page": 470,
-      "native": 119,
+      "native": 120,
       "repo": 2,
       "skill": 102
     },
     "broken": 0,
-    "withTest": 308,
+    "withTest": 309,
     "withoutTest": 385,
     "duplicateIds": 0,
     "stalePins": 0,
@@ -9796,6 +9796,22 @@
       "state": "on",
       "version": 1,
       "test_refs": []
+    },
+    {
+      "id": "tool.native.install_pack",
+      "kind": "tool",
+      "surface": "native",
+      "title_ar": "INSTALL_PACK",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeIntent.kt",
+      "function": "حالة في NativeTool · بتنفّذها NativeToolRunner",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/PlainManifestTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/NativeIntentTest.kt"
+      ]
     },
     {
       "id": "theme.classic",
