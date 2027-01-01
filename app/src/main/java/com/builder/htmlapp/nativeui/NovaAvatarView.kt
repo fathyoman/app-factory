@@ -24,7 +24,7 @@ internal class NovaAvatarView(context: Context) : LinearLayout(context) {
     private val handler = Handler(Looper.getMainLooper())
     private var openFrame = false
     private var enlarged = false
-    private var current = State.IDLE
+    private var current: State? = null
     private val openBitmap = load("nova-avatar-open.webp")
     private val closedBitmap = load("nova-avatar-closed.webp")
     private val mouthTick = object : Runnable {
@@ -92,6 +92,8 @@ internal class NovaAvatarView(context: Context) : LinearLayout(context) {
     private fun load(name: String) = try {
         context.assets.open(name).use { BitmapFactory.decodeStream(it) }
     } catch (_: Throwable) { null }
+
+    fun dispose() { handler.removeCallbacks(mouthTick); current = null }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 }
