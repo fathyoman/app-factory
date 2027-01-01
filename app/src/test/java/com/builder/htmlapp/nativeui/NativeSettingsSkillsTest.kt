@@ -40,7 +40,7 @@ class NativeSettingsSkillsTest {
     fun theToolListIsOffWithoutAStore() {
         assertEquals(0, NativeSettingsSkills.build(true, null) { now }.size)
         assertEquals(0, NativeSettingsSkills.build(false, Mem()) { now }.size)
-        assertEquals(listOf("settings_get", "settings_set"), tools(Mem()).map { it.id })
+        assertEquals(listOf("settings_get", "settings_set", "set_setting"), tools(Mem()).map { it.id })
     }
 
     @Test
@@ -142,5 +142,17 @@ class NativeSettingsSkillsTest {
         assertTrue(!ok)
         assertTrue(text.contains("on أو off"))
         assertEquals(0, PendingActions.pending(now).size)
+    }
+
+    /* فا شاف «set_setting» في الصفحة، والأداة اسمها settings_set — الاسمين لازم يشتغلوا. */
+    @Test
+    fun setSettingIsTheSameToolUnderThePageName() {
+        val store = Mem()
+        val ids = NativeSettingsSkills.build(true, store) { 1L }.map { it.id }
+        assertTrue(ids.contains("settings_set"))
+        assertTrue(ids.contains("set_setting"))
+        val a = NativeSettingsSkills.build(true, store) { 1L }.first { it.id == "settings_set" }
+        val b = NativeSettingsSkills.build(true, store) { 1L }.first { it.id == "set_setting" }
+        assertEquals(a.description, b.description)
     }
 }

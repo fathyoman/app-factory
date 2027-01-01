@@ -33,7 +33,9 @@ object NativeSettingsSkills {
 
     fun build(enabled: Boolean, store: SettingsStore?, now: () -> Long): List<ToolSkill> {
         if (!enabled || store == null) return emptyList()
-        return listOf(getTool(store), setTool(store, now))
+        /* set_setting هو نفس settings_set بالاسم اللي في الصفحة: فا بيسأل بالاسم اللي شافه،
+           ولو مش موجود بيرد «مش موجودة» وهي موجودة. */
+        return listOf(getTool(store), setTool(store, now), setToolAlias(store, now))
     }
 
     private fun getTool(store: SettingsStore) = object : ToolSkill {
@@ -48,6 +50,14 @@ object NativeSettingsSkills {
             val lines = allowed.map { k -> k + ": " + (if (store.read(k) == true) "شغال" else "مقفول") }
             return true to lines.joinToString("\n")
         }
+    }
+
+    private fun setToolAlias(store: SettingsStore, now: () -> Long): ToolSkill = object : ToolSkill {
+        private val real = setTool(store, now)
+        override val id: String = "set_setting"
+        override val description: String get() = real.description
+        override fun risk(args: Map<String, String>): Risk = real.risk(args)
+        override fun execute(args: Map<String, String>): Pair<Boolean, String> = real.execute(args)
     }
 
     private fun setTool(store: SettingsStore, now: () -> Long) = object : ToolSkill {
