@@ -74,6 +74,8 @@ object NativeThinkSkills {
         return true to sb.toString()
     }
 
+    fun ids(enabled: Boolean, store: NovaStore): List<String> = build(enabled, store) { 0L }.map { it.id }
+
     fun build(enabled: Boolean, store: NovaStore, now: () -> Long): List<ToolSkill> {
         if (!enabled) return emptyList()
         return listOf(

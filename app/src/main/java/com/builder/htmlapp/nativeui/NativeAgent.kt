@@ -73,7 +73,17 @@ object NativeAgent {
                 NativeFileSkills.build(true, AndroidDownloads(app)) +
                 NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() } +
                 NativeDeviceSkills.build(true, AndroidUi(app)) +
-                NativeThinkSkills.build(true, store) { System.currentTimeMillis() }
+                NativeThinkSkills.build(true, store) { System.currentTimeMillis() } +
+                NativeSelfMap.build(true) {
+                    listOf(
+                        "قراءة" to NativeSkills.ids(),
+                        "مخزن" to NativeStoreSkills.ids(true, VerifiedWrite(store), store),
+                        "ملفات" to NativeFileSkills.build(true, AndroidDownloads(app)).map { it.id },
+                        "إعدادات" to NativeSettingsSkills.ids(true, PrefsSettingsStore(app)),
+                        "جهاز" to NativeDeviceSkills.ids(true, AndroidUi(app)),
+                        "تفكير" to NativeThinkSkills.ids(true, store)
+                    )
+                }
         }
     } catch (t: Throwable) {
         emptyList()

@@ -30,6 +30,8 @@ object NativeDeviceSkills {
         fun online(): Boolean?
     }
 
+    fun ids(enabled: Boolean, ui: Ui?): List<String> = build(enabled, ui).map { it.id }
+
     fun build(enabled: Boolean, ui: Ui?): List<ToolSkill> {
         if (!enabled || ui == null) return emptyList()
         return listOf(copyTool(ui), shareTool(ui), toastTool(ui), netTool(ui))
