@@ -74,6 +74,7 @@ object NativeAgent {
                 NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() } +
                 NativeDeviceSkills.build(true, AndroidUi(app)) +
                 NativeThinkSkills.build(true, store) { System.currentTimeMillis() } +
+                NativeScreenSkills.build(true, AndroidScreen()) { System.currentTimeMillis() } +
                 NativeSelfMap.build(true) {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
@@ -81,7 +82,8 @@ object NativeAgent {
                         "ملفات" to NativeFileSkills.build(true, AndroidDownloads(app)).map { it.id },
                         "إعدادات" to NativeSettingsSkills.ids(true, PrefsSettingsStore(app)),
                         "جهاز" to NativeDeviceSkills.ids(true, AndroidUi(app)),
-                        "تفكير" to NativeThinkSkills.ids(true, store)
+                        "تفكير" to NativeThinkSkills.ids(true, store),
+                        "شاشة" to NativeScreenSkills.ids(true, AndroidScreen())
                     )
                 }
         }

@@ -675,6 +675,27 @@ public class NovaAccessibilityService extends AccessibilityService {
         return hit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a) ? "ok" : "failed";
     }
 
+    /**
+     * بيقرا نص حقل بعد الكتابة فيه — عشان نوفا ماتقولش «كتبت» وهي مش متأكدة.
+     *
+     * قراءة بس، وبعد بوابة [CapturePolicy] وقايمة المستخدم. خانة السر بترجع "secret" من غير نص.
+     * بيرجّع null لو الحقل مش موجود أو مقدرتش أقراه — وساعتها الكتابة ماتعتبرش متأكدة.
+     */
+    public String readFieldText(String viewId) {
+        if (viewId == null || viewId.trim().isEmpty()) return null;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return null;
+        CharSequence p = root.getPackageName();
+        String pkg = p == null ? "" : p.toString();
+        if (!com.builder.htmlapp.engine.CapturePolicy.INSTANCE.allows(pkg, getPackageName())) return null;
+        AccessibilityNodeInfo hit = findEditableById(root, viewId.trim(), 0);
+        if (hit == null) return null;
+        if (hit.isPassword()) return "secret";
+        CharSequence t = null;
+        try { t = hit.getText(); } catch (Throwable ignored) { }
+        return t == null ? "" : t.toString();
+    }
+
     private AccessibilityNodeInfo findEditableById(AccessibilityNodeInfo node, String viewId, int depth) {
         if (node == null || depth > 40) return null;
         try {
