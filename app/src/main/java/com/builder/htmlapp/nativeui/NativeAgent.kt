@@ -60,6 +60,13 @@ object NativeAgent {
     }
 
     /**
+     * توليد للمهمة على الشاشة: نفس المولّد اللي الشات بيستخدمه، بيتنادى من خيط المهمة.
+     * الفشل بيرجع استثناء، والحلقة بتحوّله لوقوف بالتقرير — مش رد بيدّعي إنه كمل.
+     */
+    fun generateForScreenTask(app: android.content.Context, prompt: String): String =
+        generateFor(app.applicationContext, prompt)
+
+    /**
      * أدوات المخزن (ملاحظات/مهام/روتين). بتترجع فاضية لو المفتاح مقفول أو لو القاعدة ما فتحتش —
      * الفشل هنا بيرجّع أدوات قراءة بس، مش رد بيدّعي إنه حفظ.
      */
@@ -75,15 +82,21 @@ object NativeAgent {
                 NativeDeviceSkills.build(true, AndroidUi(app)) +
                 NativeThinkSkills.build(true, store) { System.currentTimeMillis() } +
                 NativeScreenSkills.build(true, AndroidScreen()) { System.currentTimeMillis() } +
+                NativeTaskSkills.build(true, ScreenTaskRunner) { System.currentTimeMillis() } +
+                NativePhoneSkills.build(true, AndroidPhone(app)) { System.currentTimeMillis() } +
+                NativeSystemSkills.build(true, AndroidSystem(app)) { System.currentTimeMillis() } +
                 NativeSelfMap.build(true) {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
                         "مخزن" to NativeStoreSkills.ids(true, VerifiedWrite(store), store),
-                        "ملفات" to NativeFileSkills.build(true, AndroidDownloads(app)).map { it.id },
+                        "ملفات" to NativeFileSkills.ids(true, AndroidDownloads(app)),
                         "إعدادات" to NativeSettingsSkills.ids(true, PrefsSettingsStore(app)),
                         "جهاز" to NativeDeviceSkills.ids(true, AndroidUi(app)),
                         "تفكير" to NativeThinkSkills.ids(true, store),
-                        "شاشة" to NativeScreenSkills.ids(true, AndroidScreen())
+                        "شاشة" to NativeScreenSkills.ids(true, AndroidScreen()),
+                        "مهمة" to NativeTaskSkills.ids(true, ScreenTaskRunner),
+                        "تليفون" to NativePhoneSkills.ids(true, AndroidPhone(app)),
+                        "نظام" to NativeSystemSkills.ids(true, AndroidSystem(app))
                     )
                 }
         }

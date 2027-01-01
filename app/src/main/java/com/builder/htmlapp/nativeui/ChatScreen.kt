@@ -57,6 +57,16 @@ class ChatScreen(
         view = build()
         restoreHistory()
         refreshStatus()
+        /* تقرير المهمة على الشاشة بيوصل هنا: الحلقة بتشتغل في الخلفية، والتقرير بيتحط في الشات. */
+        ScreenTaskRunner.attach(act)
+        ScreenTaskRunner.onReport = { text ->
+            act.runOnUiThread {
+                try {
+                    addBubble(text, mine = false)
+                    save(session.addNova(text))
+                } catch (t: Throwable) { }
+            }
+        }
     }
 
     /* ---------- دورة الحياة ---------- */
@@ -73,6 +83,7 @@ class ChatScreen(
     }
 
     override fun destroy() {
+        ScreenTaskRunner.onReport = null
         NativeBrain.stop(act)
         voice.shutdown()
         try { store?.close() } catch (_: Throwable) {}

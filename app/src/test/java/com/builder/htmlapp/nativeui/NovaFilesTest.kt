@@ -125,6 +125,7 @@ class NovaFilesTest {
     fun theFileToolIsOffWhenItsSinkIsMissing() {
         assertEquals(0, NativeFileSkills.build(true, null).size)
         assertEquals(0, NativeFileSkills.build(false, FakeSink()).size)
-        assertEquals(1, NativeFileSkills.build(true, FakeSink()).size)
+        /* أداتين دلوقت: create_file وread_file. */
+        assertEquals(2, NativeFileSkills.build(true, FakeSink()).size)
     }
 }
