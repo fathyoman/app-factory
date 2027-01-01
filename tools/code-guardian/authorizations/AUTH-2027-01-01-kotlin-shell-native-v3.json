@@ -1,0 +1,20 @@
+{
+  "id": "AUTH-2027-01-01-kotlin-shell-native-v3",
+  "surfaces": [
+    "auth-config",
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/AndroidManifest.xml",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "app/src/main/AndroidManifest.xml": "99336a3026d597dedc610dc60275be1b8e33bd56ebb7c1f0ce664473c1e1ff9b",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "479ebffd091ee0e7f9ccdea392e31e0405280919dffd0886a2938a054e53e119"
+  },
+  "approved_by": "إذن المالك في قناته، ١ يناير ٢٠٢٧: `330195469` (٩:١٢:٢٥ ص) «متعملش حاجة غير ان نوفا كلها تبق كوتلن الاول»، `330195845` (٩:١٢:٢٩ ص) «ده الاهم»، `330196274` (٩:١٢:٣٥ ص) «كلها كوتلن». دي موافقة على اتجاه «نوفا كلها كوتلن» اللي بيقتضي تسجيل نشاط الشل الأصلي في المانيفست وفحص المفتاح قبل الـWebView — مش توقيع على كوميت، ومش إذن بشيل الصفحة.",
+  "approved_at": "2027-01-01T09:35:00+02:00",
+  "expires_at": "2027-01-07T23:59:59+02:00",
+  "reason": "تسجيل نشاط الشل الأصلي (`.nativeui.NativeShellActivity`) في المانيفست بـ`launchMode=singleTop` و`configChanges=orientation|screenSize|keyboardHidden|uiMode`، والـalias بتاع الأيقونة الجديدة (`.nativeui.NewUiAlias` بـMAIN/LAUNCHER، هدفه NativeShellActivity)، وفحص المفتاح قبل الـWebView في `MainActivity` (٢١ سطر: لو المفتاح مفتوح أو الطلب فيه `native_chat` بيفتح الشل الأصلي مع نقل الـintent كامل عشان الشير وquicktalk ما يضيعوش، و`force_web` بيرجّع للصفحة). **حد معروف:** الـalias معلن `android:exported=\"true\"` زي `MainActivity` بالظبط — ده مدخل مقصود من الدرج، والمفتاح نفسه بيفضل مقفول في التخزين، فالسلوك الافتراضي لسه الصفحة. **حدود الإذن:** الملفين دول، وللتغيير الموجود في الفرع ده بس — مش تفويض عام على الملفات المحمية، ومش إذن بشيل الصفحة. لو التغيير اتوسّع بعدين، إذن جديد."
+}

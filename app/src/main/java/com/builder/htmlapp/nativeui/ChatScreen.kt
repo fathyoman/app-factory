@@ -1,0 +1,438 @@
+package com.builder.htmlapp.nativeui
+
+import android.app.Activity
+import android.graphics.Typeface
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import com.builder.htmlapp.engine.Persona
+import com.builder.htmlapp.engine.SelfImage
+import com.builder.htmlapp.localbrain.EngineChoice
+import com.builder.htmlapp.localbrain.EngineKind
+import com.builder.htmlapp.localbrain.SqliteMemoryStore
+import com.builder.htmlapp.localbrain.StoredMessage
+
+/**
+ * شاشة الشات الأصلية.
+ *
+ * بتقرا وبتكتب في نفس ذاكرة الموبايل، وبترد من نفس الموديل اللي على الموبايل عن طريق
+ * [NativeBrain]، والشخصية من نفس `assets/persona.json` — مفيش برومبت جديد هنا.
+ *
+ * الصوت من [NativeVoice]: ميك بموديل السمع اللي على الموبايل، ونطق بمحرك أندرويد.
+ */
+class ChatScreen(
+    private val act: Activity,
+    private val host: NativeShellActivity.Host
+) : NativeShellActivity.Screen, NativeVoice.Listener {
+
+    override val title: String get() = "نوفا"
+    override val view: View
+
+    private lateinit var session: NativeChatSession
+    private lateinit var voice: NativeVoice
+    private var store: SqliteMemoryStore? = null
+    private lateinit var list: LinearLayout
+    private lateinit var scroller: ScrollView
+    private lateinit var input: EditText
+    private lateinit var sendBtn: Button
+    private lateinit var micBtn: Button
+    private lateinit var statusLine: TextView
+    private var bubble: TextView? = null
+    private val pending = StringBuilder()
+    private var lastPaint = 0L
+
+    init {
+        voice = NativeVoice(act)
+        session = NativeChatSession(safePersona())
+        store = try { SqliteMemoryStore(act) } catch (_: Throwable) { null }
+        view = build()
+        restoreHistory()
+        refreshStatus()
+    }
+
+    /* ---------- دورة الحياة ---------- */
+
+    override fun resume() {
+        voice.attach(this)
+    }
+
+    override fun pause() {
+        voice.attach(null)
+        if (voice.isRecording()) voice.cancel()
+        voice.stopSpeaking()
+    }
+
+    override fun destroy() {
+        NativeBrain.stop(act)
+        voice.shutdown()
+        try { store?.close() } catch (_: Throwable) {}
+        store = null
+    }
+
+    override fun onPermissionResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean {
+        if (requestCode != MIC_PERMISSION) return false
+        val granted = grantResults.isNotEmpty() &&
+            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) voice.start() else toast("من غير إذن المايك مفيش كلام.")
+        return true
+    }
+
+    /**
+     * الشخصية + صورة نوفا عن نفسها، من نفس المصدرين اللي الصفحة بتقرا منهم. البرومبت الفقير
+     * بيخلّي الشات الأصلي أضعف من الصفحة، وده مش مقبول كمرحلة.
+     */
+    private fun safePersona(): String {
+        val persona = try { Persona.block() } catch (_: Throwable) { "" }
+        val self = try { SelfImage.text(act) } catch (_: Throwable) { "" }
+        return NativePrompt.compose(persona, self)
+    }
+
+    /** اللي جه من برّه: نص مشارك بيتحط في الخانة، وquicktalk بيفتح المايك. */
+    fun applyIncoming(sharedText: String?, talk: Boolean) {
+        if (!sharedText.isNullOrBlank()) {
+            input.setText(sharedText)
+            input.setSelection(input.text.length)
+        }
+        if (talk) onMic()
+    }
+
+    /** محادثة جديدة: الذاكرة المحفوظة بتتمسح، والشاشة بترجع فاضية. */
+    fun reset() {
+        if (!session.canReset()) {
+            addBubble("استنى الرد اللي شغال يخلص، وبعدها امسح.", mine = false, failed = true)
+            return
+        }
+        try { store?.clear(CONV) } catch (_: Throwable) {}
+        session.seed(emptyList())
+        list.removeAllViews()
+        addBubble("محادثة جديدة.", mine = false)
+    }
+
+    /* ---------- الشكل ---------- */
+
+    private fun build(): View {
+        val root = LinearLayout(act)
+        root.orientation = LinearLayout.VERTICAL
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+
+        statusLine = TextView(act)
+        statusLine.setTextColor(MUTED)
+        statusLine.textSize = 11f
+        statusLine.setPadding(dp(12), dp(4), dp(12), 0)
+        root.addView(statusLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        scroller = ScrollView(act)
+        list = LinearLayout(act)
+        list.orientation = LinearLayout.VERTICAL
+        list.setPadding(dp(10), dp(4), dp(10), dp(10))
+        scroller.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val bar = LinearLayout(act)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setPadding(dp(8), dp(8), dp(8), dp(8))
+
+        input = EditText(act)
+        input.hint = "اكتب لنوفا…"
+        input.setTextColor(TXT)
+        input.setHintTextColor(MUTED)
+        input.setBackgroundColor(CARD)
+        input.maxLines = 4
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        input.setPadding(dp(10), dp(8), dp(10), dp(8))
+        bar.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        micBtn = Button(act)
+        micBtn.text = "🎤"
+        micBtn.textSize = 18f
+        micBtn.setOnClickListener { onMic() }
+        bar.addView(micBtn)
+
+        sendBtn = Button(act)
+        sendBtn.text = "ابعت"
+        sendBtn.setOnClickListener { onSendOrStop() }
+        bar.addView(sendBtn)
+        root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return root
+    }
+
+    private fun dp(v: Int): Int = Math.round(v * act.resources.displayMetrics.density)
+
+    private fun refreshStatus() {
+        val kind = try { EngineChoice.get(act.applicationContext) } catch (_: Throwable) { EngineKind.GGUF }
+        val engine = if (kind == EngineKind.LITERTLM) "LiteRT-LM" else "llama.cpp"
+        statusLine.text = "المحرك: $engine"
+    }
+
+    /* ---------- التاريخ ---------- */
+
+    private fun restoreHistory() {
+        val rows: List<StoredMessage> = try {
+            store?.last(CONV, 20) ?: emptyList()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        if (rows.isEmpty()) {
+            addBubble(
+                "دي شاشة الشات الأصلية. اكتب وابعت، والرد بييجي من الموديل اللي على الموبايل. " +
+                    "لو مفيش موديل منزّل، الشاشة هتقول كده بدل ما تسكت.",
+                mine = false,
+                failed = false
+            )
+            return
+        }
+        val seeded = ArrayList<ChatLine>()
+        for (r in rows) {
+            val role = if (r.role == NativeChatSession.USER) NativeChatSession.USER else NativeChatSession.NOVA
+            seeded.add(ChatLine(role, r.content, r.ts))
+        }
+        session.seed(seeded)
+        for (l in seeded) addBubble(l.text, mine = l.role == NativeChatSession.USER)
+        scrollBottom()
+    }
+
+    /* ---------- الصوت ---------- */
+
+    private fun onMic() {
+        if (voice.isRecording()) {
+            voice.stop()
+            return
+        }
+        if (act.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            act.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MIC_PERMISSION)
+            return
+        }
+        voice.start()
+    }
+
+    override fun onTranscript(text: String) {
+        act.runOnUiThread {
+            input.setText(text)
+            if (!session.busy) onSendOrStop()
+        }
+    }
+
+    override fun onProblem(note: String, canOfferGoogle: Boolean) {
+        act.runOnUiThread {
+            val tail = if (canOfferGoogle) " تقدر تكتب بدل الكلام." else ""
+            addBubble(note + tail, mine = false, failed = true)
+        }
+    }
+
+    override fun onListening(on: Boolean) {
+        act.runOnUiThread { micBtn.text = if (on) "⏹" else "🎤" }
+    }
+
+    /* ---------- الإرسال ---------- */
+
+    private fun onSendOrStop() {
+        if (session.busy) {
+            NativeBrain.stop(act)
+            return
+        }
+        val raw = input.text.toString()
+        val line = session.addUser(raw)
+        if (line == null) {
+            if (raw.trim().isNotEmpty()) toast("الرسالة طويلة أوي")
+            return
+        }
+        input.setText("")
+        addBubble(line.text, mine = true)
+        save(line)
+        if (!session.beginTurn()) return
+        /* أداة قراءة واضحة بتتنفّذ الأول، والرد بيتبني على نتيجتها — مش على كلام الموديل عنها.
+           الطلب اللي مش أداة بيمشي زي ما هو، بالرد المتدفّق. */
+        val tool = NativeIntent.match(line.text)
+        if (tool != null) {
+            startTool(tool, line.text)
+        } else if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) {
+            startAgent(line.text)
+        } else {
+            startReply()
+        }
+    }
+
+    /**
+     * مسار الموديل-بيختار-أداة: مش متدفّق بقصد (الحلقة بتسأل الموديل أكتر من مرة)، ومقفول
+     * افتراضيًا بمفتاحه.
+     */
+    private fun startAgent(said: String) {
+        val tv = addBubble("…", mine = false)
+        bubble = tv
+        setBusy(true)
+        NativeAgent.reply(act.applicationContext, session.system(), said) { answer ->
+            act.runOnUiThread {
+                if (bubble === tv) bubble = null
+                when (answer) {
+                    is NativeBrain.Answer.Ok -> {
+                        if (answer.text.isBlank()) {
+                            tv.text = "الرد رجع فاضي."
+                            tv.setTextColor(BAD)
+                            session.addNova(tv.text.toString(), failed = true)
+                        } else {
+                            tv.text = answer.text
+                            save(session.addNova(answer.text))
+                            speakIfEnabled(answer.text)
+                        }
+                    }
+                    is NativeBrain.Answer.Failed -> {
+                        val said2 = explain(answer.kind, answer.reason)
+                        tv.text = said2
+                        tv.setTextColor(BAD)
+                        session.addNova(said2, failed = true)
+                    }
+                }
+                session.endTurn()
+                setBusy(false)
+                scrollBottom()
+            }
+        }
+    }
+
+    private fun startTool(tool: NativeTool, said: String) {
+        val tv = addBubble("…", mine = false)
+        bubble = tv
+        setBusy(true)
+        NativeToolRunner.run(act.applicationContext, tool, said) { answer ->
+            act.runOnUiThread {
+                if (bubble === tv) bubble = null
+                tv.text = answer.text
+                if (!answer.ok) tv.setTextColor(BAD)
+                session.endTurn()
+                setBusy(false)
+                if (answer.ok) {
+                    save(session.addNova(answer.text))
+                    speakIfEnabled(answer.text)
+                } else {
+                    session.addNova(answer.text, failed = true)
+                }
+                scrollBottom()
+            }
+        }
+    }
+
+    private fun startReply() {
+        synchronized(pending) { pending.setLength(0) }
+        lastPaint = 0L
+        val tv = addBubble("…", mine = false)
+        bubble = tv
+        setBusy(true)
+        NativeBrain.ask(
+            act,
+            session.system(),
+            session.prompt(),
+            onChunk = { piece ->
+                synchronized(pending) { pending.append(piece) }
+                val now = System.currentTimeMillis()
+                if (now - lastPaint >= PAINT_MS) {
+                    lastPaint = now
+                    val shown = synchronized(pending) { pending.toString() }
+                    act.runOnUiThread { if (bubble === tv) tv.text = shown }
+                }
+            },
+            done = { answer -> act.runOnUiThread { finishReply(answer, tv) } }
+        )
+    }
+
+    private fun finishReply(answer: NativeBrain.Answer, tv: TextView) {
+        session.endTurn()
+        setBusy(false)
+        bubble = null
+        when (answer) {
+            is NativeBrain.Answer.Ok -> {
+                if (answer.text.isBlank()) {
+                    tv.text = "الرد رجع فاضي."
+                    tv.setTextColor(BAD)
+                } else {
+                    tv.text = answer.text
+                    save(session.addNova(answer.text))
+                    speakIfEnabled(answer.text)
+                }
+            }
+            is NativeBrain.Answer.Failed -> {
+                val said = explain(answer.kind, answer.reason)
+                tv.text = said
+                tv.setTextColor(BAD)
+                session.addNova(said, failed = true)
+            }
+        }
+        scrollBottom()
+    }
+
+    private fun explain(kind: String, reason: String): String = when (kind) {
+        "MODEL_FILE" -> "مفيش موديل منزّل. افتح «الإعدادات» ونزّل موديل، وبعدها ارجع هنا."
+        "OUT_OF_MEMORY" -> "الذاكرة مش كفاية للموديل ده. جرّب موديل أصغر من الإعدادات."
+        "STORAGE" -> "المساحة مش كفاية."
+        "BUSY" -> "فيه رد شغال بالفعل. استنى ثانية."
+        "ENGINE" -> if (reason.isBlank()) "المحرك مش جاهز." else reason
+        else -> if (reason.isBlank()) "مش قادر أرد دلوقتي." else reason
+    }
+
+    /**
+     * النطق في مكان واحد. المفتاح بيتقرا هنا بس: قبل كده كان مسار الأداة بينطق من غير ما يبص
+     * على «نوفا تنطق: لأ»، فالإعداد كان بيتحترم في مسار ومش في التاني.
+     */
+    private fun speakIfEnabled(text: String) {
+        if (NativeUiFlag.speakEnabled(act)) voice.speak(text)
+    }
+
+    private fun setBusy(on: Boolean) {
+        sendBtn.text = if (on) "وقّف" else "ابعت"
+        input.isEnabled = !on
+    }
+
+    /* ---------- الرسم والحفظ ---------- */
+
+    private fun addBubble(text: String, mine: Boolean, failed: Boolean = false): TextView {
+        val tv = TextView(act)
+        tv.text = text
+        tv.setTextColor(if (failed) BAD else TXT)
+        tv.textSize = 15f
+        tv.setTextIsSelectable(true)
+        tv.setPadding(dp(12), dp(10), dp(12), dp(10))
+        tv.setBackgroundColor(if (mine) MINE else CARD)
+        tv.maxWidth = (act.resources.displayMetrics.widthPixels - dp(48)).coerceAtLeast(dp(120))
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(6)
+        list.addView(tv, lp)
+        scrollBottom()
+        return tv
+    }
+
+    private fun save(line: ChatLine) {
+        val s = store ?: return
+        try {
+            val hash = Integer.toHexString((line.role + line.text + line.ts).hashCode())
+            s.insert(CONV, null, hash, line.role, line.text, line.ts)
+        } catch (_: Throwable) {}
+    }
+
+    private fun scrollBottom() {
+        scroller.post { scroller.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun toast(msg: String) {
+        Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private companion object {
+        const val CONV = NativeChatSession.CONV
+        const val PAINT_MS = 120L
+        const val MIC_PERMISSION = 71
+        val CARD = 0xFF1E1F20.toInt()
+        val MINE = 0xFF2A2B2D.toInt()
+        val TXT = 0xFFE3E3E3.toInt()
+        val MUTED = 0xFF9AA0A6.toInt()
+        val BAD = 0xFFFFB4AB.toInt()
+    }
+}
