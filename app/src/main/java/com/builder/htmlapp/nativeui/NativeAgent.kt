@@ -128,6 +128,21 @@ object NativeAgent {
         emptyList()
     }
 
+    /**
+     * تنفيذ أداة كوتلن بمعرّفها من بره الحلقة (مسار الأوامر المباشرة).
+     * بيرجّع (نجح؟، النص) زي الأداة نفسها؛ ومش بيدّعي حاجة: النص هو رد الأداة بالحرف.
+     */
+    fun runTool(ctx: android.content.Context, id: String, args: Map<String, String>): Pair<Boolean, String> {
+        val app = ctx.applicationContext
+        return try {
+            val skill = storeSkills(app).firstOrNull { it.id == id }
+                ?: return false to ("مفيش أداة اسمها «" + id + "» في النسخة دي.")
+            skill.execute(args)
+        } catch (t: Throwable) {
+            false to ("الأداة «" + id + "» وقعت: " + (t.message ?: t.javaClass.simpleName))
+        }
+    }
+
     fun reply(ctx: android.content.Context, system: String, said: String, done: (NativeBrain.Answer) -> Unit) {
         val app = ctx.applicationContext
         worker.execute {

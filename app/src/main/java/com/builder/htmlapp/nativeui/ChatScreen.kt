@@ -386,13 +386,34 @@ class ChatScreen(
         /* أداة قراءة واضحة بتتنفّذ الأول، والرد بيتبني على نتيجتها — مش على كلام الموديل عنها.
            الطلب اللي مش أداة بيمشي زي ما هو، بالرد المتدفّق. */
         val tool = NativeIntent.match(line.text)
+        /* أمر واضح لفعل («افتح واتساب» · «شغّل الفلاشة» · «فكرني بعد نص ساعة») بيروح للأداة
+           مباشرة — مش للموديل. لو الأداة عملت كارت، الكارت بيظهر وتحته «مستني موافقتك». */
+        val cmd = if (tool == null) NativeCommands.parse(line.text) else null
         if (tool != null) {
             startTool(tool, line.text)
+        } else if (cmd != null) {
+            startCommand(cmd)
         } else if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) {
             startAgent(line.text)
         } else {
             startReply()
         }
+    }
+
+    /** تنفيذ أمر مباشر على خيط خلفية (بعض الأدوات بتعمل شبكة أو ملفات). */
+    private fun startCommand(cmd: NativeCommands.Cmd) {
+        val tv = addBubble("…", mine = false)
+        setBusy(true)
+        Thread {
+            val (ok, text) = NativeAgent.runTool(act.applicationContext, cmd.id, cmd.args)
+            act.runOnUiThread {
+                setBusy(false)
+                tv.text = text
+                if (!ok) tv.setTextColor(BAD)
+                save(session.addNova(text, failed = !ok))
+                try { refreshCard() } catch (t: Throwable) { }
+            }
+        }.start()
     }
 
     /**
