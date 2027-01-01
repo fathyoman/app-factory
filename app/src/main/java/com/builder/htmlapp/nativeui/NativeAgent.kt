@@ -45,8 +45,8 @@ object NativeAgent {
         val app = act.applicationContext
         worker.execute {
             val answer = try {
-                val skills = NativeSkills.read { tool, query ->
-                    val a = NativeToolRunner.runBlocking(act, tool, if (query.isBlank()) said else query)
+                val skills = NativeSkills.read { tool, args ->
+                    val a = NativeToolRunner.runBlocking(act, tool, args, said)
                     a.ok to a.text
                 }
                 val loop = QwenToolLoop(

@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import com.builder.htmlapp.localbrain.AndroidProbes
 import com.builder.htmlapp.localbrain.BrainPins
+import com.builder.htmlapp.localbrain.GgufBrain
 import com.builder.htmlapp.localbrain.SqliteMemoryStore
 import java.util.Calendar
 import java.util.concurrent.Executors
@@ -27,13 +28,14 @@ object NativeToolRunner {
     }
 
     fun run(act: Activity, tool: NativeTool, said: String, done: (Answer) -> Unit) {
-        worker.execute { done(execute(act, tool, said)) }
+        worker.execute { done(execute(act, tool, emptyMap(), said)) }
     }
 
     /** نفس التنفيذ بس على الخيط اللي بيناديه: الحلقة بتاعت الأدوات بتشتغل في خيطها هي. */
-    fun runBlocking(act: Activity, tool: NativeTool, said: String): Answer = execute(act, tool, said)
+    fun runBlocking(act: Activity, tool: NativeTool, args: Map<String, String>, said: String): Answer =
+        execute(act, tool, args, said)
 
-    private fun execute(act: Activity, tool: NativeTool, said: String): Answer {
+    private fun execute(act: Activity, tool: NativeTool, args: Map<String, String>, said: String): Answer {
         val app = act.applicationContext
         return try {
             when (tool) {
@@ -49,11 +51,137 @@ object NativeToolRunner {
                     true
                 )
                 NativeTool.STATUS -> status(app)
-                NativeTool.MEMORY -> memory(app, said)
+                NativeTool.MEMORY -> memory(app, arg(args, "query").ifBlank { said })
+                NativeTool.CALC -> fromMath(ToolMath.calc(arg(args, "expr")))
+                NativeTool.STATS -> fromMath(ToolMath.stats(arg(args, "numbers")))
+                NativeTool.MONTE_CARLO -> {
+                    val lo = arg(args, "min").toDoubleOrNull()
+                    val mid = arg(args, "likely").toDoubleOrNull()
+                    val hi = arg(args, "max").toDoubleOrNull()
+                    if (lo == null || mid == null || hi == null) {
+                        Answer("محتاج تلات أرقام: min و likely و max.", false)
+                    } else {
+                        fromMath(ToolMath.monteCarlo(lo, mid, hi))
+                    }
+                }
+                NativeTool.REDACT -> fromText(ToolText.redact(arg(args, "text").ifBlank { said }))
+                NativeTool.SECRET_SCAN -> fromText(ToolText.secretScan(arg(args, "text").ifBlank { said }))
+                NativeTool.COMPARE -> fromText(ToolText.compare(arg(args, "a"), arg(args, "b")))
+                NativeTool.LINK_CHECK -> fromText(ToolText.linkCheck(arg(args, "url").ifBlank { said }))
+                NativeTool.DEVICE_INFO -> deviceInfo(app)
+                NativeTool.CAPABILITIES -> capabilities()
+                NativeTool.CHECK_ENGINE -> checkEngine(app)
+                NativeTool.DAY_DIGEST -> dayDigest(app)
+                NativeTool.STORAGE_SCAN -> storageScan(app)
+                NativeTool.LIST_APPS -> listApps(app)
             }
         } catch (t: Throwable) {
             Answer("مقدرتش أقرا دي: " + (t.message ?: t.javaClass.simpleName), false)
         }
+    }
+
+    private fun arg(args: Map<String, String>, key: String): String = args[key]?.trim().orEmpty()
+
+    private fun fromMath(o: ToolMath.Out): Answer = Answer(o.text, o.ok)
+
+    private fun fromText(o: ToolText.Out): Answer = Answer(o.text, o.ok)
+
+    /** اللي نوفا بتعمله فعلًا في الشات الأصلي — من القايمة المسموحة نفسها، مش من الذاكرة. */
+    private fun capabilities(): Answer {
+        val ids = NativeSkills.ids()
+        val sb = StringBuilder()
+        sb.append("الشات الأصلي بيعمل: كلام كتابة وصوت، حفظ المحادثة، وإعدادات وموديلات وحالة.\n")
+        sb.append("الأدوات اللي الموديل يقدر يطلبها دلوقتي (").append(ids.size).append("): ")
+        sb.append(ids.joinToString("، "))
+        sb.append("\n\nلسه مش في الشات الأصلي: تحكم في التطبيقات، الشاشة، الشبكة، والملفات — دي في الواجهة القديمة.")
+        return Answer(sb.toString(), true)
+    }
+
+    private fun checkEngine(ctx: android.content.Context): Answer {
+        val s = try { NativeModels.snapshot(ctx) } catch (t: Throwable) {
+            return Answer("مقدرتش أقرا المحرك: " + (t.message ?: t.javaClass.simpleName), false)
+        }
+        val sb = StringBuilder()
+        sb.append("المحرك: ").append(if (s.engine.name == "LITERTLM") "LiteRT-LM" else "llama.cpp")
+        sb.append("\nالتير الشغال: ").append(if (s.runningTier.isBlank()) "مفيش" else s.runningTier)
+        sb.append("\nالرام الفاضية: ").append(s.freeRamText)
+        for (r in s.rows) {
+            sb.append("\n• ").append(r.label).append(" (").append(r.sizeText).append("): ").append(r.stateText)
+            if (r.running) sb.append(" — شغال")
+        }
+        return Answer(sb.toString(), true)
+    }
+
+    /** ملخص النهاردة من الشات الأصلي بس — والصفحة القديمة ليها ذاكرتها، وده بيقول كده. */
+    private fun dayDigest(ctx: android.content.Context): Answer {
+        val store = try { SqliteMemoryStore(ctx) } catch (_: Throwable) { null }
+            ?: return Answer("الذاكرة مش متاحة في النسخة دي.", false)
+        return try {
+            val cal = java.util.Calendar.getInstance()
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+            cal.set(java.util.Calendar.MINUTE, 0)
+            cal.set(java.util.Calendar.SECOND, 0)
+            cal.set(java.util.Calendar.MILLISECOND, 0)
+            val from = cal.timeInMillis
+            val rows = store.last(NativeChatSession.CONV, 400).filter { it.ts >= from }
+            if (rows.isEmpty()) {
+                Answer("مفيش كلام النهاردة في الشات الأصلي. (المحادثات اللي في الواجهة القديمة ليها ذاكرة تانية.)", true)
+            } else {
+                val sb = StringBuilder("النهاردة في الشات الأصلي:\n")
+                for (r in rows) {
+                    val who = if (r.role == NativeChatSession.USER) "إنت" else "أنا"
+                    sb.append("• ").append(who).append(": ").append(oneLine(r.content)).append("\n")
+                }
+                Answer(sb.toString().trimEnd(), true)
+            }
+        } catch (t: Throwable) {
+            Answer("مقدرتش أقرا النهاردة: " + (t.message ?: t.javaClass.simpleName), false)
+        } finally {
+            try { store.close() } catch (_: Throwable) {}
+        }
+    }
+
+    /** المساحة: الفاضي، وحجم الموديلات اللي على الموبايل. أرقام من الجهاز. */
+    private fun storageScan(ctx: android.content.Context): Answer {
+        val free = try { BrainPins.sizeLabel(AndroidProbes.freeBytes(ctx.filesDir)) } catch (_: Throwable) { "؟" }
+        var models = 0L
+        val sb = StringBuilder()
+        sb.append("الفاضي على الموبايل: ").append(free)
+        try {
+            for (pin in BrainPins.ALL) {
+                val f = GgufBrain.modelFile(ctx, pin)
+                if (f.isFile) {
+                    models += f.length()
+                    sb.append("\n• ").append(pin.label).append(": ").append(BrainPins.sizeLabel(f.length()))
+                }
+            }
+        } catch (_: Throwable) {}
+        if (models == 0L) sb.append("\nمفيش موديلات منزّلة.")
+        return Answer(sb.toString(), true)
+    }
+
+    private fun listApps(ctx: android.content.Context): Answer {
+        return try {
+            val pm = ctx.packageManager
+            val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            val infos = pm.queryIntentActivities(intent, 0)
+            val names = infos.mapNotNull { it.loadLabel(pm)?.toString() }.distinct().sorted()
+            if (names.isEmpty()) {
+                Answer("مش قادر أقرا التطبيقات من الموبايل دلوقتي.", false)
+            } else {
+                Answer("التطبيقات على الموبايل (" + names.size + "):\n" + names.joinToString("\n") { "- $it" }, true)
+            }
+        } catch (t: Throwable) {
+            Answer("قراءة التطبيقات وقعت: " + (t.message ?: t.javaClass.simpleName), false)
+        }
+    }
+
+    private fun deviceInfo(ctx: android.content.Context): Answer {
+        val sb = StringBuilder()
+        sb.append("الموبايل: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
+        sb.append("\nأندرويد: ").append(android.os.Build.VERSION.RELEASE)
+        sb.append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(')')
+        return Answer(sb.toString(), true)
     }
 
     private fun timeSentence(): String {
