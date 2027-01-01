@@ -46,6 +46,7 @@ class NativeChatWiringTest {
         val shell = read("app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt")
         assertTrue("the shell must host the chat screen", shell.contains("ChatScreen("))
         assertTrue("the shell must host the settings screen", shell.contains("SettingsScreen("))
+        assertTrue("the shell must host the status screen", shell.contains("StatusScreen("))
     }
 
     /**
