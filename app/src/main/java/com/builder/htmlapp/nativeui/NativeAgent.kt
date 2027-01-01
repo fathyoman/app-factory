@@ -50,7 +50,9 @@ object NativeAgent {
             val store = SqliteNovaStore(app)
             val storeTools = NativeStoreSkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() }
             /* الملفات مسارها مختلف (مجلد التنزيلات)، فبتتجمع مع أدوات المخزن مش جواه. */
-            storeTools + NativeFileSkills.build(true, AndroidDownloads(app))
+            storeTools +
+                NativeFileSkills.build(true, AndroidDownloads(app)) +
+                NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() }
         }
     } catch (t: Throwable) {
         emptyList()
