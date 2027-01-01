@@ -90,6 +90,7 @@ class ChatScreen(
         ScreenTaskRunner.onReport = null
         NativeBrain.stop(act)
         voice.shutdown()
+        try { avatarView.dispose() } catch (_: Throwable) {}
         try { store?.close() } catch (_: Throwable) {}
         store = null
     }
