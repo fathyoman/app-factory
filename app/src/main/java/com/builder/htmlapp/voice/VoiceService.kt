@@ -160,6 +160,9 @@ class VoiceService : Service() {
                     .setContentTitle("نوفا واقفة")
                     .setContentText("دوس عشان أشغّل السماع الدايم تاني")
                     .setContentIntent(open)
+                    /* كل فتح للتطبيق بيحاول يستأنف؛ لو أندرويد رفض، الإشعار بيتحدّث من غير
+                       ما يزن كل مرة. */
+                    .setOnlyAlertOnce(true)
                     .setAutoCancel(true)
                     .build()
                 nm.notify(NOTIF_ID + 1, n)
@@ -229,7 +232,6 @@ class VoiceService : Service() {
             shutdown()
             return START_NOT_STICKY
         }
-        prefs().edit().putBoolean(KEY_ON, true).apply()
         /* الإذن الأول، والنوع بعده. على أندرويد ١٤، startForeground بنوع microphone من غير
            RECORD_AUDIO بيرمي SecurityException وبيقتل الخدمة قبل ما حد يعرف السبب. */
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -244,11 +246,15 @@ class VoiceService : Service() {
         if (refused != null) {
             /* أندرويد رفض خدمة ميك من غير واجهة: بنقول السبب وبنقول لفتحي يدوس. */
             note(refused)
+            /* الإشعار بيتنشر على أي فشل، أول مرة أو غيرها: من غير دوسة مفيش طريقة تانية
+               تبدأ بيها خدمة ميك من غير واجهة. اللي مايتسجلش هو التفعيل، مش الطريقة. */
             postTapToStart(this)
             shutdown()
             return START_NOT_STICKY
         }
         startLoop()
+        /* الاختيار بيتسجّل بعد ما البدء ينجح فعلًا: محاولة فاشلة ما تنشئش تفعيلًا. */
+        prefs().edit().putBoolean(KEY_ON, true).apply()
         alive = true
         /* الإشارة بعد ما الخدمة بقت شغالة فعلًا، مش بعد ما النداء رجع. */
         signalOn()
@@ -558,6 +564,10 @@ class VoiceService : Service() {
         try { MicOwner.release(TOKEN, "voice-stop") } catch (t: Throwable) { }
         try { speaker.shutdown() } catch (t: Throwable) { }
         stopForeground(true)
+        /* إشعار «سامعاك» بيتشال مع الخدمة: بدء فاشل ما يسيبش إشعار مستمر بيقول إنها شغالة. */
+        try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID)
+        } catch (t: Throwable) { }
         stopSelf()
     }
 
