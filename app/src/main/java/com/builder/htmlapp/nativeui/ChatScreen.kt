@@ -13,6 +13,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.builder.htmlapp.engine.Persona
+import com.builder.htmlapp.engine.SelfImage
 import com.builder.htmlapp.localbrain.EngineChoice
 import com.builder.htmlapp.localbrain.EngineKind
 import com.builder.htmlapp.localbrain.SqliteMemoryStore
@@ -83,7 +84,23 @@ class ChatScreen(
         return true
     }
 
-    private fun safePersona(): String = try { Persona.block() } catch (_: Throwable) { "" }
+    /**
+     * الشخصية + صورة نوفا عن نفسها، من نفس المصدرين اللي الصفحة بتقرا منهم. البرومبت الفقير
+     * بيخلّي الشات الأصلي أضعف من الصفحة، وده مش مقبول كمرحلة.
+     */
+    private fun safePersona(): String {
+        val persona = try { Persona.block() } catch (_: Throwable) { "" }
+        val self = try { SelfImage.text(act) } catch (_: Throwable) { "" }
+        return NativePrompt.compose(persona, self)
+    }
+
+    /** محادثة جديدة: الذاكرة المحفوظة بتتمسح، والشاشة بترجع فاضية. */
+    fun reset() {
+        try { store?.clear(CONV) } catch (_: Throwable) {}
+        session.seed(emptyList())
+        list.removeAllViews()
+        addBubble("محادثة جديدة.", mine = false)
+    }
 
     /* ---------- الشكل ---------- */
 
@@ -239,7 +256,7 @@ class ChatScreen(
                 setBusy(false)
                 if (answer.ok) {
                     save(session.addNova(answer.text))
-                    voice.speak(answer.text)
+                    if (NativeUiFlag.speakEnabled(act)) voice.speak(answer.text)
                 } else {
                     session.addNova(answer.text, failed = true)
                 }

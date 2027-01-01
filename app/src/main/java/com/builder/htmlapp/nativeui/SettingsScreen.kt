@@ -13,6 +13,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.builder.htmlapp.localbrain.EngineKind
+import com.builder.htmlapp.net.NovaNet
 
 /**
  * شاشة الإعدادات الأصلية — المرحلة الأولى منها: المحرك والموديلات.
@@ -129,6 +130,25 @@ class SettingsScreen(
         if (snap.anyDownloading) {
             list.addView(action("وقّف التنزيل", false) { note(NativeModels.cancelDownload(act)) })
         }
+
+        /* الشات: النطق، محادثة جديدة، ووضع بدون نت (نفس مفتاح الصفحة). */
+        list.addView(header("الشات"))
+        val speakOn = NativeUiFlag.speakEnabled(act)
+        list.addView(action("نوفا تنطق الردود: " + (if (speakOn) "أيوه" else "لأ"), false) {
+            NativeUiFlag.setSpeakEnabled(act, !speakOn)
+            last = null
+            render()
+        })
+        list.addView(action("محادثة جديدة", false) {
+            host.newChat()
+            note("المحادثة القديمة اتمسحت.")
+        })
+        val offline = try { NovaNet.isOffline(act) } catch (_: Throwable) { false }
+        list.addView(action("بدون نت: " + (if (offline) "أيوه" else "لأ"), false) {
+            try { NovaNet.setOffline(act, !offline) } catch (_: Throwable) {}
+            last = null
+            render()
+        })
         scrollToTopOnce()
     }
 
