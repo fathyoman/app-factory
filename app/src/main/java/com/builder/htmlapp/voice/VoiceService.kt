@@ -493,6 +493,8 @@ class VoiceService : Service() {
                 onDone?.invoke()
             }, GAP_MS)
         }
+        /* الإشعار بيقول لو الرد طلع بصوت الموبايل مش المصري. */
+        if (speaker.voiceNote.isNotEmpty()) note(s + " · " + speaker.voiceNote)
         main.postDelayed({
             if (g != speakGen) { return@postDelayed }
             if (speaking) {
