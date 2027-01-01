@@ -37,7 +37,7 @@ object NativeTaskSkills {
 
     fun build(enabled: Boolean, tasks: Tasks?, now: () -> Long): List<ToolSkill> {
         if (!enabled || tasks == null) return emptyList()
-        return listOf(screenTask(tasks, now), stopTask(tasks), report(tasks))
+        return listOf(screenTask(tasks, now, "screen_task"), screenTask(tasks, now, "phone_task"), stopTask(tasks), report(tasks))
     }
 
     fun ids(enabled: Boolean, tasks: Tasks?): List<String> =
@@ -54,8 +54,8 @@ object NativeTaskSkills {
             "هوقف فورًا من غير ما ألمس حاجة لو ظهرت شاشة فيها: طلب صلاحية · طلب باسورد · دفع أو شراء · " +
             "بنك أو دفع · حذف · إرسال لحد. والتقرير هيقول السبب بالحرف."
 
-    private fun screenTask(tasks: Tasks, now: () -> Long) = tool(
-        "screen_task",
+    private fun screenTask(tasks: Tasks, now: () -> Long, id: String) = tool(
+        id,
         "نفّذ هدف على الشاشة اللي قدامي خطوة خطوة (اقرا ← قرر ← نفّذ ← اتأكد). " +
             "الوسيط " + ARG_GOAL + ": الهدف بجملة واحدة. بيوقف لوحده على أي شاشة خطر، والتقرير بيقول السبب.",
         mapOf(ARG_GOAL to "الهدف")

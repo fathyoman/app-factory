@@ -91,6 +91,7 @@ object NativeAgent {
                 NativePlaceSkills.build(true, AndroidPlaces(app)) { System.currentTimeMillis() } +
                 NativeConnectSkills.build(true, AndroidConnect(app)) { System.currentTimeMillis() } +
                 NativeControlSkills.build(true, AndroidControl(app)) { System.currentTimeMillis() } +
+                NativeBackupSkills.build(true, AndroidBackup(app)) +
                 NativeMemorySkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() } +
                 NativeMusicSkills.build(true, AndroidMusic(app)) { System.currentTimeMillis() } +
                 NativePhotoSkills.build(true, AndroidPhotos(app)) { System.currentTimeMillis() } +
@@ -113,6 +114,7 @@ object NativeAgent {
                         "مكان" to NativePlaceSkills.ids(true, AndroidPlaces(app)),
                         "ربط" to NativeConnectSkills.ids(true, AndroidConnect(app)),
                         "تحكم" to NativeControlSkills.ids(true, AndroidControl(app)),
+                        "نسخ" to NativeBackupSkills.ids(true, AndroidBackup(app)),
                         "ذاكرة" to NativeMemorySkills.ids(true, VerifiedWrite(store), store),
                         "موسيقى" to NativeMusicSkills.ids(true, AndroidMusic(app)),
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),

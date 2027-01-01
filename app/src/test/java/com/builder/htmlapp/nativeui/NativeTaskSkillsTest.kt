@@ -48,7 +48,7 @@ class NativeTaskSkillsTest {
         assertEquals(0, NativeTaskSkills.build(false, Fake()) { now }.size)
         assertEquals(0, NativeTaskSkills.build(true, null) { now }.size)
         assertEquals(
-            listOf("screen_task", "task_stop", "task_report"),
+            listOf("screen_task", "phone_task", "task_stop", "task_report"),
             NativeTaskSkills.build(true, Fake()) { now }.map { it.id }
         )
     }
