@@ -94,6 +94,11 @@ jobs:
         run: |
           set -e
           mkdir -p out
+          # بنود «إيه الجديد» بتتولد وقت البناء زي بناء الـAPK بالظبط. قبل كده الحزمة كانت
+          # بتضم الملف الفاضي اللي في الريبو، فالصفحة اللي جوّاها كانت ترد «مش مسجلة».
+          BASE=$(python3 -c "import json;print(json.load(open('ota/ota.json'))['base'])")
+          node ai-agent/nova-notes.gen.mjs --vc "$BASE"
+          head -3 ai-agent/nova-notes.js
           node scripts/inline-js.mjs ai-agent/index.html out/nova-web.html
       - name: Refuse to publish when a device-generation checker rejects it
         # ٢٧ ديسمبر (P0): الحزمة بتتفحص على تليفون فتحي بكود nvBundleCheck **بتاع النسخة اللي
@@ -214,7 +219,14 @@ jobs:
           block = h[i:end + 1]
           if not re.search(r'(?<![0-9])%d\s*:\s*\[' % base, block):
               raise SystemExit('FATAL: النسخة %d (base الحزمة) ملهاش بنود في NOVA_NOTES — الحزمة مش هتتنشر' % base)
-          print('notes ok for', base)
+          # وبند تاني: الجدول المولّد لازم يكون فيه نسخة الحزمة نفسها، وإلا الصفحة اللي جوّاها
+          # بترد «مش مسجلة» ولو NOVA_NOTES المكتوبة بإيد فيها بنود لنسخة تانية.
+          auto = re.search(r'window\.NOVA_NOTES_AUTO\s*=\s*(\{.*?\});', h, re.S)
+          assert auto, 'NOVA_NOTES_AUTO مش موجودة في الحزمة'
+          table = json.loads(auto.group(1))
+          if not table.get(str(base)):
+              raise SystemExit('FATAL: الحزمة مفيهاش بنود مولّدة للنسخة %d — مش هتتنشر' % base)
+          print('notes ok for', base, '| auto keys', sorted(table))
           PY
       - uses: actions/upload-artifact@v4
         if: env.NV_NOCHANGE != '1'
