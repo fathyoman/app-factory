@@ -89,6 +89,7 @@ object NativeAgent {
                 NativeReminderSkills.build(true, AndroidReminders(app)) +
                 NativeSummarySkills.build(true, store, AndroidReminders(app)) +
                 NativePlaceSkills.build(true, AndroidPlaces(app)) { System.currentTimeMillis() } +
+                NativeConnectSkills.build(true, AndroidConnect(app)) { System.currentTimeMillis() } +
                 NativeMemorySkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() } +
                 NativeMusicSkills.build(true, AndroidMusic(app)) { System.currentTimeMillis() } +
                 NativePhotoSkills.build(true, AndroidPhotos(app)) { System.currentTimeMillis() } +
@@ -109,6 +110,7 @@ object NativeAgent {
                         "تذكير" to NativeReminderSkills.ids(true, AndroidReminders(app)),
                         "ملخص" to NativeSummarySkills.ids(true, store, AndroidReminders(app)),
                         "مكان" to NativePlaceSkills.ids(true, AndroidPlaces(app)),
+                        "ربط" to NativeConnectSkills.ids(true, AndroidConnect(app)),
                         "ذاكرة" to NativeMemorySkills.ids(true, VerifiedWrite(store), store),
                         "موسيقى" to NativeMusicSkills.ids(true, AndroidMusic(app)),
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
