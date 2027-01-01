@@ -12,6 +12,15 @@ class NativeReminderSkillsTest {
     private class Fake(var result: NativeReminderSkills.Reminder? = null) :
         NativeReminderSkills.Reminders {
         val asked = ArrayList<Pair<String, Long>>()
+        var items = ArrayList<NativeReminderSkills.Item>()
+        var cancelOk = true
+        val cancelled = ArrayList<Int>()
+        override fun pending(): List<NativeReminderSkills.Item> = items.toList()
+        override fun cancel(id: Int): Boolean {
+            cancelled.add(id)
+            if (cancelOk) items.removeAll { it.id == id }
+            return cancelOk
+        }
         override fun schedule(text: String, seconds: Long): NativeReminderSkills.Reminder? {
             asked.add(text to seconds)
             return result ?: NativeReminderSkills.Reminder(7, 1_700_000_000_000L, true)
@@ -19,14 +28,22 @@ class NativeReminderSkillsTest {
         override fun format(dueAt: Long) = "١٠:٣٠"
     }
 
+    private val now = 3_000_000L
+
     private fun run(r: Fake, args: Map<String, String>): Pair<Boolean, String> =
-        NativeReminderSkills.build(true, r).single().execute(args)
+        NativeReminderSkills.build(true, r).first { it.id == "schedule_reminder" }.execute(args)
+
+    private fun runTool(r: Fake, id: String, args: Map<String, String>): Pair<Boolean, String> =
+        NativeReminderSkills.build(true, r).first { it.id == id }.execute(args)
 
     @Test
     fun theToolIsOffWithoutReminders() {
         assertEquals(0, NativeReminderSkills.build(true, null).size)
         assertEquals(0, NativeReminderSkills.build(false, Fake()).size)
-        assertEquals(listOf("schedule_reminder"), NativeReminderSkills.build(true, Fake()).map { it.id })
+        assertEquals(
+            listOf("schedule_reminder", "list_reminders", "cancel_reminder"),
+            NativeReminderSkills.build(true, Fake()).map { it.id }
+        )
     }
 
     @Test
@@ -81,11 +98,71 @@ class NativeReminderSkillsTest {
     fun aStoreThatFailsIsNotReportedAsScheduled() {
         val r = object : NativeReminderSkills.Reminders {
             override fun schedule(text: String, seconds: Long): NativeReminderSkills.Reminder? = null
+            override fun pending(): List<NativeReminderSkills.Item> = emptyList()
+            override fun cancel(id: Int) = false
             override fun format(dueAt: Long) = "?"
         }
-        val (ok, text) = NativeReminderSkills.build(true, r).single()
+        val (ok, text) = NativeReminderSkills.build(true, r).first { it.id == "schedule_reminder" }
             .execute(mapOf("title" to "x", "seconds" to "60"))
         assertTrue(!ok)
         assertTrue(text.contains("مقدرتش"))
+    }
+
+    @Test
+    fun listingSaysWhenNothingIsWaiting() {
+        val (ok, text) = runTool(Fake(), "list_reminders", emptyMap())
+        assertTrue(ok)
+        assertTrue(text.contains("مفيش تذكيرات"))
+    }
+
+    @Test
+    fun listingShowsIdTimeAndText() {
+        val f = Fake()
+        f.items = arrayListOf(
+            NativeReminderSkills.Item(3, "اشرب مياه", 1_700_000_100_000L),
+            NativeReminderSkills.Item(4, "اتصل بالبنك", 1_700_000_050_000L)
+        )
+        val (ok, text) = runTool(f, "list_reminders", emptyMap())
+        assertTrue(ok)
+        assertTrue(text.contains("2 تذكير"))
+        assertTrue(text.contains("اشرب مياه"))
+        assertTrue(text.contains("اتصل بالبنك"))
+        /* الأقرب الأول */
+        assertTrue(text.indexOf("اتصل بالبنك") < text.indexOf("اشرب مياه"))
+    }
+
+    @Test
+    fun cancellingGoesThroughTheCardAndIsVerified() {
+        val f = Fake()
+        f.items = arrayListOf(NativeReminderSkills.Item(5, "حاجة", 1_700_000_000_000L))
+        val (ok, text) = runTool(f, "cancel_reminder", mapOf("id" to "5"))
+        assertTrue(ok)
+        assertTrue(text.contains("محتاج موافقتك"))
+        assertTrue(f.cancelled.isEmpty())
+
+        val card = PendingActions.pending(now).single()
+        val (ran, said) = PendingActions.approve(card.id, now)!!
+        assertTrue(ran)
+        assertTrue(said.contains("اتلغى"))
+        assertEquals(listOf(5), f.cancelled)
+    }
+
+    @Test
+    fun cancellingSomethingThatIsNotWaitingIsRefused() {
+        val (ok, text) = runTool(Fake(), "cancel_reminder", mapOf("id" to "9"))
+        assertTrue(!ok)
+        assertTrue(text.contains("مفيش تذكير مستني"))
+        assertTrue(PendingActions.pending(now).isEmpty())
+    }
+
+    @Test
+    fun aCancelThatDoesNotTakeEffectIsAFailure() {
+        val f = Fake()
+        f.cancelOk = false
+        f.items = arrayListOf(NativeReminderSkills.Item(6, "حاجة", 1_700_000_000_000L))
+        runTool(f, "cancel_reminder", mapOf("id" to "6"))
+        val (ran, said) = PendingActions.approve(PendingActions.pending(now).single().id, now)!!
+        assertTrue(!ran)
+        assertTrue(said.contains("لسه مستني"))
     }
 }

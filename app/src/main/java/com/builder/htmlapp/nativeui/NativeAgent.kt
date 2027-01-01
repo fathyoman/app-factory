@@ -87,9 +87,12 @@ object NativeAgent {
                 NativeSystemSkills.build(true, AndroidSystem(app)) { System.currentTimeMillis() } +
                 NativeSpeechSkills.build(true, AndroidVoice(app)) +
                 NativeReminderSkills.build(true, AndroidReminders(app)) +
+                NativeSummarySkills.build(true, store, AndroidReminders(app)) +
+                NativePlaceSkills.build(true, AndroidPlaces(app)) { System.currentTimeMillis() } +
                 NativeMemorySkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() } +
                 NativeMusicSkills.build(true, AndroidMusic(app)) { System.currentTimeMillis() } +
                 NativePhotoSkills.build(true, AndroidPhotos(app)) { System.currentTimeMillis() } +
+                NativeVoiceNoteSkills.build(true, AndroidVoiceNote(app)) +
                 NativeSelfMap.build(true) {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
@@ -104,9 +107,12 @@ object NativeAgent {
                         "نظام" to NativeSystemSkills.ids(true, AndroidSystem(app)),
                         "نطق" to NativeSpeechSkills.ids(true, AndroidVoice(app)),
                         "تذكير" to NativeReminderSkills.ids(true, AndroidReminders(app)),
+                        "ملخص" to NativeSummarySkills.ids(true, store, AndroidReminders(app)),
+                        "مكان" to NativePlaceSkills.ids(true, AndroidPlaces(app)),
                         "ذاكرة" to NativeMemorySkills.ids(true, VerifiedWrite(store), store),
                         "موسيقى" to NativeMusicSkills.ids(true, AndroidMusic(app)),
-                        "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app))
+                        "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
+                        "صوت" to NativeVoiceNoteSkills.ids(true, AndroidVoiceNote(app))
                     )
                 }
         }
