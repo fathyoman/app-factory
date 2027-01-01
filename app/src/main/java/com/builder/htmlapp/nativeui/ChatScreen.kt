@@ -96,6 +96,10 @@ class ChatScreen(
 
     /** محادثة جديدة: الذاكرة المحفوظة بتتمسح، والشاشة بترجع فاضية. */
     fun reset() {
+        if (!session.canReset()) {
+            addBubble("استنى الرد اللي شغال يخلص، وبعدها امسح.", mine = false, failed = true)
+            return
+        }
         try { store?.clear(CONV) } catch (_: Throwable) {}
         session.seed(emptyList())
         list.removeAllViews()

@@ -47,6 +47,16 @@ class NativeChatSessionTest {
     }
 
     @Test
+    fun aNewChatWaitsForTheTurnToFinish() {
+        val s = session()
+        assertTrue(s.canReset())
+        s.beginTurn()
+        assertFalse("مسح المحادثة وسط رد ممنوع", s.canReset())
+        s.endTurn()
+        assertTrue(s.canReset())
+    }
+
+    @Test
     fun promptKeepsOnlyTheLastTurns() {
         val s = session(maxTurns = 2, maxChars = 50)
         s.addUser("واحد")

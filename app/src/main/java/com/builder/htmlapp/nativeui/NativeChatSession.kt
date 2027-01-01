@@ -67,6 +67,9 @@ class NativeChatSession(
         }
     }
 
+    /** محادثة جديدة مسموحة بس لما مفيش دور شغال: مسح الذاكرة تحت رد جاري بيسيب رد بلا سياق. */
+    fun canReset(): Boolean = synchronized(this) { !busy }
+
     fun endTurn() {
         synchronized(this) { busy = false }
     }
