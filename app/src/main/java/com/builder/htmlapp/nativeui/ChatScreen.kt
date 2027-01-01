@@ -70,7 +70,7 @@ class ChatScreen(
     }
 
     override fun destroy() {
-        NativeBrain.stop()
+        NativeBrain.stop(act)
         voice.shutdown()
         try { store?.close() } catch (_: Throwable) {}
         store = null
@@ -224,7 +224,7 @@ class ChatScreen(
 
     private fun onSendOrStop() {
         if (session.busy) {
-            NativeBrain.stop()
+            NativeBrain.stop(act)
             return
         }
         val raw = input.text.toString()

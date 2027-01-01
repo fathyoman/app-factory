@@ -8,6 +8,9 @@ import com.builder.htmlapp.localbrain.GgufBrain
 import com.builder.htmlapp.localbrain.LocalBrain
 import com.builder.htmlapp.localbrain.LocalBrainManager
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+
 
 /**
  * المكان الوحيد اللي الشاشة الأصلية بتكلّم منه الموديل اللي على الموبايل.
@@ -23,8 +26,18 @@ object NativeBrain {
         data class Failed(val reason: String, val kind: String) : Answer()
     }
 
+    /**
+     * أقصى وقت تقعد فيه الشاشة مستنية. المحرك نفسه عنده مهلة، وده حزام تاني للحالة اللي المحرك
+     * فيها معلّق فعلًا: الشاشة بتقول «اتأخر» وبتفضى، والمحاولة الأصلية بتكمّل في الخلفية ونتيجتها
+     * بتترمي — أحسن من زرار «وقّف» مايردّش.
+     */
+    const val WATCHDOG_MS = 95_000L
+
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-native-chat").apply { isDaemon = true }
+    }
+    private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "nova-native-watchdog").apply { isDaemon = true }
     }
 
     fun ask(
@@ -35,13 +48,23 @@ object NativeBrain {
         done: (Answer) -> Unit
     ) {
         val app = ctx.applicationContext
+        val gate = AnswerGate()
+        val deliver: (Answer) -> Unit = { a -> gate.deliver { done(a) } }
+        watchdog.schedule({
+            deliver(
+                Answer.Failed(
+                    "الرد خد وقت أطول من المتوقع. جرّب تاني، ولو حصل كل مرة جرّب موديل أصغر.",
+                    "TIMEOUT"
+                )
+            )
+        }, WATCHDOG_MS, TimeUnit.MILLISECONDS)
         worker.execute {
             val answer = try {
                 run(app, system, prompt, onChunk)
             } catch (t: Throwable) {
                 Answer.Failed(t.javaClass.simpleName + ": " + (t.message ?: ""), "ENGINE")
             }
-            done(answer)
+            deliver(answer)
         }
     }
 
@@ -57,8 +80,18 @@ object NativeBrain {
         }
     }
 
-    /** زر «وقّف»: إلغاء التوليد الشغال. */
-    fun stop() {
-        try { GgufBrain.cancelGeneration() } catch (_: Throwable) {}
+    /**
+     * زر «وقّف»: بيلغي المحرك الشغال فعلًا. قبل كده كان بينادي GgufBrain دايمًا، فلو المحرك
+     * LiteRT الإلغاء كان بيروح لمحرك مش شغال والمحرك الحقيقي بيكمّل.
+     */
+    fun stop(ctx: Context?) {
+        val app = ctx?.applicationContext
+        val kind = try { if (app != null) EngineChoice.get(app) else EngineKind.GGUF } catch (_: Throwable) { EngineKind.GGUF }
+        if (kind == EngineKind.LITERTLM) {
+            try { LocalBrain.current()?.cancel() } catch (_: Throwable) {}
+            try { LocalBrain.unload() } catch (_: Throwable) {}
+        } else {
+            try { GgufBrain.cancelGeneration() } catch (_: Throwable) {}
+        }
     }
 }
