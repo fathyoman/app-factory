@@ -19,8 +19,11 @@ class NativeScreenSkillsTest {
         var tapOk: Boolean = true,
         var versionAfterTap: Long? = 2L,
         var typed: String? = null,
-        var readBack: String? = null
+        var readBack: String? = null,
+        var scrollOk: Boolean = true,
+        var backOk: Boolean = true
     ) : NativeScreenSkills.Screen {
+        val typedFields = ArrayList<String>()
         var taps = ArrayList<Int>()
         override fun available() = up
         override fun read() = screen
@@ -32,9 +35,12 @@ class NativeScreenSkillsTest {
         }
         override fun typeInto(field: String, value: String): String? {
             typed = value
-            return readBack
+            typedFields.add(field)
+            return if (readBack == null) null else readBack
         }
         override fun fields() = "[]"
+        override fun scroll() = scrollOk
+        override fun back() = backOk
     }
 
     private val now = 1_000_000L
@@ -52,7 +58,10 @@ class NativeScreenSkillsTest {
     fun theToolsAreOffWithoutTheService() {
         assertEquals(0, NativeScreenSkills.build(true, null) { now }.size)
         assertEquals(0, NativeScreenSkills.build(false, Fake()) { now }.size)
-        assertEquals(listOf("inspect_screen", "screen_tap", "screen_type"), NativeScreenSkills.build(true, Fake()) { now }.map { it.id })
+        assertEquals(
+            listOf("inspect_screen", "screen_tap", "screen_type", "screen_fill", "screen_scroll", "screen_back"),
+            NativeScreenSkills.build(true, Fake()) { now }.map { it.id }
+        )
     }
 
     @Test
@@ -145,5 +154,65 @@ class NativeScreenSkillsTest {
         val (ok, _) = run(s, "screen_tap", mapOf("index" to "صفر"))
         assertTrue(!ok)
         assertEquals(0, PendingActions.pending(now).size)
+    }
+
+    @Test
+    fun fillingAFormTypesEveryFieldAndVerifiesEachOne() {
+        val s = Fake(readBack = "مرحبا")
+        val (asked, prompt) = run(s, "screen_fill", mapOf("fields" to "com.x:id/a=مرحبا\ncom.x:id/b=مرحبا"))
+        assertTrue(asked)
+        assertTrue(prompt.contains("محتاج موافقتك"))
+        assertTrue(s.typedFields.isEmpty())
+        val (ok, text) = PendingActions.approve(PendingActions.pending(now).first().id, now)!!
+        assertTrue(ok)
+        assertEquals(listOf("com.x:id/a", "com.x:id/b"), s.typedFields)
+        assertTrue(text.contains("اتأكد 2 حقل"))
+    }
+
+    @Test
+    fun aFieldThatFailsStopsTheFillAndNamesIt() {
+        val s = Fake(readBack = "حاجة تانية")
+        run(s, "screen_fill", mapOf("fields" to "a=مرحبا\nb=مرحبا"))
+        val (ok, text) = PendingActions.approve(PendingActions.pending(now).first().id, now)!!
+        assertTrue(!ok)
+        assertTrue(text.contains("الحقل a"))
+        assertEquals("لازم يقف عند أول حقل فاشل", 1, s.typedFields.size)
+    }
+
+    @Test
+    fun aFieldLineWithoutAnEqualsIsIgnoredAndEmptyInputIsRefused() {
+        val s = Fake(readBack = "x")
+        val (ok, text) = run(s, "screen_fill", mapOf("fields" to "مفيش علامة يساوي"))
+        assertTrue(!ok)
+        assertTrue(text.contains("مفيش حقول"))
+        assertEquals(0, PendingActions.pending(now).size)
+    }
+
+    @Test
+    fun scrollingAsksFirstThenScrolls() {
+        val s = Fake()
+        run(s, "screen_scroll", emptyMap())
+        assertTrue(PendingActions.pending(now).isNotEmpty())
+        val (ok, text) = PendingActions.approve(PendingActions.pending(now).first().id, now)!!
+        assertTrue(ok)
+        assertTrue(text.contains("اتمرّرت"))
+    }
+
+    @Test
+    fun aRefusedScrollIsAFailure() {
+        val s = Fake(scrollOk = false)
+        run(s, "screen_scroll", emptyMap())
+        val (ok, text) = PendingActions.approve(PendingActions.pending(now).first().id, now)!!
+        assertTrue(!ok)
+        assertTrue(text.contains("رفضت التمرير"))
+    }
+
+    @Test
+    fun goingBackAsksFirstThenGoesBack() {
+        val s = Fake()
+        run(s, "screen_back", emptyMap())
+        val (ok, text) = PendingActions.approve(PendingActions.pending(now).first().id, now)!!
+        assertTrue(ok)
+        assertTrue(text.contains("رجعت"))
     }
 }
