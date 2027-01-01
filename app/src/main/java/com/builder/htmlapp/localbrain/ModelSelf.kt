@@ -23,6 +23,9 @@ object ModelSelf {
     const val CMD_DOWNLOAD = "download"
     const val CMD_STATUS = "status"
 
+    /** «قيس الموديل»: قياس واحد بالأرقام على الجهاز ده، بدل ما نستنى رد. */
+    const val CMD_BENCH = "bench"
+
     /** أكتر حاجة بنقراها من راس الموديل اللي على النت. الجدول اللي بعدها مش محتاجينه. */
     const val HEADER_BYTES = 512L * 1024L
 
@@ -116,6 +119,9 @@ object ModelSelf {
     fun command(text: String): String? {
         val n = norm(text)
         if (!modelWord(n)) return null
+        /* القياس قبل «الحالة»: «قيس الموديل» جملة مختلفة عن «حالة الموديل»، والترتيب بيمنع إن
+           الاتنين يتقروا واحد. */
+        if (n.contains("قيس") || n.contains("قياس") || n.contains("اختبر")) return CMD_BENCH
         if (n.contains("حاله") || n.contains("جاهز") || n.contains("شغال") || n.contains("status")) return CMD_STATUS
         if (n.contains("نزل") || n.contains("تنزيل") || n.contains("حمل") || n.contains("تحميل")) return CMD_DOWNLOAD
         if (n.contains("ظبط") || n.contains("ضبط")) return CMD_TUNE
@@ -376,12 +382,15 @@ object ModelSelf {
         // الحالة من غير نت خالص: بنقرا المنزّل بس.
         val cands = candidates(
             ctx,
-            readRemote = cmd != CMD_STATUS,
+            /* القياس مابيحتاجش نت: بيقيس الموديل اللي على الجهاز، فقراية راس من الشبكة بتضيف
+               ثواني على قياس مالوش علاقة بيها. */
+            readRemote = cmd != CMD_STATUS && cmd != CMD_BENCH,
             deadlineMs = System.currentTimeMillis() + BUDGET_MS
         )
         val plan = decide(cands, ph.freeRam, ph.totalRam)
         return when (cmd) {
             CMD_BEST -> sentence(plan, ph.freeRam, ph.totalRam)
+            CMD_BENCH -> BrainBench.run(ctx).line
             CMD_STATUS -> {
                 val installed = cands.filter { it.installed }.map { it.pin }
                 val running = try { GgufBrain.pick(ctx).pin.takeIf { GgufBrain.isInstalled(ctx, it) } } catch (_: Throwable) { null }
