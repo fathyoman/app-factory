@@ -35,10 +35,28 @@ class ModelRowTextTest {
     }
 
     @Test
-    fun fitSaysWhichOfTheThreeItIs() {
-        assertEquals("جاهز للتشغيل", ModelRowText.fit(needsRam = false, ready = true))
-        assertEquals("الرام تكفي", ModelRowText.fit(needsRam = true, ready = false))
-        assertEquals("الرام مش مكفية", ModelRowText.fit(needsRam = false, ready = false))
-        assertTrue(ModelRowText.fit(needsRam = true, ready = false).contains("الرام"))
+    fun fitSaysWhichOfTheFourItIs() {
+        assertEquals("جاهز للتشغيل", ModelRowText.fit(ramFits = true, ready = true))
+        assertEquals("نازل بس الرام مش مكفية", ModelRowText.fit(ramFits = false, ready = true))
+        assertEquals("الرام تكفي", ModelRowText.fit(ramFits = true, ready = false))
+        assertEquals("الرام مش مكفية", ModelRowText.fit(ramFits = false, ready = false))
+    }
+
+    @Test
+    fun theHeadlineCarriesEverythingTheRowShows() {
+        val h = ModelRowText.headline("خفيف", "397 ميجا", "1.2 جيجا", running = true, chosen = true, fitsRam = true, ready = true)
+        assertTrue(h.contains("خفيف"))
+        assertTrue(h.contains("397 ميجا"))
+        assertTrue(h.contains("محتاج رام 1.2 جيجا"))
+        assertTrue(h.contains("جاهز للتشغيل"))
+        assertTrue(h.contains("شغال"))
+        assertTrue(h.contains("مختار"))
+    }
+
+    @Test
+    fun aReadyModelThatDoesNotFitIsNotCalledReady() {
+        val h = ModelRowText.headline("قوي", "2.5 جيجا", "4 جيجا", running = false, chosen = false, fitsRam = false, ready = true)
+        assertTrue(h.contains("نازل بس الرام مش مكفية"))
+        assertTrue(!h.contains("جاهز للتشغيل"))
     }
 }

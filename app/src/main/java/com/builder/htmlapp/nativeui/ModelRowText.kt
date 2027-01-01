@@ -21,11 +21,32 @@ object ModelRowText {
         BrainModelState.NOT_CONFIGURED -> "مش متظبط"
     }
 
-    /** «بيشتغل» أو «متاح» أو «مش هينفع على الرام دي» — من غير ما الشاشة تخمّن. */
-    fun fit(needsRam: Boolean, ready: Boolean): String = when {
-        ready -> "جاهز للتشغيل"
-        needsRam -> "الرام تكفي"
-        else -> "الرام مش مكفية"
+    /**
+     * «بيشتغل» ولا «نازل بس الرام مش مكفية» ولا «الرام تكفي». الترتيب مقصود: موديل نازل ورامه
+     * مش مكفية مش «جاهز للتشغيل» — دي بالظبط الحالة اللي بتخلي فا يدوس وينتظر ومفيش رد.
+     */
+    fun fit(ramFits: Boolean, ready: Boolean): String = when {
+        !ready -> if (ramFits) "الرام تكفي" else "الرام مش مكفية"
+        ramFits -> "جاهز للتشغيل"
+        else -> "نازل بس الرام مش مكفية"
+    }
+
+    /** سطر عنوان الصف: كل اللي بيتعرض فوق أزرار الموديل، في مكان واحد ومتست. */
+    fun headline(
+        label: String,
+        sizeText: String,
+        ramText: String,
+        running: Boolean,
+        chosen: Boolean,
+        fitsRam: Boolean,
+        ready: Boolean
+    ): String {
+        val sb = StringBuilder()
+        sb.append(label).append(" · ").append(sizeText).append(" · محتاج رام ").append(ramText)
+        sb.append(" · ").append(fit(fitsRam, ready))
+        if (running) sb.append(" · شغال")
+        if (chosen) sb.append(" · مختار")
+        return sb.toString()
     }
 
     private fun clamp(percent: Int): Int = when {

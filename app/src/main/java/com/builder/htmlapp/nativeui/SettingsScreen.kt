@@ -185,8 +185,9 @@ class SettingsScreen(
         card.layoutParams = lp
 
         val head = TextView(act)
-        head.text = row.label + " · " + row.sizeText + " · محتاج رام " + row.ramText +
-            (if (row.running) " · شغال" else "") + (if (row.chosen) " · مختار" else "")
+        head.text = ModelRowText.headline(
+            row.label, row.sizeText, row.ramText, row.running, row.chosen, row.fitsRam, row.ready
+        )
         head.setTextColor(TEXT)
         head.textSize = 14f
         head.setTypeface(head.typeface, Typeface.BOLD)
