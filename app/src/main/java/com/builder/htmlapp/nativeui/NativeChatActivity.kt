@@ -29,11 +29,12 @@ import com.builder.htmlapp.localbrain.StoredMessage
  * اللي مابتعملهوش بقصد: مفيش أدوات، مفيش صوت، مفيش مزوّد سحابي، ومفيش لمس للصفحة. دي مرحلة
  * واحدة صغيرة بتتبني وتتجرّب لوحدها، والباقي بييجي فوقها بالترتيب.
  */
-class NativeChatActivity : Activity() {
+class NativeChatActivity : Activity(), NativeVoice.Listener {
 
     private companion object {
         const val CONV = "native-chat"
         const val PAINT_MS = 120L
+        const val MIC_PERMISSION = 71
         /* ألوان الشكل: مش const لأن toInt() مش ثابت وقت الترجمة. */
         val BG = 0xFF0B1020.toInt()
         val CARD = 0xFF1E1F20.toInt()
@@ -50,6 +51,8 @@ class NativeChatActivity : Activity() {
     private lateinit var input: EditText
     private lateinit var sendBtn: Button
     private lateinit var statusLine: TextView
+    private lateinit var voice: NativeVoice
+    private lateinit var micBtn: Button
     private var bubble: TextView? = null
     private val pending = StringBuilder()
     private var lastPaint = 0L
@@ -58,14 +61,27 @@ class NativeChatActivity : Activity() {
         super.onCreate(state)
         try { Persona.attach(applicationContext) } catch (_: Throwable) {}
         session = NativeChatSession(safePersona())
+        voice = NativeVoice(this)
         store = try { SqliteMemoryStore(this) } catch (_: Throwable) { null }
         setContentView(buildScreen())
         restoreHistory()
         refreshStatus()
     }
 
+    override fun onResume() {
+        super.onResume()
+        voice.attach(this)
+    }
+
+    override fun onPause() {
+        voice.attach(null)
+        if (voice.isRecording()) voice.cancel()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         NativeBrain.stop()
+        voice.shutdown()
         try { store?.close() } catch (_: Throwable) {}
         store = null
         super.onDestroy()
@@ -135,6 +151,12 @@ class NativeChatActivity : Activity() {
         input.setPadding(dp(10), dp(8), dp(10), dp(8))
         bar.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
+        micBtn = Button(this)
+        micBtn.text = "🎤"
+        micBtn.textSize = 18f
+        micBtn.setOnClickListener { onMic() }
+        bar.addView(micBtn)
+
         sendBtn = Button(this)
         sendBtn.text = "ابعت"
         sendBtn.setOnClickListener { onSendOrStop() }
@@ -175,6 +197,50 @@ class NativeChatActivity : Activity() {
         session.seed(seeded)
         for (l in seeded) addBubble(l.text, mine = l.role == NativeChatSession.USER)
         scrollBottom()
+    }
+
+    /* ---------- الصوت ---------- */
+
+    private fun onMic() {
+        if (voice.isRecording()) {
+            voice.stop()
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MIC_PERMISSION)
+            return
+        }
+        voice.start()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != MIC_PERMISSION) return
+        val granted = grantResults.isNotEmpty() &&
+            grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) voice.start() else toast("من غير إذن المايك مفيش كلام.")
+    }
+
+    override fun onTranscript(text: String) {
+        runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+            input.setText(text)
+            if (!session.busy) onSendOrStop()
+        }
+    }
+
+    override fun onProblem(note: String, canOfferGoogle: Boolean) {
+        runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+            val tail = if (canOfferGoogle) " تقدر تكتب بدل الكلام." else ""
+            addBubble(note + tail, mine = false, failed = true)
+        }
+    }
+
+    override fun onListening(on: Boolean) {
+        runOnUiThread { micBtn.text = if (on) "⏹" else "🎤" }
     }
 
     /* ---------- الإرسال ---------- */
@@ -232,6 +298,7 @@ class NativeChatActivity : Activity() {
                 } else {
                     tv.text = answer.text
                     save(session.addNova(answer.text))
+                    voice.speak(answer.text)
                 }
             }
             is NativeBrain.Answer.Failed -> {
