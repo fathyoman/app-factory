@@ -3952,7 +3952,7 @@ function offlineJob(kind,system,user,ms){
     function finish(v){
       if(NV_JOB_ID===id){NV_JOB_ID=0;}
       var _k=String((v&&v.kind)||'');
-      var _anote='';try{_anote=String(window.__nvAskNote||'');window.__nvAskNote='';}catch(e){}
+      try{window.__nvAskNote='';}catch(e){}
       if(v&&v.ok&&v.text!=null){
         /* الرد المحلي بيتنضّف من وسوم التفكير قبل ما يتعرض أو يتسجل — أي شكل من الأشكال. */
         var _clean=nvStripThink(v.text);
@@ -3965,8 +3965,6 @@ function offlineJob(kind,system,user,ms){
           v={ok:false,kind:'THINKONLY',reason:'الرد كله كان تفكير من غير إجابة',blockedChars:_tc,blockedCount:_tn};
         }
         else{v.text=_clean;}
-        /* ١ يناير: القص عند السقف بيتقال في الرد نفسه، مش بيتسكت عنه. */
-        if(_anote==='cut'){v.text=String(v.text)+'\n\n'+NV_ASK_CUT_MSG;}
       }
       if(v&&v.ok){liveDone();}
       else if(_k==='TIMEOUT'||_k==='CANCELLED'){liveStop();}
@@ -3991,7 +3989,7 @@ function offlineJob(kind,system,user,ms){
           var _line;
           var _an=String((function(){try{return window.__nvAskNote||'';}catch(e){return '';}})());
           if(_tk>0){_line='بكتب… '+_tk+' توكن · '+_sec+' ث';}
-          else if(_an){_line=(_an==='cut'?'سؤالك طويل، هجاوب على أوله':'سؤال طويل — ممكن ياخد وقت')+' · '+_sec+' ث';}
+          else if(_an){_line='سؤال طويل — ممكن ياخد وقت · '+_sec+' ث';}
           else if(nvLocalLikely()&&nvEngineReady()===false){_line='بيحمّل الموديل على الموبايل… أول مرة بتاخد حوالي دقيقة · '+_sec+' ث';}
           else if(nvLocalLikely()&&_sec>=5){_line='الموديل شغال على الموبايل، لسه مطلعش أول كلمة · '+_sec+' ث';}
           else{_line='بفكر… '+_sec+' ث';}
@@ -4156,7 +4154,6 @@ function nvHungLine(sec){
    بيبقى عن أول سطرين — أو «سؤالك مش واضح» — والرد يبان غبي مش مقطوع. السؤال بيتبعت كامل لحد
    السقف بقى ٢٥٠٠ حرف، والقطع بيتقال في الشاشة وفي الرد بدل ما يحصل في السكات. */
 var NV_ASK_CHARS=2500,NV_ASK_SLOW=1200;
-var NV_ASK_CUT_MSG='(سؤالك طويل، جاوبت على أوله. لو محتاج كله، قسمه على سؤالين.)';
 function nvModelText(t,cap){
   var s=String(t==null?'':t).replace(/\s+/g,' ').trim();
   if(!cap||s.length<=cap){return s;}
@@ -4167,9 +4164,9 @@ function nvModelText(t,cap){
    في السكات: بنقول لفتحي إن الرد على أوله. وفوق ١٢٠٠ حرف بنحذّره إنه ممكن ياخد وقت. */
 function nvAskNote(len){
   var n=Number(len)||0;
-  /* ١ يناير: القص عند السقف بيحصل فعلًا في nvAskText، فلازم يتقال. الرسالة الكدابة كانت
-     بتيجي من تلوّث العلم بنداءات بناء التاريخ، مش من الحالة دي. */
-  if(n>NV_ASK_CHARS){return 'cut';}
+  /* ١ يناير: مفيش قص على النص اللي بيتبعت للمحرك — `inp.value.trim()` بتروح لـjobStart زي ما هي.
+     اللي بيتقص عند ٢٥٠٠ هو نسخة التاريخ جوه البرومبت بس. فمفيش ادّعاء بقص؛ التحذير الوحيد
+     هو إن السؤال طويل وممكن ياخد وقت. */
   if(n>NV_ASK_SLOW){return 'slow';}
   return '';
 }
