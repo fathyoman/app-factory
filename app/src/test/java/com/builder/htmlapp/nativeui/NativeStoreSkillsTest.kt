@@ -39,6 +39,9 @@ class NativeStoreSkillsTest {
         override fun count(table: String): Int = readAll(table).size
     }
 
+    @org.junit.Before
+    fun clearPending() = PendingActions.clear()
+
     private fun tools(store: NovaStore, enabled: Boolean = true) =
         NativeStoreSkills.build(enabled, VerifiedWrite(store), store) { 1000L }
 
@@ -126,6 +129,7 @@ class NativeStoreSkillsTest {
         run(store, "add_task", mapOf("title" to "أولى"))
         run(store, "add_task", mapOf("title" to "تانية"))
         run(store, "complete_task", mapOf("index" to "1"))
+        PendingActions.approve(PendingActions.pending(1000L).first().id, 1000L)
         val (ok, text) = run(store, "list_tasks")
         assertTrue(ok)
         assertTrue(text.contains("تانية"))
@@ -133,10 +137,15 @@ class NativeStoreSkillsTest {
     }
 
     @Test
-    fun completingATaskClosesItAndSaysItsTitleFromDisk() {
+    fun completingATaskAsksForACardFirstAndOnlyThenClosesIt() {
         val store = Mem()
         run(store, "add_task", mapOf("title" to "اقرأ صفحة"))
-        val (ok, text) = run(store, "complete_task", mapOf("index" to "1"))
+        val (asked, prompt) = run(store, "complete_task", mapOf("index" to "1"))
+        assertTrue(asked)
+        assertTrue(prompt.contains("محتاج موافقتك"))
+        assertEquals("المهمة اتقفلت قبل الموافقة", "0", store.read("tasks", 1L)!!.fields["done"])
+        val card = PendingActions.pending(1000L).first()
+        val (ok, text) = PendingActions.approve(card.id, 1000L)!!
         assertTrue(ok)
         assertEquals("اتقفلت مهمة رقم 1: اقرأ صفحة", text)
         assertEquals("1", store.read("tasks", 1L)!!.fields["done"])
@@ -252,9 +261,10 @@ class NativeStoreSkillsTest {
         run(store, "project_new", mapOf("name" to "نوفا"))
         run(store, "project_task", mapOf("name" to "نوفا", "task" to "اولى"))
         run(store, "project_task", mapOf("name" to "نوفا", "task" to "تانية"))
-        val (ok, text) = run(store, "project_task", mapOf("name" to "نوفا", "done_index" to "1"))
-        assertTrue(ok)
-        assertTrue(text.contains("اتقفلت"))
+        val (asked, prompt) = run(store, "project_task", mapOf("name" to "نوفا", "done_index" to "1"))
+        assertTrue(asked)
+        assertTrue(prompt.contains("محتاج موافقتك"))
+        assertTrue(PendingActions.approve(PendingActions.pending(1000L).first().id, 1000L)!!.first)
         val (_, status) = run(store, "project_status", mapOf("name" to "نوفا"))
         assertTrue(status.contains("1/2 (50%)"))
         assertTrue(status.contains("✓ اولى"))
@@ -424,7 +434,10 @@ class NativeStoreSkillsTest {
         assertTrue(first.contains("النهارده 33"))
         val (_, second) = run(store, "tasbeeh", mapOf("name" to "سبحان الله", "action" to "add", "n" to "7"))
         assertTrue(second.contains("النهارده 40"))
-        val (_, reset) = run(store, "tasbeeh", mapOf("name" to "سبحان الله", "action" to "reset"))
+        val (_, resetPrompt) = run(store, "tasbeeh", mapOf("name" to "سبحان الله", "action" to "reset"))
+        assertTrue(resetPrompt.contains("محتاج موافقتك"))
+        PendingActions.approve(PendingActions.pending(1000L).first().id, 1000L)
+        val (_, reset) = run(store, "tasbeeh", mapOf("name" to "سبحان الله"))
         assertTrue(reset.contains("النهارده 0"))
     }
 
@@ -467,10 +480,14 @@ class NativeStoreSkillsTest {
     }
 
     @Test
-    fun scoringTwiceInOneDayUpdatesTheSameDayInsteadOfAddingANewOne() {
+    fun scoringTwiceInOneDayAsksForACardAndThenUpdatesTheSameDay() {
         val store = Mem()
         run(store, "muhasaba", mapOf("score" to "5"))
-        run(store, "muhasaba", mapOf("score" to "8"))
+        val (asked, prompt) = run(store, "muhasaba", mapOf("score" to "8"))
+        assertTrue(asked)
+        assertTrue(prompt.contains("محتاج موافقتك"))
+        assertTrue(store.readAll("muhasaba").first().text("score") == "5")
+        PendingActions.approve(PendingActions.pending(1000L).first().id, 1000L)
         assertEquals(1, store.count("muhasaba"))
         assertTrue(store.readAll("muhasaba").first().text("score") == "8")
     }
