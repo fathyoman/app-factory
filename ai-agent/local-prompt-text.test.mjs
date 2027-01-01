@@ -53,15 +53,19 @@ test('سؤال بين ١٢٠٠ و٢٥٠٠ بيوصل كامل، ومعاه تح�
   assert.ok(html.includes('سؤال طويل — ممكن ياخد وقت'), 'التحذير مش معروض');
 });
 
-test('سؤال أطول من ٢٥٠٠ بيتاخد أوله، والقطع بيتقال مش بيتسكت عنه', () => {
+/* ١ يناير: تصحيح عقد قديم. النص اللي بيتبعت للمحرك هو `inp.value.trim()` زي ما هو:
+   سطر ١٦٨٦٠ → localAnswer → offlineJob → b.jobStart(kind, system, user) → NovaBrain.jobStart →
+   askNow، ومفيش أي nvModelText على `user`. اللي بيتقص عند ٢٥٠٠ هو **نسخة التاريخ جوه البرومبت**
+   بس. يعني «جاوبت على أوله» كانت ادّعاء بقص مش بيحصل — وده اللي اتشال. الحالة الصح لسؤال فوق
+   ٢٥٠٠ هي 'slow' (تحذير وقت) مش 'cut'. */
+test('سؤال أطول من ٢٥٠٠: تحذير وقت بس، ومفيش ادّعاء بقص', () => {
   const q = 'ج'.repeat(4000);
-  assert.equal(nvAskNote(q.length), 'cut');
-  const out = nvAskText(q);
+  assert.equal(nvAskNote(q.length), 'slow');
+  const out = nvAskText(q);            // نسخة البرومبت/التاريخ — دي اللي بتتقص عند السقف
   assert.equal(out.length, 2500);
-  assert.equal(win.__nvAskNote, 'cut');
-  assert.ok(html.includes('NV_ASK_CUT_MSG'), 'مفيش رسالة قطع');
-  assert.ok(html.includes('قسمه على سؤالين'), 'الجملة مش موجودة');
-  assert.ok(html.includes("if(_anote==='cut')"), 'الجملة مش بتتضاف للرد');
+  assert.equal(win.__nvAskNote, 'slow');
+  assert.ok(!html.includes('جاوبت على أوله'), 'لسه فيه ادّعاء بقص');
+  assert.ok(!html.includes('قسمه على سؤالين'), 'لسه فيه ادّعاء بقص');
 });
 
 test('نص فاضي أو null مايكسرش', () => {
@@ -70,8 +74,10 @@ test('نص فاضي أو null مايكسرش', () => {
   assert.equal(nvAskNote(0), '');
 });
 
+/* ١ يناير: التاريخ بياخد نسخة ٢٠٠ حرف عمدًا عشان السؤال ما يتبعتش مرتين في البرومبت (مرة في
+   الـsystem ومرة في `text`)؛ السؤال الكامل بيتبعت في `text`. العقد القديم كان بيبعته مرتين. */
 test('الصفحة بتستخدم nvAskText للسؤال في المسارين', () => {
-  assert.ok(html.includes("turn='فتحي: '+nvAskText(HIST[ui].text)"), 'السؤال القصير مش كامل');
+  assert.ok(html.includes("turn='فتحي: '+nvModelText(HIST[ui].text,200)"), 'نسخة التاريخ من السؤال لازم تكون ٢٠٠ حرف');
   assert.ok(html.includes("(m.role==='user'?nvAskText(m.text):nvModelText(m.text,300))"), 'المسار الطويل لسه بيقطع السؤال');
   assert.ok(!html.includes("String(HIST[ui].text).replace(/\\s+/g,' ').slice(0,200)"), 'القطع القديم لسه موجود');
 });
