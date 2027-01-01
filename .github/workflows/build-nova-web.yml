@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # الحارس بيقارن بآخر إصدار، فمحتاج تاريخ مش كوميت واحد
       - name: Refuse to publish when CI on this commit is not green
         # الدرس (23 ديسمبر): الحزمة v58 اتنشرت من كوميت الـCI بتاعه أحمر.
         # الدرس (٢٧ ديسمبر): الفحص هنا كان بياخد **أي** run ناجح في القايمة، مش **أحدث** run —
