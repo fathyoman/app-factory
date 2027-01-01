@@ -780,7 +780,11 @@ class NovaBrain(private val activity: Activity, private val web: WebView, privat
             val availRam = AndroidProbes.availRamBytes(app)
             out.put("ctxCeil", ContextBudget.ceiling(availRam))
             if (availRam <= 0L) out.put("ctxCeilNote", "memory could not be read: the smallest context is used")
-            out.put("threads", GgufEngine.defaultThreads())
+            val batchThreads = GgufEngine.defaultThreads()
+            out.put("threads", batchThreads)
+            /* Two numbers now, and the decode one is what the reply speed follows: a report showing
+               only the batch count read as the decode count. */
+            out.put("threadsDecode", GgufEngine.decodeThreadsFor(batchThreads))
             out.put("mmap", true)
         } catch (t: Throwable) {
             try { out.put("error", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}

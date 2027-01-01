@@ -26,7 +26,7 @@ class LlamaInferTestReceiver : BroadcastReceiver() {
                 System.loadLibrary("nova_llama")
                 Log.i(TAG, "LLAMA_TEST_LIB_LOADED")
                 val t0 = SystemClock.elapsedRealtime()
-                handle = LlamaNative.nativeInit(model.absolutePath, 2048, 4)
+                handle = LlamaNative.nativeInit(model.absolutePath, 2048, 4, 6)
                 val loadMs = SystemClock.elapsedRealtime() - t0
                 Log.i(TAG, "LLAMA_TEST_LOAD_MS=$loadMs handle_ok=" + (handle != 0L))
                 if (handle == 0L) throw IllegalStateException("nativeInit returned 0")

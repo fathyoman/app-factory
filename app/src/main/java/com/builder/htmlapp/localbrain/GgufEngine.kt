@@ -20,9 +20,13 @@ class GgufEngine(
     private val pin: GgufPin,
     /** 0 means "decide from the tier and the memory this phone has"; a positive value is honoured. */
     private val nCtx: Int = 0,
+    /** The prompt-pass thread count, which is also the ceiling the decode count is held under. */
     private val threads: Int = defaultThreads(),
+    /** The decode thread count. [decodeThreadsFor] says why it is the smaller of the two. */
+    private val decodeThreads: Int = decodeThreadsFor(threads),
     private val create: (File, Int, Int, (File) -> Boolean) -> LlamaEngine = { file, ctx, th, verify ->
-        JniLlamaEngine(file, ctx, th, verify)
+        /* th is the prompt-pass count; the decode count is the one that changed. */
+        JniLlamaEngine(file, ctx, decodeThreads, verify, th)
     },
     /** Where the attempt log goes. Injected so a unit test can read it without Android's log. */
     /* The log is a record, not a requirement: a run without a usable android.util.Log (a plain JVM
@@ -105,6 +109,20 @@ class GgufEngine(
             val cores = try { Runtime.getRuntime().availableProcessors() } catch (e: Throwable) { 4 }
             return (cores - 2).coerceIn(2, 6)
         }
+
+        /**
+         * How many threads decode a single token: four, never more than the prompt pass.
+         *
+         * The two counts used to be the same number. A token decode is a stream of weights through the
+         * memory bus, so its threads spend most of their time waiting at the barrier that closes every
+         * layer; a sixth thread on a little core reaches that barrier late and holds the other five.
+         * A prompt pass has enough arithmetic per byte to keep the same thread busy, which is why it
+         * keeps the larger count.
+         */
+        const val DECODE_THREADS = 4
+
+        /** The decode count for a phone that gives the model [batch] threads. */
+        fun decodeThreadsFor(batch: Int): Int = minOf(DECODE_THREADS, batch).coerceAtLeast(1)
     }
 
     @Volatile private var engine: LlamaEngine? = null

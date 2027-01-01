@@ -13,7 +13,7 @@ class JniLlamaFailureTest {
         var generates = 0
         var frees = 0
         override fun available() = available
-        override fun init(path: String, nCtx: Int, threads: Int): Long { inits++; return handle }
+        override fun init(path: String, nCtx: Int, threads: Int, threadsBatch: Int): Long { inits++; return handle }
         override fun generate(handle: Long, prompt: String, maxTokens: Int): ByteArray? { generates++; return reply }
         /** What nativeStats would answer. Null means the fake has no counters, like a failed call. */
         var stats: IntArray? = null
