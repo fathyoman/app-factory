@@ -160,4 +160,16 @@ class NovaRegistryTest {
         assertNotNull("حزمة الثيم الأولى مش في السجل", l.byId("pack.design.orbit_night"))
         assertEquals(1, l.ofKind("pack").size)
     }
+
+    @Test
+    fun theRealRegistryKnowsTheSkills() {
+        val l = loaded()
+        val skills = l.ofKind("skill")
+        assertTrue("المهارات مش في السجل: " + skills.size, skills.size >= 100)
+        val first = l.byId("skill.linksafe")
+        assertNotNull("مهارة linksafe مش في السجل", first)
+        assertTrue("مهارة بلا وظيفة", first!!.function.isNotBlank())
+        assertEquals("skill", first.surface)
+        assertEquals(0, l.problems().size)
+    }
 }

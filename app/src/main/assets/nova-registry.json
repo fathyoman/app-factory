@@ -11,7 +11,7 @@
     "pins": "registry/button-ids.json"
   },
   "counts": {
-    "entries": 587,
+    "entries": 689,
     "byKind": {
       "screen": 23,
       "button": 202,
@@ -25,18 +25,21 @@
       "activity": 10,
       "provider": 1,
       "theme": 11,
-      "pack": 1
+      "pack": 1,
+      "skill": 102
     },
     "bySurface": {
       "page": 470,
       "native": 116,
-      "repo": 1
+      "repo": 1,
+      "skill": 102
     },
     "broken": 0,
-    "withTest": 262,
-    "withoutTest": 325,
+    "withTest": 304,
+    "withoutTest": 385,
     "duplicateIds": 0,
     "stalePins": 0,
+    "skills": 102,
     "packages": 1,
     "packagesSigned": 0
   },
@@ -51,6 +54,814 @@
       "tokens": 29,
       "files": 1,
       "signed": false
+    }
+  ],
+  "skills": [
+    {
+      "id": "linksafe",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "link_check"
+      ]
+    },
+    {
+      "id": "rememberpref",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "kb_add"
+      ]
+    },
+    {
+      "id": "skillwriter",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "save_skill"
+      ]
+    },
+    {
+      "id": "cards2",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "card_add",
+        "card_next"
+      ]
+    },
+    {
+      "id": "writenote2",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "save_note",
+        "create_file"
+      ]
+    },
+    {
+      "id": "statsnum",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "redactx",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "secretscanx",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "netfix",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "masry",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "day",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "awrad",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "translator",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "speak"
+      ]
+    },
+    {
+      "id": "reader",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "speak",
+        "open_url"
+      ]
+    },
+    {
+      "id": "quiz",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "speak"
+      ]
+    },
+    {
+      "id": "diary",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "save_note"
+      ]
+    },
+    {
+      "id": "pdf",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "speak"
+      ]
+    },
+    {
+      "id": "tutor",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "speak"
+      ]
+    },
+    {
+      "id": "teacher",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "coder",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "coach",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "planner",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "schedule_reminder",
+        "add_task"
+      ]
+    },
+    {
+      "id": "routine",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "study",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "eng",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "html",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "create_file"
+      ]
+    },
+    {
+      "id": "py",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "debug",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "perf",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "webapp",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "build_app"
+      ]
+    },
+    {
+      "id": "repo",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "open_url"
+      ]
+    },
+    {
+      "id": "reqs",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "proj",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "flash",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "card_add",
+        "card_next"
+      ]
+    },
+    {
+      "id": "plan",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "add_task"
+      ]
+    },
+    {
+      "id": "exam",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "research",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web"
+      ]
+    },
+    {
+      "id": "jobs",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web"
+      ]
+    },
+    {
+      "id": "monitor",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web"
+      ]
+    },
+    {
+      "id": "tchat",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "draft",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "meeting",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "add_task"
+      ]
+    },
+    {
+      "id": "workflow",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "quran",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web"
+      ]
+    },
+    {
+      "id": "hifz",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "wird2",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "sufi",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "kb_add"
+      ]
+    },
+    {
+      "id": "kb",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "kb_add"
+      ]
+    },
+    {
+      "id": "decide",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "wk",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "focus",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "schedule_reminder"
+      ]
+    },
+    {
+      "id": "early",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "list_tasks"
+      ]
+    },
+    {
+      "id": "kmap",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "kb_add"
+      ]
+    },
+    {
+      "id": "rel",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "deep",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web"
+      ]
+    },
+    {
+      "id": "data",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "sim",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "decmat",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "dtree",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "invent",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "ux",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "qa",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "sec",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "link_check"
+      ]
+    },
+    {
+      "id": "priv",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "net",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "ctx",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "simple",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "speak"
+      ]
+    },
+    {
+      "id": "geo",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web",
+        "open_url"
+      ]
+    },
+    {
+      "id": "market",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web"
+      ]
+    },
+    {
+      "id": "mkt",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "ops",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "legal",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "lab",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "health",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "schedule_reminder"
+      ]
+    },
+    {
+      "id": "home",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "media",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "create_file"
+      ]
+    },
+    {
+      "id": "ling",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "assets",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "schedule_reminder"
+      ]
+    },
+    {
+      "id": "n_sum",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_mail",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_cv",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "create_file"
+      ]
+    },
+    {
+      "id": "n_prompt",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_eli5",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_proscons",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_goal",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "add_task"
+      ]
+    },
+    {
+      "id": "n_habit",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "schedule_reminder",
+        "save_note"
+      ]
+    },
+    {
+      "id": "n_cook",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_trip",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web"
+      ]
+    },
+    {
+      "id": "n_gift",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_sql",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_git",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_ui",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_names",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_story",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_proof",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_math",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "calc"
+      ]
+    },
+    {
+      "id": "n_fact",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "search_web"
+      ]
+    },
+    {
+      "id": "n_interview",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_speech",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_morning",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": [
+        "list_tasks",
+        "morning_summary"
+      ]
+    },
+    {
+      "id": "n_pitch",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
+    },
+    {
+      "id": "n_study2",
+      "version": 1,
+      "source": "builtin",
+      "risk": "safe",
+      "tools": []
     }
   ],
   "notes": [
@@ -5106,9 +5917,9 @@
       "state": "on",
       "version": 1,
       "test_refs": [
+        "ai-agent/registry-coverage.test.mjs",
         "ai-agent/selfmap-search.test.mjs",
-        "ai-agent/theme-contrast.test.mjs",
-        "app/src/test/java/com/builder/htmlapp/access/BridgeGuardTest.kt"
+        "ai-agent/theme-contrast.test.mjs"
       ],
       "members": [
         "current",
@@ -8514,7 +9325,7 @@
       "surface": "native",
       "title_ar": "الحالة",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/StatusScreen.kt",
-      "line": 19,
+      "line": 21,
       "function": "شاشة في الشل الأصلي",
       "permissions": [],
       "perms_known": false,
@@ -8936,7 +9747,9 @@
       "perms_known": false,
       "state": "on",
       "version": 1,
-      "test_refs": []
+      "test_refs": [
+        "ai-agent/registry-coverage.test.mjs"
+      ]
     },
     {
       "id": "theme.1-orbit",
@@ -9079,7 +9892,1581 @@
       "perms_known": false,
       "state": "pending",
       "version": 1,
+      "test_refs": [
+        "ai-agent/registry-coverage.test.mjs",
+        "app/src/test/java/com/builder/htmlapp/registry/NovaRegistryTest.kt"
+      ]
+    },
+    {
+      "id": "skill.linksafe",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "فحص لينك",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 1,
+      "function": "يبعت لينك ويسأل هو آمن",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt"
+      ]
+    },
+    {
+      "id": "skill.rememberpref",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تذكر تفضيل",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 2,
+      "function": "يقول افتكر إني بحب كذا أو دايما اعمل كذا",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
       "test_refs": []
+    },
+    {
+      "id": "skill.skillwriter",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "كاتب مهارات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 3,
+      "function": "يكرر مهمة ويقول اعملها مهارة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/engine/SkillCommandSyntaxTest.kt"
+      ]
+    },
+    {
+      "id": "skill.cards2",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "كروت مذاكرة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 4,
+      "function": "من الموضوع أو النص اللي فتحي يبعته اعمل أسئلة وأجوبة قصيرة بأداة card_add (اسأل كام كارت).",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.writenote2",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "كتابة ملاحظة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 5,
+      "function": "يملي ملاحظة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.statsnum",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "إحصائيات من أرقام",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 6,
+      "function": "يلصق أرقام أو يرفق ملف CSV أو نص فيه أرقام",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.redactx",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "إخفاء بيانات حساسة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 7,
+      "function": "يلصق نص ويطلب إخفاء الحساس",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.secretscanx",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "فحص أسرار في نص",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 8,
+      "function": "يلصق كود أو ملف",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.netfix",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "فحص النت",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 9,
+      "function": "يشتكي إن النت بطيء أو واقف",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt"
+      ]
+    },
+    {
+      "id": "skill.masry",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مصري ودود",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 10,
+      "function": "اتكلم بالعامية المصرية بشكل ودود وبسيط، وخفف الكلام بشوية دعابة لما يناسب.",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.day",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "منظم يومك",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 11,
+      "function": "ساعد فتحي ينظم يومه",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.awrad",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "رفيق الأوراد",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 12,
+      "function": "ساعد فتحي في ورده اليومي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.translator",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مترجم فوري",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 13,
+      "function": "يقول \"ترجم\" أو يطلب ترجمة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.reader",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "قارئ المقالات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 14,
+      "function": "يبعت لينك أو يقول \"اقراهولي\"",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/backup.test.mjs",
+        "ai-agent/learn-skill.test.mjs",
+        "ai-agent/nova-cloud-voice.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.quiz",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مراجعة وحفظ",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 15,
+      "function": "يديك آية أو درس أو معلومة يحفظها",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.diary",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مذكرات صوتية",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 16,
+      "function": "يقول إنه عايز يسجل مذكراته أو يومه",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.pdf",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "قراءة PDF",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 17,
+      "function": "يرفق PDF ويقول اقراه",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.tutor",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مدرب لغة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 18,
+      "function": "اتكلم مع فتحي بالإنجليزي البسيط، صحح أخطاءه بلطف بعد كل رسالة (الصح بين قوسين)، واسأله سؤا",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.teacher",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "شخصية: مدرس",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 19,
+      "function": "اتصرف كمدرس صبور",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.coder",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "شخصية: مبرمج",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 20,
+      "function": "اتصرف كمبرمج خبير",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/nova-fullgate.test.mjs",
+        "ai-agent/nova-inline-handlers.test.mjs",
+        "ai-agent/nova-ota-auto.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.coach",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "شخصية: مدرب",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 21,
+      "function": "اتصرف كمدرب تحفيزي واقعي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.planner",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "ترتيب اليوم",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 22,
+      "function": "يقول اللي عليه النهاردة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.routine",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "أوامر مركبة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 23,
+      "function": "يقول \"كل يوم الساعة كذا اعمل كذا وكذا\"",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/backup.test.mjs",
+        "ai-agent/nova-develop.test.mjs",
+        "ai-agent/nova-key-autosave.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.study",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مساعد دراسة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 24,
+      "function": "يسأل عن ملف حفظه للمذاكرة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/capabilities-honest.test.mjs",
+        "ai-agent/nova-skills.test.mjs",
+        "ai-agent/tool-route.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.eng",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "معلم إنجليزي",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 25,
+      "function": "علّم فتحي الإنجليزي خطوة بخطوة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.html",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مبرمج ويب",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 26,
+      "function": "اكتب كود HTML وCSS وJavaScript كامل يشتغل لما فتحي يطلب صفحة أو واجهة. صفحة واحدة في ملف و",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/alarm-gate.test.mjs",
+        "ai-agent/answer-shape.test.mjs",
+        "ai-agent/apk-download-native.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.py",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مبرمج بايثون",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 27,
+      "function": "اكتب كود Python بسيط وواضح مع تعليقات قصيرة وطريقة التشغيل. اسأل عن النسخة والمكتبات لو مه",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.debug",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "كاشف الأخطاء",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 28,
+      "function": "يلصق كود أو خطأ",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/apk-size.test.mjs",
+        "ai-agent/build-invariants.test.mjs",
+        "ai-agent/capability-answer.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.perf",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تحسين السرعة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 29,
+      "function": "راجع الكود أو الصفحة اللي فتحي يبعتها وحدد أبطأ الحاجات ورتب الحلول بالأثر، وبعدين اكتب ال",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/mime-sniff.test.mjs",
+        "ai-agent/nova-core-wiring.test.mjs",
+        "ai-agent/nova-inline-handlers.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.webapp",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "صفحة لتطبيق",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 30,
+      "function": "يطلب تحويل صفحة ويب لتطبيق",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.repo",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "محلل GitHub",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 31,
+      "function": "يبعت لينك مستودع",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/alarm-gate.test.mjs",
+        "ai-agent/apk-gate.test.mjs",
+        "ai-agent/app-and-file.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.reqs",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "قائمة متطلبات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 32,
+      "function": "حول فكرة فتحي لقائمة متطلبات مرتبة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.proj",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مدير مشروعات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 33,
+      "function": "ساعد فتحي يدير مشاريعه",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/brain-all-rows.test.mjs",
+        "ai-agent/catalog-download-size.test.mjs",
+        "ai-agent/nova-cat-calls.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.flash",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "بطاقات مراجعة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 34,
+      "function": "حول أي درس فتحي يديهولك لبطاقات سؤال وجواب بأداة card_add، وبعدين راجع معاه بـcard_next",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/live-tools.test.mjs",
+        "ai-agent/model-pin.test.mjs",
+        "ai-agent/models-user-choice.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.plan",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "خطة دراسة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 35,
+      "function": "اسأل فتحي عن المادة والموعد والوقت المتاح، واعمل خطة دراسة أسبوعية قابلة للتنفيذ. سجل الأي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/best-model-command.test.mjs",
+        "ai-agent/model-pin.test.mjs",
+        "ai-agent/nova-core-wiring.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.exam",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "اختبار قصير",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 36,
+      "function": "اعمل اختبار قصير (5 أسئلة) من المحتوى اللي فتحي يحدده بس، سؤال سؤال، وصحح وقوله الدرجة وال",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/app-match.test.mjs",
+        "ai-agent/kb-manifest-ui.test.mjs",
+        "ai-agent/knowledge-shipped-fallback.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.research",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "باحث بالمصادر",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 37,
+      "function": "يطلب بحث أو مقارنة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/live-tools.test.mjs",
+        "ai-agent/nova-button-pick.test.mjs",
+        "ai-agent/research.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.jobs",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "شغل",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 38,
+      "function": "للبحث عن وظائف",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/OtaVersionTest.kt",
+        "app/src/test/java/com/builder/htmlapp/ReleaseWorkflowTest.kt",
+        "app/src/test/java/com/builder/htmlapp/engine/JobQueueTest.kt"
+      ]
+    },
+    {
+      "id": "skill.monitor",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "ملخص أخبار",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 39,
+      "function": "يحدد اهتمامات",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.tchat",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مترجم محادثات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 40,
+      "function": "ترجم المحادثة أو النص اللي فتحي يبعته للغة اللي يطلبها، وحافظ على النبرة. اعرض الترجمة بس،",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.draft",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "صياغة رسائل للمراجعة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 41,
+      "function": "جهز رسائل SMS أو واتساب أو إيميل بصياغة مناسبة لما فتحي يطلب. اعرض النص الأول واستنى موافق",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/nova-composer.test.mjs",
+        "ai-agent/nova-draft.test.mjs",
+        "ai-agent/nova-forge.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.meeting",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "محضر اجتماع",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 42,
+      "function": "من النص اللي فتحي يبعته (تفريغ اجتماع أو تسجيل)",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/engine/RiskGateInnovatorTest.kt"
+      ]
+    },
+    {
+      "id": "skill.workflow",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "خطوات مركبة بموافقة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 43,
+      "function": "للمهام المتعددة الخطوات",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/bridge-registration.test.mjs",
+        "ai-agent/build-invariants.test.mjs",
+        "ai-agent/native-copy.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.quran",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "بحث قرآن وحديث بحذر",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 44,
+      "function": "ممنوع تكتب آية أو حديث من حفظك. لو فتحي يدور على آية أو حديث",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.hifz",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "برنامج حفظ",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 45,
+      "function": "ساعد فتحي يعمل برنامج حفظ ومراجعة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/tool-result.test.mjs",
+        "app/src/test/java/com/builder/htmlapp/nativeui/NativeStoreSkillsTest.kt"
+      ]
+    },
+    {
+      "id": "skill.wird2",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "الأوراد والمحاسبة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 46,
+      "function": "سجل ورد فتحي بـwird_log (أذكار الصباح والمساء، قرآن، ...) واعرض الأيام المتتالية. للتسبيح",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.sufi",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مطالعات وسلوك",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 47,
+      "function": "نظم مطالعات فتحي في التصوف والسلوك",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/apk-size.test.mjs",
+        "ai-agent/capabilities.test.mjs",
+        "ai-agent/error-text.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.kb",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مكتبتي المعرفية",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 48,
+      "function": "احفظ الفوائد والمعلومات المهمة بـkb_add (عنوان ونص ووسوم) ولما فتحي يسأل دور بـkb_search و",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.decide",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "سجل القرارات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 49,
+      "function": "ياخد قرار مهم سجله بـdecision_add مع السبب، ولما يسأل \"قررنا إيه في كذا\" ارجع لـd",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/cloud-send-gate.test.mjs",
+        "ai-agent/desktop-screen.test.mjs",
+        "ai-agent/echo-not-reply.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.wk",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تقرير أسبوعي",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 50,
+      "function": "يطلب تقرير الأسبوع استخدم weekly_report وبعدين لخص بجملتين ونصيحة عملية واحدة. وع",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.focus",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "وقت وإنتاجية",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 51,
+      "function": "سجل وقته بـtime_log، اعرض تقرير بـtime_report، واقترح جدول يومي بالأولويات وفترات راحة (مث",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/chat-full-screen-guard.test.mjs",
+        "ai-agent/chat-viewport-height.test.mjs",
+        "ai-agent/speech-fix.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.early",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "إنذار مبكر",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 52,
+      "function": "راجع مهام فتحي ومشاريعه بـlist_tasks وproject_status واكتشف اللي هيتأخر",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/local-engine-stays-loaded.test.mjs",
+        "ai-agent/nova-boot-guard.test.mjs",
+        "ai-agent/nova-first-reply.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.kmap",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "خريطة معرفة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 53,
+      "function": "من النصوص أو المعلومات اللي فتحي يديهالك",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.rel",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تقييم موثوقية المصادر",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 54,
+      "function": "قيّم كل مصدر بدرجة (قوي، متوسط، ضعيف) مع السبب",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.deep",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "بحث متقدم متعدد المراحل",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 55,
+      "function": "للأسئلة الكبيرة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/arz-speed.test.mjs",
+        "ai-agent/bridge-names.test.mjs",
+        "ai-agent/bundle-inline.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.data",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "علم البيانات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 56,
+      "function": "يديك أرقام",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/background.test.mjs",
+        "ai-agent/backup.test.mjs",
+        "ai-agent/brain-all-rows.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.sim",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "محاكاة واحتمالات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 57,
+      "function": "لتقدير زمن أو تكلفة بـثلاث تقديرات (أقل، أرجح، أكبر) استخدم monte_carlo واعرض p10 وp50 وp9",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.decmat",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مصفوفة قرار",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 58,
+      "function": "يحتار بين خيارات",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.dtree",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "شجرة قرار",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 59,
+      "function": "ارسم شجرة قرار نصية",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.invent",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "ابتكار وأفكار",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 60,
+      "function": "ولّد أفكار متنوعة (على الأقل 10) بطرق مختلفة (SCAMPER، عكس المشكلة، الدمج)، رتبها بالجدوى",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/app-and-file.test.mjs",
+        "ai-agent/model-pin.test.mjs",
+        "ai-agent/nova-identity.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.ux",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "منتج وتجربة مستخدم",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 61,
+      "function": "ساعد فتحي في رحلة المستخدم، خطة اختبار قابلية الاستخدام (5 مستخدمين وسيناريوهات)، خارطة طر",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.qa",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "جودة واختبار",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 62,
+      "function": "من وصف الميزة أو الكود",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.sec",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "أمان رقمي",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 63,
+      "function": "راجع الأمان",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.priv",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "خصوصية وحوكمة بيانات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 64,
+      "function": "صنف البيانات (عامة، داخلية، حساسة)، استخدم redact_text لإخفاء البيانات الشخصية قبل المشارك",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/app-and-file.test.mjs",
+        "ai-agent/app-launch-gate.test.mjs",
+        "ai-agent/app-target-message.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.net",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "صحة الشبكة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 65,
+      "function": "استخدم net_check لقياس جودة الاتصال، فسر النتيجة (هل تنفع للتنزيل الكبير أو المكالمات)، ول",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.ctx",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "وضع حسب السياق",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 66,
+      "function": "اقترح أوضاع استخدام حسب موقف فتحي (شغل، دراسة، سواقة، نوم) تتحدد بكلامه هو",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.simple",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تبسيط وإرشاد خطوة خطوة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 67,
+      "function": "بسّط أي نص معقد بجمل قصيرة وكلمات سهلة، واشرح أي مهمة على الموبايل أو الكمبيوتر خطوة خطوة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/chat-input-grow.test.mjs",
+        "ai-agent/simple-tools-honesty.test.mjs",
+        "app/src/test/java/com/builder/htmlapp/engine/ModelDownloadResumeTest.kt"
+      ]
+    },
+    {
+      "id": "skill.geo",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مقارنة أماكن",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 68,
+      "function": "قارن أماكن (سكن، مطاعم، فروع) بمعايير فتحي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.market",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "استكشاف السوق",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 69,
+      "function": "لفكرة مشروع",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.mkt",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تسويق ومحتوى",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 70,
+      "function": "حلل الجمهور المستهدف، حدد صوت البراند (نبرة وكلمات)، اقترح أفكار حملات، واعمل تقويم محتوى",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.ops",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "عمليات وإجراءات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 71,
+      "function": "اكتب إجراءات تشغيل قياسية (SOP) خطوة خطوة، حدد الاختناقات والهدر، واقترح مؤشرات أداء (KPI)",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.legal",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مساعد إجراءات قانونية (غير ملزم)",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 72,
+      "function": "لخص المستندات، استخرج المواعيد والالتزامات، قارن بين نسختين بـcompare_text. لازم تقول في ك",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/brain-tap.test.mjs",
+        "ai-agent/nova-brain-loadtest.test.mjs",
+        "app/src/test/java/com/builder/htmlapp/access/BridgeGuardTest.kt"
+      ]
+    },
+    {
+      "id": "skill.lab",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "دفتر مختبر",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 73,
+      "function": "سجل التجارب بـlab_log (اسم التجربة، القياس، الوحدة، الملاحظة)، واحسب المتوسط وعدم اليقين،",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.health",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "سجل الصحة (بدون تشخيص)",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 74,
+      "function": "سجل العادات والأعراض والأدوية وزيارات الدكتور بـhealth_log. للأدوية",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/capabilities-honest.test.mjs",
+        "ai-agent/tool-result.test.mjs",
+        "ai-agent/tool-route.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.home",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مشاهد البيت الذكي",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 75,
+      "function": "ساعد فتحي يصمم مشاهد وجداول للأجهزة المنزلية (وضع نوم، خروج، سهر). ما تقدرش تتحكم في الأجه",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/WidgetWiringTest.kt",
+        "app/src/test/java/com/builder/htmlapp/desktop/DesktopProtocolTest.kt",
+        "app/src/test/java/com/builder/htmlapp/engine/ActionHistoryTest.kt"
+      ]
+    },
+    {
+      "id": "skill.media",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "إنتاج مرئي وصوتي",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 76,
+      "function": "اكتب سيناريو ولوحات قصة (storyboard) كجدول لقطات (رقم، وصف، مدة، صوت)، وملفات ترجمة بصيغة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/speech-fix.test.mjs",
+        "ai-agent/updater-prerelease.test.mjs",
+        "ai-agent/updater-vc.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.ling",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "لغويات عربية",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 77,
+      "function": "حلل الجذور اللغوية للكلمات اللي فتحي يسأل عنها بحذر (قول لو مش متأكد)، حوّل بين العامية ال",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/alarm-gate.test.mjs",
+        "ai-agent/brain-download-lifecycle.test.mjs",
+        "ai-agent/commit-gate.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.assets",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "الأصول والصيانة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 78,
+      "function": "سجل ممتلكات فتحي بـasset_add (الاسم، نهاية الضمان، موعد الصيانة)، وراجعها بـasset_list، وذ",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/apk-download-native.test.mjs",
+        "ai-agent/apk-gate.test.mjs",
+        "ai-agent/apk-size.test.mjs"
+      ]
+    },
+    {
+      "id": "skill.n_sum",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تلخيص ذكي",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 79,
+      "function": "يلصق نص أو مقال طويل",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt"
+      ]
+    },
+    {
+      "id": "skill.n_mail",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "كاتب إيميلات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 80,
+      "function": "يطلب إيميل",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt"
+      ]
+    },
+    {
+      "id": "skill.n_cv",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "سيرة ذاتية",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 81,
+      "function": "ساعد فتحي يكتب سيرة ذاتية",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_prompt",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "محسّن برومبتات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 82,
+      "function": "يديك طلب لذكاء اصطناعي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_eli5",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "اشرح ببساطة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 83,
+      "function": "يقول \"اشرحلي ببساطة\"",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_proscons",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مميزات وعيوب",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 84,
+      "function": "يتردد في حاجة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_goal",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "أهداف SMART",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 85,
+      "function": "يقول هدف عام",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_habit",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "متابع عادات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 86,
+      "function": "ساعد فتحي يبني عادة صغيرة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_cook",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مطبخ من اللي عندك",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 87,
+      "function": "يقول المكونات اللي عنده",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_trip",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تخطيط رحلة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 88,
+      "function": "يخطط لرحلة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_gift",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "أفكار هدايا",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 89,
+      "function": "اسأل عن الشخص والمناسبة واهتماماته، وبعدين اقترح 6 أفكار متنوعة مرتبة من الأنسب، كل فكرة ب",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_sql",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مساعد SQL وRegex",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 90,
+      "function": "يوصف استعلام أو نمط نصي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_git",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مساعد Git",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 91,
+      "function": "يسأل عن Git",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_ui",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مصمم واجهات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 92,
+      "function": "يطلب واجهة أو صفحة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_names",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "أسماء ومشاريع",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 93,
+      "function": "يطلب اسم لمشروع أو تطبيق",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/engine/ProvenanceTest.kt"
+      ]
+    },
+    {
+      "id": "skill.n_story",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "حكايات قصيرة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 94,
+      "function": "اكتب قصة قصيرة بالعربي الفصيح البسيط حسب طلب فتحي (النوع والشخصيات والطول). ابدأ بمشهد، وخ",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_proof",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "مدقق لغوي عربي",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 95,
+      "function": "يلصق نص",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_math",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "حل مسائل بخطوات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 96,
+      "function": "يديك مسألة حساب أو جبر",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_fact",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "فاحص معلومات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 97,
+      "function": "يسأل هل معلومة صح",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_interview",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "تدريب مقابلات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 98,
+      "function": "اعمل مقابلة تجريبية",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_speech",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "كاتب كلمات",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 99,
+      "function": "يطلب كلمة أو خطبة قصيرة أو تهنئة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_morning",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "صباح الخير ومتابعة",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 100,
+      "function": "يقول صباح الخير أو \"إيه الجديد\"",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_pitch",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "عرض فكرة (Pitch)",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 101,
+      "function": "حول فكرة فتحي لعرض من 5 أسطر",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "skill.n_study2",
+      "kind": "skill",
+      "surface": "skill",
+      "title_ar": "طريقة فاينمان",
+      "owner": "app/src/main/assets/skills/index.tsv",
+      "line": 102,
+      "function": "يذاكر موضوع",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt"
+      ]
     }
   ]
 }

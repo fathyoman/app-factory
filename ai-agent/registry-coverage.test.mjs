@@ -170,3 +170,35 @@ test('حزمة الثيم الأولى كاملة: ٢٩ توكن وأشرطة ا
     const built = [...classic[1].matchAll(/"([a-z0-9-]+)",\s*"/g)].map((m) => m[1]);
     assert.deepEqual(built.slice().sort(), tokens.slice().sort(), 'مفاتيح الحزمة مش مطابقة لمفاتيح الثيم المبني');
 });
+
+/* ---------------------------------------------------------------- المهارات
+
+ * المهارات هي اللي بتتحقن في الـprompt وبتغيّر سلوك الموديل، وكانت الخانة الوحيدة اللي مالهاش
+ * صف في السجل. كل صف في `assets/skills/index.tsv` بقى عنصر، وسطر «امتى تتستخدم» هو وظيفته —
+ * يعني السؤال «إيه المهارات اللي عندي وكل واحدة بتعمل إيه» ليه إجابة في مكان واحد.
+ */
+test('كل مهارة في الفهرس ليها صف في السجل بنفس الاسم والوظيفة', () => {
+    const tsv = readFileSync(join(root, 'app/src/main/assets/skills/index.tsv'), 'utf8');
+    const rows = tsv.split('\n').filter((l) => l.trim());
+    assert.ok(rows.length >= 100, 'فهرس المهارات اتقصر: ' + rows.length);
+    assert.equal(registry.counts.skills, rows.length, 'عدد المهارات في العدّادات مش مطابق للفهرس');
+    const seen = new Set();
+    for (const raw of rows) {
+        const f = raw.split('\t');
+        assert.equal(f.length, 10, 'سطر مش على ١٠ حقول: ' + raw.slice(0, 40));
+        const id = f[0].trim();
+        assert.ok(!seen.has(id), 'مهارة مكررة: ' + id);
+        seen.add(id);
+        const e = entries.find((x) => x.id === 'skill.' + id);
+        assert.ok(e, 'مهارة مش في السجل: ' + id);
+        assert.equal(e.kind, 'skill');
+        assert.equal(e.title_ar, f[1].trim(), 'اسم المهارة مختلف: ' + id);
+        assert.equal(e.function, f[2].trim(), 'وظيفة المهارة مش سطر الاستخدام: ' + id);
+        assert.equal(e.version, Number(f[5]), 'نسخة المهارة مختلفة: ' + id);
+        assert.equal(e.state, Number(f[5]) >= 1 ? 'on' : 'unknown', 'حالة غريبة: ' + id);
+    }
+    const skillEntries = entries.filter((e) => e.kind === 'skill');
+    assert.equal(skillEntries.length, rows.length, 'صفوف المهارات في السجل مش مطابقة للفهرس');
+    const listed = new Set((registry.skills || []).map((s) => s.id));
+    assert.equal(listed.size, rows.length, 'قسم skills في السجل ناقص');
+});

@@ -680,6 +680,42 @@ if (has(DIST)) {
     }
 }
 
+/* ---------------------------------------------------------------- المهارات
+ * المهارات كانت الخانة التالتة اللي مالهاش سجل: الأزرار والأدوات والجسور في السجل، والحزم
+ * بقيت فيه، والمهارات لأ — مع إنها هي اللي بتتحقن في الـprompt وبتغيّر سلوك الموديل.
+ * المصدر `assets/skills/index.tsv` (١٠ حقول في السطر)، وكل صف بقى عنصر بمعرّف ثابت
+ * `skill.<id>`، ووظيفته هي سطر «امتى تتستخدم» اللي الكتالوج بيختار بيه.
+ * صف مش على الشكل (مش ١٠ حقول، أو معرّف فاضي) بيتسجل مشكلة في --check بدل ما يتخطى بصمت.
+ */
+const SKILLS = 'app/src/main/assets/skills/index.tsv';
+const skills = [];
+if (has(SKILLS)) {
+    const lines = read(SKILLS).split('\n');
+    for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
+        if (!raw.trim()) continue;
+        const f = raw.split('\t');
+        const id = (f[0] || '').trim();
+        if (f.length !== 10 || !id) {
+            skills.push({ id: '', line: i + 1, problem: 'سطر مش على الشكل (' + f.length + ' حقل)' });
+            continue;
+        }
+        const tools = (f[4] || '').split(',').map((t) => t.trim()).filter(Boolean);
+        const version = Number(f[5]) || 0;
+        skills.push({ id, version, source: (f[7] || '').trim(), risk: (f[8] || '').trim(), tools, line: i + 1 });
+        push({
+            id: 'skill.' + id,
+            kind: 'skill',
+            surface: 'skill',
+            titleAr: (f[1] || '').trim() || id,
+            owner: SKILLS + ':' + (i + 1),
+            function: (f[2] || '').trim() || 'مهارة ' + id,
+            state: version >= 1 ? 'on' : 'unknown',
+            testRefs: testRefs(id),
+        });
+    }
+}
+
 /* المسار والسطر بيتفصلوا: السطر بيتغيّر مع أي تعديل فوقه (ضجيج)، والمسار بيفضل. الـ--check
    بيقارن المسار مش السطر، عشان إضافة سطر في مكان تاني ما تفشّلش السجل. */
 for (const e of entries) {
@@ -707,6 +743,7 @@ const counts = {
     withoutTest: entries.filter((e) => !e.testRefs.length).length,
     duplicateIds: dupes.length,
     stalePins: stalePins.length,
+    skills: skills.length,
     packages: packs.length,
     packagesSigned: packs.filter((p) => p.signed).length,
 };
@@ -728,6 +765,14 @@ const out = {
        التشغيل وبيضم المثبّت على الجهاز عليها — يعني سؤال «إيه الثيمات اللي عندي» بيتسأل في
        مكان واحد. */
     packages: packs,
+    /* المهارات زي الحزم: السجل بيقول إيه الموجود، من إيه، وبأي نسخة. الحقول من الفهرس نفسه. */
+    skills: skills.filter((s) => s.id).map((s) => ({
+        id: s.id,
+        version: s.version,
+        source: s.source,
+        risk: s.risk,
+        tools: s.tools,
+    })),
     /* حدود معروفة، مكتوبة في السجل نفسه بدل ما تتساب للاستنتاج:
        - شاشة الزرار = أقرب شاشة قبله في الملف. الأزرار اللي بتتولد في نص JS مكانها مش في
          الماركب، فشاشتهم تقدير مش يقين.
@@ -790,13 +835,15 @@ if (CHECK) {
     if (dupes.length) problems.push('معرّفات مكرّرة: ' + dupes.slice(0, 5).join(', '));
     if (stalePins.length) problems.push('معرّفات مثبّتة بقت بلا زرار: ' + stalePins.length);
     if (counts.broken) problems.push('عناصر بلا وظيفة: ' + counts.broken);
+    const badSkills = skills.filter((s) => s.problem);
+    if (badSkills.length) problems.push('صفوف مهارات مش مقروءة: ' + badSkills.map((s) => 'سطر ' + s.line).join(', '));
     const badPacks = packs.filter((p) => p.problem);
     if (badPacks.length) problems.push('حزم في ' + DIST + ' مش مقروءة: ' + badPacks.map((p) => p.dir + ' (' + p.problem + ')').join(', '));
     if (problems.length) {
         for (const p of problems) console.log('FAIL: ' + p);
         process.exit(1);
     }
-    console.log('registry ok: ' + counts.entries + ' عنصر · ' + counts.broken + ' بلا وظيفة · ' + counts.duplicateIds + ' معرّف مكرر · ' + counts.packages + ' حزمة (' + counts.packagesSigned + ' موقّعة)');
+    console.log('registry ok: ' + counts.entries + ' عنصر · ' + counts.broken + ' بلا وظيفة · ' + counts.duplicateIds + ' معرّف مكرر · ' + counts.skills + ' مهارة · ' + counts.packages + ' حزمة (' + counts.packagesSigned + ' موقّعة)');
     process.exit(0);
 }
 
