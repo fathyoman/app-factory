@@ -90,6 +90,7 @@ object NativeAgent {
                 NativeMemorySkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() } +
                 NativeMusicSkills.build(true, AndroidMusic(app)) { System.currentTimeMillis() } +
                 NativePhotoSkills.build(true, AndroidPhotos(app)) { System.currentTimeMillis() } +
+                NativeVoiceNoteSkills.build(true, AndroidVoiceNote(app)) +
                 NativeSelfMap.build(true) {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
@@ -106,7 +107,8 @@ object NativeAgent {
                         "تذكير" to NativeReminderSkills.ids(true, AndroidReminders(app)),
                         "ذاكرة" to NativeMemorySkills.ids(true, VerifiedWrite(store), store),
                         "موسيقى" to NativeMusicSkills.ids(true, AndroidMusic(app)),
-                        "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app))
+                        "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
+                        "صوت" to NativeVoiceNoteSkills.ids(true, AndroidVoiceNote(app))
                     )
                 }
         }
