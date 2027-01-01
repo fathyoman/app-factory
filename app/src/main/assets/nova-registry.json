@@ -11,10 +11,10 @@
     "pins": "registry/button-ids.json"
   },
   "counts": {
-    "entries": 690,
+    "entries": 693,
     "byKind": {
-      "screen": 23,
-      "button": 202,
+      "screen": 24,
+      "button": 204,
       "row": 23,
       "tool": 118,
       "bridge": 19,
@@ -30,13 +30,13 @@
     },
     "bySurface": {
       "page": 470,
-      "native": 116,
+      "native": 119,
       "repo": 2,
       "skill": 102
     },
     "broken": 0,
-    "withTest": 306,
-    "withoutTest": 384,
+    "withTest": 308,
+    "withoutTest": 385,
     "duplicateIds": 0,
     "stalePins": 0,
     "skills": 102,
@@ -9322,6 +9322,20 @@
       ]
     },
     {
+      "id": "ui.shell.PacksScreen",
+      "kind": "screen",
+      "surface": "native",
+      "title_ar": "الحزم",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/PacksScreen.kt",
+      "line": 26,
+      "function": "شاشة في الشل الأصلي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
       "id": "ui.shell.SettingsScreen",
       "kind": "screen",
       "surface": "native",
@@ -9422,7 +9436,7 @@
       "surface": "native",
       "title_ar": "الشات",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 100,
+      "line": 102,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9436,7 +9450,7 @@
       "surface": "native",
       "title_ar": "الإعدادات",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 106,
+      "line": 108,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9450,7 +9464,21 @@
       "surface": "native",
       "title_ar": "الحالة",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 112,
+      "line": 114,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "ui.shell.shell.packsbtn",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "الحزم",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
+      "line": 120,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9464,7 +9492,21 @@
       "surface": "native",
       "title_ar": "الواجهة القديمة",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 118,
+      "line": 126,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "ui.shell.PacksScreen.go",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "نزّل",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/PacksScreen.kt",
+      "line": 109,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9915,7 +9957,7 @@
       "test_refs": [
         "ai-agent/pkg-theme.test.mjs",
         "ai-agent/registry-coverage.test.mjs",
-        "app/src/test/java/com/builder/htmlapp/registry/NovaRegistryTest.kt"
+        "app/src/test/java/com/builder/htmlapp/pkg/PackStoreTest.kt"
       ]
     },
     {
@@ -9929,7 +9971,9 @@
       "perms_known": false,
       "state": "pending",
       "version": 1,
-      "test_refs": []
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/pkg/PackStoreTest.kt"
+      ]
     },
     {
       "id": "skill.linksafe",
@@ -10104,7 +10148,9 @@
       "perms_known": false,
       "state": "on",
       "version": 1,
-      "test_refs": []
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/pkg/PackStoreTest.kt"
+      ]
     },
     {
       "id": "skill.translator",

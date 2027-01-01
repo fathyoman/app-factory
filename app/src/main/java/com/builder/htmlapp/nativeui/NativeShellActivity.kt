@@ -52,9 +52,11 @@ class NativeShellActivity : Activity() {
     private lateinit var chatBtn: Button
     private lateinit var settingsBtn: Button
     private lateinit var statusBtn: Button
+    private lateinit var packsBtn: Button
     private var chat: ChatScreen? = null
     private var settings: SettingsScreen? = null
     private var status: StatusScreen? = null
+    private var packs: PacksScreen? = null
     private var current: Screen? = null
     private var resumed = false
 
@@ -115,6 +117,12 @@ class NativeShellActivity : Activity() {
         statusBtn.setOnClickListener { showStatus() }
         header.addView(statusBtn)
 
+        packsBtn = Button(this)
+        packsBtn.text = "الحزم"
+        packsBtn.textSize = 12f
+        packsBtn.setOnClickListener { showPacks() }
+        header.addView(packsBtn)
+
         val old = Button(this)
         old.text = "الواجهة القديمة"
         old.textSize = 11f
@@ -165,9 +173,11 @@ class NativeShellActivity : Activity() {
         chat?.destroy()
         settings?.destroy()
         status?.destroy()
+        packs?.destroy()
         chat = null
         settings = null
         status = null
+        packs = null
         current = null
         super.onDestroy()
     }
@@ -204,6 +214,11 @@ class NativeShellActivity : Activity() {
     private fun showStatus() {
         val s = status ?: StatusScreen(this, host).also { status = it }
         show(s, statusBtn)
+    }
+
+    private fun showPacks() {
+        val s = packs ?: PacksScreen(this).also { packs = it }
+        show(s, packsBtn)
     }
 
     private fun show(next: Screen, active: Button) {

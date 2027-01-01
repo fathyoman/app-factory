@@ -35,7 +35,15 @@ class StatusScreen(
      * سطر السجل: بيتقرا مرة واحدة من الأصول، وبيتضم عليه الحزم المثبتة على الجهاز — عشان
      * السجل يبقى مصدر الحقيقة للأزرار والثيمات مع بعض، مش الاتنين في مكانين.
      */
-    private val registryLine: String by lazy {
+    private var registryCache: String? = null
+
+    /**
+     * سطر السجل: بيتحسب أول مرة، وبيتبطل كل ما الشاشة تتفتح تاني — عشان لو حزمة اتنزّلت والسجل
+     * اتغيّر، الشاشة ماتفضلش بتقول رقم قديم.
+     */
+    private fun registryLine(): String = registryCache ?: computeRegistryLine().also { registryCache = it }
+
+    private fun computeRegistryLine(): String {
         val loaded = try {
             NovaRegistry.parse(act.assets.open(NovaRegistry.ASSET).bufferedReader().use { it.readText() })
         } catch (_: Throwable) {
@@ -43,7 +51,7 @@ class StatusScreen(
         }
         val withPacks = NovaRegistry.withInstalled(loaded, installedPacks())
         val merged = NovaRegistry.withInstalledSkills(withPacks, installedPackSkills())
-        StatusText.registry(
+        return StatusText.registry(
             merged.entries.size,
             merged.broken,
             merged.ofKind("pack").size,
@@ -121,6 +129,7 @@ class StatusScreen(
     }
 
     override fun resume() {
+        registryCache = null
         ticking = true
         handler.post(tick)
     }
@@ -161,7 +170,7 @@ class StatusScreen(
         row("الرام الفاضية", snap.freeRam + " من " + snap.totalRam)
         row("المساحة الفاضية", snap.freeDisk)
         row("نسخة التطبيق", snap.version)
-        row("السجل", registryLine)
+        row("السجل", registryLine())
     }
 
     private fun row(label: String, value: String) {
