@@ -89,8 +89,22 @@ object ScreenTask {
         fun now(): Long
     }
 
-    /** بترجّع رد الموديل الخام؛ [parse] هي اللي تحكم عليه. */
-    fun run(goal: String, host: Host, plan: (seen: String, history: List<String>) -> String): Outcome {
+    /**
+     * سبب الوقوف لما فا يوقف المهمة بنفسه.
+     * الوقف بيحصل **بين خطوتين**: الخطوة اللي في نصها بتكمّل (بمحاولاتها) وبعدها بنقف.
+     */
+    const val STOPPED_BY_USER = "وقفتها انت"
+
+    /**
+     * بترجّع رد الموديل الخام؛ [parse] هي اللي تحكم عليه.
+     * [cancelled] بتتسأل في أول كل خطوة بس — مش في نص الخطوة — فالوقف ما بيقطعش دوسة أو كتابة.
+     */
+    fun run(
+        goal: String,
+        host: Host,
+        plan: (seen: String, history: List<String>) -> String,
+        cancelled: () -> Boolean = { false }
+    ): Outcome {
         val t0 = host.now()
         val lines = ArrayList<Line>()
         val history = ArrayList<String>()
@@ -100,6 +114,7 @@ object ScreenTask {
         var steps = 0
 
         while (true) {
+            if (cancelled()) { stopped = STOPPED_BY_USER; break }
             if (steps >= MAX_STEPS) { stopped = "وصلت لحد " + MAX_STEPS + " خطوة"; break }
             if (host.now() - t0 >= MAX_MS) { stopped = "خلص الوقت (" + (MAX_MS / 1000) + " ثانية)"; break }
             val seen = host.read()

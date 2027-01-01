@@ -30,6 +30,9 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
     }
 
     @Volatile private var running = false
+
+    /** فا داس «وقّف»: الحلقة بتقراها في أول الخطوة اللي بعدها، مش في نص الخطوة. */
+    @Volatile private var stopRequested = false
     @Volatile private var lastReport: String? = null
 
     private fun screen(): AndroidScreen = AndroidScreen()
@@ -37,6 +40,14 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
     override fun available(): Boolean = try { screen().available() } catch (t: Throwable) { false }
 
     override fun busy(): Boolean = running
+
+    /** وقف بين خطوتين. بترجّع اللي فا بيشوفه على طول. */
+    override fun stop(): String {
+        if (!running) return "مفيش مهمة شغالة دلوقت."
+        stopRequested = true
+        return "تمام، هوقف قبل الخطوة اللي بعدها. لو أنا في نص خطوة دلوقت هخلّصها الأول، " +
+            "والتقرير هيقول «" + ScreenTask.STOPPED_BY_USER + "»."
+    }
 
     override fun last(): String? = lastReport ?: readPref()
 
@@ -65,10 +76,16 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
     fun startWith(goal: String, generate: (String) -> String): String {
         if (running) return "فيه مهمة شغالة بالفعل — استنى لما تخلص."
         running = true
+        stopRequested = false
         val host = AndroidHost(screen())
         worker.execute {
             val outcome = try {
-                ScreenTask.run(goal, host) { seen, history -> generate(prompt(goal, seen, history)) }
+                ScreenTask.run(
+                    goal = goal,
+                    host = host,
+                    plan = { seen, history -> generate(prompt(goal, seen, history)) },
+                    cancelled = { stopRequested }
+                )
             } catch (t: Throwable) {
                 ScreenTask.Outcome(
                     goal = goal,

@@ -24,6 +24,11 @@ class NativeTaskSkillsTest {
             started.add(goal)
             return "بدأت المهمة على الشاشة: " + goal
         }
+        override fun stop(): String {
+            stops++
+            return "تمام، هوقف قبل الخطوة اللي بعدها."
+        }
+        var stops = 0
         override fun last() = last
     }
 
@@ -43,7 +48,7 @@ class NativeTaskSkillsTest {
         assertEquals(0, NativeTaskSkills.build(false, Fake()) { now }.size)
         assertEquals(0, NativeTaskSkills.build(true, null) { now }.size)
         assertEquals(
-            listOf("screen_task", "task_report"),
+            listOf("screen_task", "task_stop", "task_report"),
             NativeTaskSkills.build(true, Fake()) { now }.map { it.id }
         )
     }
@@ -104,6 +109,16 @@ class NativeTaskSkillsTest {
         val card = PendingActions.pending(now).single()
         PendingActions.cancel(card.id, now)
         assertTrue(t.started.isEmpty())
+        assertTrue(PendingActions.pending(now).isEmpty())
+    }
+
+    @Test
+    fun stoppingNeedsNoCardAndReachesTheLoop() {
+        val t = Fake()
+        val (ok, text) = run(t, "task_stop", emptyMap())
+        assertTrue(ok)
+        assertEquals(1, t.stops)
+        assertTrue(text.contains("هوقف"))
         assertTrue(PendingActions.pending(now).isEmpty())
     }
 

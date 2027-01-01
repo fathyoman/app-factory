@@ -87,6 +87,26 @@ class ScreenTaskTest {
     }
 
     @Test
+    fun theUserStopLandsBetweenStepsNotInsideOne() {
+        val host = FakeHost()
+        var asked = 0
+        val o = ScreenTask.run("لف", host, planner("TAP 1"), cancelled = { asked++ >= 1 })
+        assertEquals(1, o.lines.size)                     // الخطوة اللي كانت شغالة خلصت
+        assertEquals(1, host.taps.size)                   // ومفيش دوسة تانية بعدها
+        assertEquals(ScreenTask.STOPPED_BY_USER, o.stoppedBy)
+        assertTrue(ScreenTask.report(o).contains("وقفتها انت"))
+    }
+
+    @Test
+    fun stoppingBeforeTheFirstStepDoesNothingAtAll() {
+        val host = FakeHost()
+        val o = ScreenTask.run("حاجة", host, planner("TAP 1"), cancelled = { true })
+        assertTrue(o.lines.isEmpty())
+        assertTrue(host.taps.isEmpty())
+        assertEquals(ScreenTask.STOPPED_BY_USER, o.stoppedBy)
+    }
+
+    @Test
     fun theStepCapStopsTheLoop() {
         val host = FakeHost()
         val o = ScreenTask.run("لف", host, planner("TAP 1"))

@@ -28,13 +28,16 @@ object NativeTaskSkills {
         /** بتبدأ المهمة في الخلفية وبترجّع اللي فا يشوفه على طول. */
         fun start(goal: String): String
 
+        /** بتوقف المهمة اللي شغالة بين خطوتين، وبترجّع اللي فا بيشوفه. */
+        fun stop(): String
+
         /** آخر تقرير محفوظ، أو null لو مفيش. */
         fun last(): String?
     }
 
     fun build(enabled: Boolean, tasks: Tasks?, now: () -> Long): List<ToolSkill> {
         if (!enabled || tasks == null) return emptyList()
-        return listOf(screenTask(tasks, now), report(tasks))
+        return listOf(screenTask(tasks, now), stopTask(tasks), report(tasks))
     }
 
     fun ids(enabled: Boolean, tasks: Tasks?): List<String> =
@@ -69,6 +72,19 @@ object NativeTaskSkills {
         }
         true to ("محتاج موافقتك على مهمة على الشاشة.\n" + cardBody(goal) +
             "\nدوس «" + card.approveLabel + "» وأنا أبدأ، أو «" + card.cancelLabel + "» وأنا ألغي.")
+    }
+
+    /**
+     * الوقف مش تغيير على الجهاز — ده إيقاف لشغل شغال، فمفيش كارت.
+     * والوقف بيحصل بين خطوتين: الخطوة اللي في نصها بتكمّل، وبعدها بنقف.
+     */
+    private fun stopTask(tasks: Tasks) = tool(
+        "task_stop",
+        "وقّف المهمة اللي على الشاشة. مفيش وسايط. الوقف بيحصل قبل الخطوة اللي بعدها، " +
+            "والتقرير بيقول «" + ScreenTask.STOPPED_BY_USER + "».",
+        emptyMap()
+    ) { _ ->
+        true to tasks.stop()
     }
 
     private fun report(tasks: Tasks) = tool(
