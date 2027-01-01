@@ -240,7 +240,50 @@ class ChatScreen(
         /* أداة قراءة واضحة بتتنفّذ الأول، والرد بيتبني على نتيجتها — مش على كلام الموديل عنها.
            الطلب اللي مش أداة بيمشي زي ما هو، بالرد المتدفّق. */
         val tool = NativeIntent.match(line.text)
-        if (tool != null) startTool(tool, line.text) else startReply()
+        if (tool != null) {
+            startTool(tool, line.text)
+        } else if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) {
+            startAgent(line.text)
+        } else {
+            startReply()
+        }
+    }
+
+    /**
+     * مسار الموديل-بيختار-أداة: مش متدفّق بقصد (الحلقة بتسأل الموديل أكتر من مرة)، ومقفول
+     * افتراضيًا بمفتاحه.
+     */
+    private fun startAgent(said: String) {
+        val tv = addBubble("…", mine = false)
+        bubble = tv
+        setBusy(true)
+        NativeAgent.reply(act, session.system(), said) { answer ->
+            act.runOnUiThread {
+                if (bubble === tv) bubble = null
+                when (answer) {
+                    is NativeBrain.Answer.Ok -> {
+                        if (answer.text.isBlank()) {
+                            tv.text = "الرد رجع فاضي."
+                            tv.setTextColor(BAD)
+                            session.addNova(tv.text.toString(), failed = true)
+                        } else {
+                            tv.text = answer.text
+                            save(session.addNova(answer.text))
+                            if (NativeUiFlag.speakEnabled(act)) voice.speak(answer.text)
+                        }
+                    }
+                    is NativeBrain.Answer.Failed -> {
+                        val said2 = explain(answer.kind, answer.reason)
+                        tv.text = said2
+                        tv.setTextColor(BAD)
+                        session.addNova(said2, failed = true)
+                    }
+                }
+                session.endTurn()
+                setBusy(false)
+                scrollBottom()
+            }
+        }
     }
 
     private fun startTool(tool: NativeTool, said: String) {
