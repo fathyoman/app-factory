@@ -405,7 +405,7 @@ class ChatScreen(
     }
 
     private companion object {
-        const val CONV = "native-chat"
+        const val CONV = NativeChatSession.CONV
         const val PAINT_MS = 120L
         const val MIC_PERMISSION = 71
         val CARD = 0xFF1E1F20.toInt()

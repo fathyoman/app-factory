@@ -1,7 +1,13 @@
 package com.builder.htmlapp.nativeui
 
 /** الأدوات اللي الشات الأصلي بينفّذها بنفسه قبل أي رد. كلها قراءة: مابتغيّرش حاجة على الموبايل. */
-enum class NativeTool { STATUS, TIME, BATTERY, STORAGE, RAM, MEMORY }
+enum class NativeTool {
+    /* الستة دول بيفتحهم الطلب الحتمي (NativeIntent) وكمان الموديل. */
+    STATUS, TIME, BATTERY, STORAGE, RAM, MEMORY,
+    /* دول للموديل بس: محتاجة وسايط، والطلب العادي مش بيوصفها. */
+    CALC, STATS, MONTE_CARLO, REDACT, SECRET_SCAN, COMPARE, LINK_CHECK, DEVICE_INFO,
+    CAPABILITIES, CHECK_ENGINE, DAY_DIGEST, STORAGE_SCAN, LIST_APPS
+}
 
 /**
  * هل الرسالة دي بتطلب حقيقة من الجهاز؟

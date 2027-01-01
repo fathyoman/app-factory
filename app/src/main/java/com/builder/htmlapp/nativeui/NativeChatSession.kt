@@ -20,6 +20,8 @@ class NativeChatSession(
         const val USER = "user"
         const val NOVA = "nova"
         const val MAX_INPUT = 4000
+        /** اسم المحادثة الأصلية في مخزن الموبايل — مكان واحد يعرفه الشات والأدوات. */
+        const val CONV = "native-chat"
         const val USER_LABEL = "فتحي"
         const val NOVA_LABEL = "نوفا"
     }
