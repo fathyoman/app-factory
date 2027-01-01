@@ -61,7 +61,17 @@ object ScreenTask {
      */
     fun dangerIn(screen: String): String? {
         val t = NativeIntent.norm(screen)
-        fun has(vararg words: String) = words.any { t.contains(NativeIntent.norm(it)) }
+        /* الكلمات اللاتينية بتتقارن بحدود كلمة: «pin» جوه «spinning» مش طلب باسورد،
+           و«send» جوه «sender» مش زرار إرسال. العربي بيفضل contains لأنه بيتلزق. */
+        fun hit(word: String): Boolean {
+            val w = NativeIntent.norm(word)
+            if (w.isEmpty()) return false
+            val latin = w.all { it in 'a'..'z' || it in '0'..'9' || it == ' ' }
+            if (!latin) return t.contains(w)
+            val pattern = "(?<![a-z0-9])" + Regex.escape(w) + "(?![a-z0-9])"
+            return Regex(pattern).containsMatchIn(t)
+        }
+        fun has(vararg words: String) = words.any { hit(it) }
         return when {
             has("permissioncontroller", "اسمح", "منح الاذن", "allow") -> "شاشة فيها طلب صلاحية"
             has("كلمه السر", "باسورد", "password", "pin", "نمط القفل") -> "شاشة فيها طلب باسورد"

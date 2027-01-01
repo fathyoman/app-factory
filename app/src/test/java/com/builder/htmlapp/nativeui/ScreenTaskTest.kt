@@ -169,4 +169,20 @@ class ScreenTaskTest {
         assertTrue(host.taps.isEmpty())
         assertTrue(o.lines.isEmpty())
     }
+
+    /* «pin» جوه «spinning» و«send» جوه «sender» مش إشارات خطر — الكلمة اللاتينية بحدودها. */
+    @Test
+    fun latinDangerWordsOnlyMatchWholeWords() {
+        assertEquals(null, ScreenTask.dangerIn("Now spinning the wheel"))
+        assertEquals(null, ScreenTask.dangerIn("Sender: Ahmed"))
+        assertEquals(null, ScreenTask.dangerIn("Shopping cart is empty"))
+        assertEquals("شاشة فيها طلب باسورد", ScreenTask.dangerIn("Enter your PIN"))
+        assertEquals("شاشة فيها إرسال لحد", ScreenTask.dangerIn("Send"))
+    }
+
+    @Test
+    fun arabicSignalsStillMatchInsideTheSentence() {
+        assertEquals("شاشة فيها طلب باسورد", ScreenTask.dangerIn("من فضلك أدخل كلمة السر"))
+        assertEquals("شاشة فيها دفع أو شراء", ScreenTask.dangerIn("اضغط ادفع دلوقتي"))
+    }
 }

@@ -65,7 +65,8 @@ object NativeMemorySkills {
             }
             if (hits.size >= LIMIT) break
         }
-        if (hits.isEmpty()) false to ("مفيش حاجة متسجّلة فيها «" + q + "».")
+        /* مفيش نتيجة = إجابة، مش فشل. الفشل معناه إن الأداة ماقدرتش تشتغل. */
+        if (hits.isEmpty()) true to ("مفيش حاجة متسجّلة فيها «" + q + "».")
         else true to ("لقيت " + hits.size + ":\n" + hits.joinToString("\n"))
     }
 
