@@ -11,10 +11,27 @@ import android.content.Context
 object NativeUiFlag {
     const val PREFS = "nova_native_ui"
     const val KEY_CHAT = "chat"
+    const val KEY_SPEAK = "speak"
 
     @JvmStatic
     fun chatEnabled(ctx: Context): Boolean = try {
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CHAT, false)
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** النطق شغال افتراضيًا: الصوت هو اللي فا طلبه من الأول، والمفتاح ده لللي مش عايزه. */
+    @JvmStatic
+    fun speakEnabled(ctx: Context): Boolean = try {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SPEAK, true)
+    } catch (_: Throwable) {
+        true
+    }
+
+    @JvmStatic
+    fun setSpeakEnabled(ctx: Context, on: Boolean): Boolean = try {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_SPEAK, on).commit()
     } catch (_: Throwable) {
         false
     }
