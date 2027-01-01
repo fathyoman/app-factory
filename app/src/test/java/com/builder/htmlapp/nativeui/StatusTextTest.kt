@@ -1,6 +1,7 @@
 package com.builder.htmlapp.nativeui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** كلام شاشة الحالة: «جاهز» مش بتتقال غير لما تكون جاهزة فعلًا. */
@@ -50,6 +51,13 @@ class StatusTextTest {
         assertEquals("مفيش موديل شغال", StatusText.model("", false))
         assertEquals("1.7b · جاهز", StatusText.model("1.7b", true))
         assertEquals("1.7b · مش جاهز", StatusText.model("1.7b", false))
+    }
+
+    @Test
+    fun theRegistryLineCarriesItsNumbers() {
+        assertEquals("12 عنصر · 0 بلا وظيفة", StatusText.registry(12, 0))
+        assertEquals("مش مقروء", StatusText.registry(0, 0))
+        assertTrue(StatusText.registry(10, 2).contains("2"))
     }
 
     @Test

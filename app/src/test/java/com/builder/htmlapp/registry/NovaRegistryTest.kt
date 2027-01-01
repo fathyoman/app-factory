@@ -1,0 +1,105 @@
+package com.builder.htmlapp.registry
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * تست السجل الحقيقي: بيقرا `assets/nova-registry.json` اللي بيتولّد في البناء، مش نسخة مكتوبة
+ * بإيد. لو المولّد طلّع سجل بايظ (معرّف مكرر، عنصر بلا وظيفة، نسخة صفر)، التست ده بيفشل.
+ */
+class NovaRegistryTest {
+
+    private fun asset(): File {
+        val candidates = listOf(
+            File("src/main/assets/nova-registry.json"),
+            File("app/src/main/assets/nova-registry.json"),
+        )
+        for (f in candidates) if (f.exists()) return f
+        throw AssertionError("مفيش nova-registry.json في الأصول — شغّل scripts/gen-registry.mjs")
+    }
+
+    private fun loaded(): NovaRegistry.Loaded = NovaRegistry.parse(asset().readText())
+
+    @Test
+    fun theRealRegistryParses() {
+        val l = loaded()
+        assertTrue("السجل اتفشل يتقري: " + l.dropped.joinToString(" · "), l.dropped.isEmpty())
+        assertTrue("السجل فاضي", l.entries.size > 400)
+    }
+
+    @Test
+    fun everyEntryHasAnIdAndAFunction() {
+        val l = loaded()
+        val problems = l.problems()
+        assertEquals("عيوب في السجل: " + problems.take(5).joinToString(" · "), 0, problems.size)
+    }
+
+    @Test
+    fun countsInTheFileMatchTheEntries() {
+        val root = JSONObject(asset().readText())
+        val declared = root.getJSONObject("counts").getInt("entries")
+        assertEquals(declared, loaded().entries.size)
+    }
+
+    @Test
+    fun nothingIsBroken() {
+        assertEquals("عناصر بلا تنفيذ في السجل", 0, loaded().broken)
+    }
+
+    @Test
+    fun everyIdHasAShape() {
+        for (e in loaded().entries) {
+            assertTrue("معرّف مش على الشكل: " + e.id, e.id.contains(".") && !e.id.contains(" "))
+        }
+    }
+
+    @Test
+    fun bothSurfacesAreCovered() {
+        val l = loaded()
+        val page = l.entries.count { it.surface == "page" }
+        val native = l.entries.count { it.surface == "native" }
+        assertTrue("الصفحة مش مغطاة", page > 200)
+        assertTrue("الشل الأصلي مش مغطى", native > 50)
+    }
+
+    @Test
+    fun pageToolsAndNativeToolsAreBothThere() {
+        val l = loaded()
+        val pageTools = l.entries.filter { it.kind == "tool" && it.surface == "page" }
+        val nativeTools = l.entries.filter { it.kind == "tool" && it.surface == "native" }
+        assertTrue("أدوات الصفحة ناقصة", pageTools.size > 90)
+        assertTrue("أدوات الشل ناقصة", nativeTools.size > 10)
+        assertNotNull("أداة مش موجودة في السجل: save_note", l.byId("tool.save_note"))
+        assertNull("معرّف مش المفروض يكون موجود", l.byId("tool.مش_موجود"))
+    }
+
+    @Test
+    fun aMissingOrBrokenFileIsNotACrash() {
+        assertEquals(0, NovaRegistry.parse(null).entries.size)
+        assertEquals(0, NovaRegistry.parse("").entries.size)
+        assertEquals(0, NovaRegistry.parse("مش JSON").entries.size)
+        assertEquals(0, NovaRegistry.parse("{}").entries.size)
+        assertTrue(NovaRegistry.parse("مش JSON").dropped.isNotEmpty())
+    }
+
+    @Test
+    fun anEntryWithoutAFunctionIsReported() {
+        val json = "{\"entries\":[{\"id\":\"x.y\",\"kind\":\"button\",\"state\":\"on\",\"function\":\"\",\"version\":1}]}"
+        val l = NovaRegistry.parse(json)
+        assertEquals(1, l.entries.size)
+        assertEquals(1, l.problems().size)
+    }
+
+    @Test
+    fun aDuplicateIdIsReported() {
+        val one = "{\"id\":\"x.y\",\"kind\":\"button\",\"state\":\"on\",\"function\":\"f()\",\"version\":1}"
+        val l = NovaRegistry.parse("{\"entries\":[" + one + "," + one + "]}")
+        assertEquals(2, l.entries.size)
+        assertEquals(1, l.problems().size)
+    }
+}
