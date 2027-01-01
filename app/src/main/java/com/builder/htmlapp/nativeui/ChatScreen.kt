@@ -44,6 +44,7 @@ class ChatScreen(
     private lateinit var sendBtn: Button
     private lateinit var micBtn: Button
     private lateinit var statusLine: TextView
+    private lateinit var avatarView: NovaAvatarView
     private lateinit var cardBar: LinearLayout
     private var saveWarned = false
 
@@ -89,6 +90,7 @@ class ChatScreen(
         ScreenTaskRunner.onReport = null
         NativeBrain.stop(act)
         voice.shutdown()
+        try { avatarView.dispose() } catch (_: Throwable) {}
         try { store?.close() } catch (_: Throwable) {}
         store = null
     }
@@ -151,6 +153,10 @@ class ChatScreen(
         list.setPadding(dp(10), dp(4), dp(10), dp(10))
         scroller.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        /* أفاتار نوفا: ثابت فوق شريط الكتابة، وحالته مرتبطة بالاستماع والتفكير والنطق. */
+        avatarView = NovaAvatarView(act)
+        root.addView(avatarView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(76)))
 
         /* كارت التأكيد: بيتحط بين الشات وصندوق الكتابة، وبيظهر بس لما فيه طلب مستني قرار فا. */
         cardBar = LinearLayout(act)
@@ -352,7 +358,7 @@ class ChatScreen(
     }
 
     override fun onListening(on: Boolean) {
-        act.runOnUiThread { micBtn.text = if (on) "⏹" else "🎤" }
+        act.runOnUiThread { micBtn.text = if (on) "⏹" else "🎤"; avatarView.setState(if (on) NovaAvatarView.State.LISTENING else NovaAvatarView.State.IDLE) }
     }
 
     /* ---------- الإرسال ---------- */
@@ -537,10 +543,14 @@ class ChatScreen(
      * على «نوفا تنطق: لأ»، فالإعداد كان بيتحترم في مسار ومش في التاني.
      */
     private fun speakIfEnabled(text: String) {
-        if (NativeUiFlag.speakEnabled(act)) voice.speak(text)
+        if (NativeUiFlag.speakEnabled(act)) {
+            avatarView.setState(NovaAvatarView.State.SPEAKING)
+            voice.speak(text) { act.runOnUiThread { avatarView.setState(NovaAvatarView.State.IDLE) } }
+        }
     }
 
     private fun setBusy(on: Boolean) {
+        avatarView.setState(if (on) NovaAvatarView.State.THINKING else NovaAvatarView.State.IDLE)
         sendBtn.text = if (on) "وقّف" else "ابعت"
         input.isEnabled = !on
         /* الكارت بيتحدّث بعد كل دور: لو أداة حطّت طلب، بيظهر فورًا. */
