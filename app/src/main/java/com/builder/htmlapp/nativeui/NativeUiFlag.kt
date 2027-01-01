@@ -31,25 +31,29 @@ object NativeUiFlag {
     }
 
     /**
-     * أدوات يختارها الموديل بنفسه (QwenToolLoop). مقفولة افتراضيًا: ما اتجرّبتش على موديل حقيقي،
-     * ومش عايزين نسخة توصل لفتحي وفيها سلوك مش متقاس. مفتاح مستقل عن مفتاح الشات الأصلي.
+     * أدوات يختارها الموديل بنفسه (QwenToolLoop).
+     *
+     * بقت **مفتوحة افتراضيًا** (١ يناير، من شاشة فا): على ١٤٧٠ كان الموديل شايف ١١ أداة بس،
+     * والباقي مقفول تحت مفتاح. المفتاح فضل موجود عشان أي حد يقفلها، بس الافتراضي بقى شغال —
+     * «افتح واتساب» و«ظبط منبه» لازم يوصلوا لأداة.
      */
     @JvmStatic
     fun toolLoopEnabled(ctx: Context): Boolean = try {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_TOOL_LOOP, false)
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_TOOL_LOOP, true)
     } catch (_: Throwable) {
-        false
+        true
     }
 
     /**
-     * أدوات المخزن (ملاحظات، مهام، روتين). مقفولة افتراضيًا: طول ما هي مقفولة مفيش أداة بتتسجل،
-     * يعني مفيش مسار كتابة جديد شغال في نسخة فا.
+     * كل الأدوات (مخزن، ملفات، إعدادات، جهاز، شاشة، مهام، تليفون، نظام، نطق، تذكير، ذاكرة، موسيقى،
+     * كاميرا، ملخص، مكان، ربط، تحكم، نسخ). بقت **مفتوحة افتراضيًا** (١ يناير): المفتاح المقفول
+     * كان بيمنع ٧٩ أداة من إنها توصل للموديل أصلًا. المفتاح فضل عشان الإقفال الطارئ.
      */
     @JvmStatic
     fun storeEnabled(ctx: Context): Boolean = try {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_STORE, false)
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_STORE, true)
     } catch (_: Throwable) {
-        false
+        true
     }
 
     @JvmStatic
