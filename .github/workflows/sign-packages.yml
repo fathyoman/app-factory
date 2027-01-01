@@ -38,10 +38,12 @@ jobs:
           set -e
           git config user.name 'Nova release'
           git config user.email 'nova@local'
-          if git diff --quiet -- packs/dist; then
+          # الترتيب مهم: الملفات المولّدة (manifest.txt و index.json) جديدة وغير متعقّبة،
+          # و`git diff` مابيشوفهاش — فبنضيفها الأول وبعدين نسأل الـstaged.
+          git add -A packs/dist
+          if git diff --cached --quiet -- packs/dist; then
             echo "مفيش تغيير في packs/dist"
             exit 0
           fi
-          git add packs/dist
           git commit -m "packs: توقيع الحزم + الفهرس (workflow، مفتاح من السرّ)"
           git push origin "HEAD:${GITHUB_REF_NAME}"
