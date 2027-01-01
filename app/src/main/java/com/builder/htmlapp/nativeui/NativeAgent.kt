@@ -83,6 +83,7 @@ object NativeAgent {
                 NativeThinkSkills.build(true, store) { System.currentTimeMillis() } +
                 NativeScreenSkills.build(true, AndroidScreen()) { System.currentTimeMillis() } +
                 NativeTaskSkills.build(true, ScreenTaskRunner) { System.currentTimeMillis() } +
+                NativePhoneSkills.build(true, AndroidPhone(app)) { System.currentTimeMillis() } +
                 NativeSelfMap.build(true) {
                     listOf(
                         "قراءة" to NativeSkills.ids(),
@@ -92,7 +93,8 @@ object NativeAgent {
                         "جهاز" to NativeDeviceSkills.ids(true, AndroidUi(app)),
                         "تفكير" to NativeThinkSkills.ids(true, store),
                         "شاشة" to NativeScreenSkills.ids(true, AndroidScreen()),
-                        "مهمة" to NativeTaskSkills.ids(true, ScreenTaskRunner)
+                        "مهمة" to NativeTaskSkills.ids(true, ScreenTaskRunner),
+                        "تليفون" to NativePhoneSkills.ids(true, AndroidPhone(app))
                     )
                 }
         }
