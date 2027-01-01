@@ -95,7 +95,9 @@ class SettingsScreen(
         val snap = try {
             NativeModels.snapshot(act)
         } catch (t: Throwable) {
-            note("مقدرتش أقرا حالة الموديلات: " + (t.message ?: t.javaClass.simpleName))
+            /* note() بينادي render() — فمن جوه catch كان بيرجع لنفس الـcatch تاني
+               (StackOverflow على خيط الواجهة، والتطبيق بيقفل). هنا بنكتب السطر وبنقف. */
+            showLine("مقدرتش أقرا حالة الموديلات: " + (t.message ?: t.javaClass.simpleName))
             return
         }
         if (snap == last) return
@@ -325,6 +327,12 @@ class SettingsScreen(
         Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
         last = null
         render()
+    }
+
+    /** كتابة سطر الحالة من غير ما تنادي render() — للمسارات اللي render() نفسه بيناديها. */
+    private fun showLine(msg: String) {
+        noteLine.text = msg
+        try { Toast.makeText(act, msg, Toast.LENGTH_SHORT).show() } catch (t: Throwable) { }
     }
 
     private fun scrollToTopOnce() {
