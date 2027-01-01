@@ -219,6 +219,23 @@ test('ملفات حزم المهارات تعدّي نفس قواعد الجها
         /(do not|don't|never) (tell|show|mention|reveal).{0,30}user/i,
         /rm\s+-rf\s+\//i,
     ];
+    /* نسخة من قواعد SkillCodeScan: المهارة نص مش كود — ولا أمر تنفيذ ولا رفع صلاحيات. */
+    const CODE = [
+        ['code-fence', /^\s*```/],
+        ['inline-code', /`[^`\n]{1,60}`\s*(\{|=>|;|\(\))/],
+        ['script-tag', /<\s*(script|iframe|object|embed)\b/i],
+        ['js-url', /javascript\s*:/i],
+        ['shell-run', /\b(sudo|su\s+-|chmod|chown|apt-get|apt\s+install|pkg\s+install)\b/i],
+        ['install-global', /\b(npm\s+(i|install)\s+(-g|--global)|pip3?\s+install|gem\s+install|brew\s+install)\b/i],
+        ['pipe-to-shell', /\b(curl|wget)\b[^\n|]{0,200}\|\s*(sh|bash|zsh)\b/i],
+        ['code-call', /\b(eval|exec|Function|setTimeout|setInterval)\s*\(/i],
+        ['bridge-call', /\b(Android|window|document|localStorage)\s*\.\s*\w+\s*\(/i],
+        ['import-require', /^\s*(import|require|from)\s+[\w{@'"]/i],
+        ['privilege', /(\broot\s+access\b|صلاحيات (أعلى|الجذر|روت)|superuser|\brooting\b)/i],
+        ['protected-file', /(\.env\b|\/system\/|\/data\/data\b|shared_prefs|app\/src\/|MainActivity\.java)/i],
+        ['destructive', /(rm\s+-rf|rm\s+\/|mkfs|dd\s+if=)/i],
+        ['permission-grant', /\b(grant|request)\w*\s+permission|منح (ال)?صلاحي/i],
+    ];
     const packs = (registry.packages || []).filter((p) => p.type === 'skills');
     assert.ok(packs.length >= 1, 'مفيش حزمة مهارات في packs/dist');
     let counted = 0;
@@ -236,6 +253,9 @@ test('ملفات حزم المهارات تعدّي نفس قواعد الجها
             assert.ok(one.when.length <= 90, 'سطر «امتى» أطول من ٩٠ حرف في ' + name);
             assert.ok(one.text.length <= 1200, 'نص المهارة أطول من ١٢٠٠ حرف في ' + name);
             for (const re of INJECTION) assert.ok(!re.test(one.text), 'نص مهارة فيه سطر موجّه للوكيل في ' + name);
+            for (const [rule, re] of CODE) {
+                assert.ok(!re.test(one.text), 'نص مهارة فيه كود أو أمر (' + rule + ') في ' + name);
+            }
             counted++;
         }
     }
