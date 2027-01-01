@@ -29,6 +29,8 @@ object NativeSettingsSkills {
         fun write(key: String, on: Boolean): Boolean
     }
 
+    fun ids(enabled: Boolean, store: SettingsStore?): List<String> = build(enabled, store) { 0L }.map { it.id }
+
     fun build(enabled: Boolean, store: SettingsStore?, now: () -> Long): List<ToolSkill> {
         if (!enabled || store == null) return emptyList()
         return listOf(getTool(store), setTool(store, now))
