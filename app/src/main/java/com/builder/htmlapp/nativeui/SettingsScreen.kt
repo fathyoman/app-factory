@@ -124,6 +124,28 @@ class SettingsScreen(
             )
         )
 
+        /* النسخ الاحتياطي: التصدير والاستيراد — بزرار واحد كل واحد، والملف في التنزيلات/Nova. */
+        list.addView(header("النسخ الاحتياطي"))
+        list.addView(
+            line(
+                "التصدير بيكتب ملف nova-export-…json في التنزيلات/Nova، والاستيراد بيقرا أحدث ملف من نفس النوع.",
+                12f,
+                NOTE
+            )
+        )
+        val backupRow = LinearLayout(act)
+        backupRow.orientation = LinearLayout.HORIZONTAL
+        backupRow.setPadding(0, dp(2), 0, dp(6))
+        backupRow.addView(
+            action("صدّر البيانات", true) { startExport() },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        backupRow.addView(
+            action("استورد من التنزيلات", true) { startImport() },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        list.addView(backupRow)
+
         /* المحرك */
         list.addView(header("المحرك"))
         val engineRow = LinearLayout(act)
@@ -309,6 +331,76 @@ class SettingsScreen(
         if (scrolledOnce || list.childCount == 0) return
         scrolledOnce = true
         scroller.post { scroller.scrollTo(0, 0) }
+    }
+
+    /* ---------- النسخ الاحتياطي ---------- */
+
+    /**
+     * التصدير: بيبني النص من المخزن، بيكتب الملف في التنزيلات/Nova، وبيقراه تاني من المكان
+     * اللي اتكتب فيه — لو القراءة الراجعة مش مطابقة، النتيجة فشل مش «اتحفظ».
+     */
+    private fun startExport() {
+        note("بصدّر البيانات…")
+        Thread {
+            val msg = try {
+                val store = SqliteNovaStore(act)
+                try {
+                    val ts = System.currentTimeMillis()
+                    val text = NovaBackup.exportText(store, ts)
+                    val name = NovaBackup.exportName(ts)
+                    val written = NovaFiles.save(AndroidDownloads(act), name, text)
+                    when (written) {
+                        is NovaFiles.Result.Ok -> NovaBackup.exported(
+                            written.written.name, written.written.bytes, NovaExportNative.complete(text)
+                        )
+                        is NovaFiles.Result.Failed -> "التصدير فشل: " + written.message
+                    }
+                } finally {
+                    try { store.close() } catch (t: Throwable) { }
+                }
+            } catch (t: Throwable) {
+                "التصدير وقع: " + (t.message ?: t.javaClass.simpleName)
+            }
+            say(msg)
+        }.start()
+    }
+
+    /**
+     * الاستيراد: بيقرا أحدث ملف nova-export-*.json من التنزيلات وبيستورد في نفس المخزن.
+     * التقرير أرقام: دخل كام، اتخطى كام، فشل إيه.
+     */
+    private fun startImport() {
+        note("بدوّر على آخر ملف تصدير…")
+        Thread {
+            val msg = try {
+                val found = AndroidDownloads(act).latest("nova-export-")
+                if (found == null) {
+                    "مفيش ملف nova-export-*.json في التنزيلات. صدّر الأول أو انقل الملف هناك."
+                } else {
+                    val (name, bytes) = found
+                    val raw = String(bytes, Charsets.UTF_8)
+                    val store = SqliteNovaStore(act)
+                    try {
+                        val report = NovaBackup.importText(raw, VerifiedWrite(store), store)
+                        "من الملف " + name + " (" + bytes.size + " بايت):\n" + report
+                    } finally {
+                        try { store.close() } catch (t: Throwable) { }
+                    }
+                }
+            } catch (t: Throwable) {
+                "الاستيراد وقع: " + (t.message ?: t.javaClass.simpleName)
+            }
+            say(msg)
+        }.start()
+    }
+
+    /** الرد من خيط الخلفية على خيط الواجهة. */
+    private fun say(msg: String) {
+        try {
+            act.runOnUiThread { note(msg) }
+        } catch (t: Throwable) {
+            /* الشاشة اتقفلت: الكلام مش هيظهر، ومفيش حاجة تتقال غلط. */
+        }
     }
 
     private fun dp(v: Int): Int = Math.round(v * act.resources.displayMetrics.density)
