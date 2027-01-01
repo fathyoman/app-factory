@@ -49,6 +49,7 @@ public final class NativeArz {
     private volatile String lastInfo = "";
     private volatile Runnable serviceDone = null;
     private volatile boolean unpacking = false;
+    private volatile boolean warming = false;
     /** One download at a time: a second tap used to start a second writer on the same .part file. */
     private final com.builder.htmlapp.engine.JobGate downloadGate = new com.builder.htmlapp.engine.JobGate("arz-download");
     /** One speak at a time, newest wins: two tracks used to write over each other and stop() lost the older one. */
@@ -101,11 +102,49 @@ public final class NativeArz {
         return true;
     }
 
+    /* نسخة الخدمة ([forService]) غير نسخة الصفحة، ومحدش كان بيحمّل محركها: `engine` كان بيفضل
+       null فـ[speakText] ترجّع false على طول. دي بتحمّله في الخلفية لو الملفات على الجهاز. */
+    public static void warm(android.content.Context c) {
+        if (c == null) { return; }
+        final NativeArz t = forService(c);
+        if (t.engine != null || !t.canLoad() || t.warming) { return; }
+        t.warming = true;
+        new Thread(new Runnable() { public void run() {
+            try { t.engine(); t.lastError = ""; }
+            catch (Throwable e) { t.lastError = String.valueOf(e.getMessage() == null ? e : e.getMessage()); }
+            finally { t.warming = false; }
+        } }, "arz-warm").start();
+    }
+
+    /** سبب فشل آخر نطق من الخدمة، أو "" لو نجح: عشان اللي بينادي يقولها بصوت تاني. */
+    public static String serviceError(android.content.Context c) { return forService(c).lastError; }
+
+    /** يوقّف نطق الخدمة بس. */
+    public static void stopService(android.content.Context c) {
+        NativeArz t = forService(c);
+        /* الإيقاف بيلغي النداء كمان: الجملة اللي اتوقفت ما تبلّغش الخدمة إنها خلصت،
+           وإلا خطوة بعد الإيقاف (سؤال أو متابعة) تفضل شغالة. */
+        t.serviceDone = null;
+        t.stop();
+    }
+
+    private boolean canLoad() {
+        try {
+            TtsPins.TtsModel m = chosen();
+            boolean egyptian = TtsPins.EGYPTIAN.getId().equals(m.getId());
+            return (!egyptian || (ArzPhon.available() && dataReady()))
+                    && TtsInstall.INSTANCE.installed(baseDir(), m);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** Service entry with a completion callback after the AudioTrack has drained. */
     public static boolean speakText(android.content.Context c, String text, Runnable onDone) {
         if (c == null || text == null || text.trim().isEmpty()) { return false; }
         NativeArz t = forService(c);
-        if (!t.isReady()) { return false; }
+        /* أول مرة: المحرك بيتحمّل في الخلفية والجملة دي بتتقال بالصوت الاحتياطي، مش بتتبلع. */
+        if (!t.isReady()) { warm(c); return false; }
         t.serviceDone = onDone;
         t.speak(text, "");
         return true;

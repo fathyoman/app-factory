@@ -23,6 +23,8 @@ class VoiceSpeaker(context: Context) {
     companion object {
         /** قد إيه نستنى محرك الصوت يقوم قبل ما نعتبر الكلام مستحيل. */
         const val INIT_WATCHDOG_MS = 2500L
+
+        const val FALLBACK_NOTE = "بصوت الموبايل (المصري مش جاهز)"
     }
 
     private val app = context.applicationContext
@@ -39,8 +41,13 @@ class VoiceSpeaker(context: Context) {
     @Volatile var lastError: String = ""
         private set
     private var initAttempts = 0
+    /** فاضي = آخر جملة بالصوت المصري. غير كده بيقول إنها بصوت الموبايل، عشان الرجوع مايبقاش في صمت. */
+    @Volatile var voiceNote: String = ""
+        private set
 
     fun init() {
+        /* الصوت المصري بيتحمّل من دلوقتي، فأول رد يطلع بيه. */
+        arz("warm", app)
         if (tts != null) return
         tts = TextToSpeech(app) { status ->
             if (status != TextToSpeech.SUCCESS) {
@@ -85,7 +92,7 @@ class VoiceSpeaker(context: Context) {
             val cb = pendingDone
             pendingText = null
             pendingDone = null
-            if (queued != null) speak(queued, cb)
+            if (queued != null) speakSystem(queued, cb)
         }
     }
 
@@ -132,6 +139,40 @@ class VoiceSpeaker(context: Context) {
             onDone?.let { main.post(it) }
             return true
         }
+        if (speakEgyptian(t, onDone)) return true
+        return speakSystem(t, onDone)
+    }
+
+    /**
+     * الصوت المصري اللي فتحي اختاره (tiny-voca). NativeArz بيتنسخ من native-tts/ وقت البناء، فبنناديه
+     * بالانعكاس زي «شوف معايا». false = مش جاهز، وصوت أندرويد هو اللي بيتكلم.
+     */
+    private fun speakEgyptian(t: String, onDone: (() -> Unit)?): Boolean {
+        val finished = Runnable {
+            main.post {
+                speaking = false
+                val err = arz("serviceError", app) as? String ?: ""
+                if (err.isEmpty()) onDone?.invoke() else speakSystem(t, onDone)
+            }
+        }
+        speaking = true
+        val ok = arz("speakText", app, t, finished) == true
+        if (ok) voiceNote = "" else speaking = false
+        return ok
+    }
+
+    private fun arz(name: String, vararg args: Any): Any? = try {
+        val method = Class.forName("com.builder.htmlapp.NativeArz").methods.first {
+            it.name == name && it.parameterTypes.size == args.size &&
+                java.lang.reflect.Modifier.isStatic(it.modifiers)
+        }
+        method.invoke(null, *args)
+    } catch (e: Throwable) {
+        null
+    }
+
+    private fun speakSystem(t: String, onDone: (() -> Unit)?): Boolean {
+        voiceNote = FALLBACK_NOTE
         val engine = tts
         if (engine == null || !ready) {
             pendingText = t
@@ -169,6 +210,7 @@ class VoiceSpeaker(context: Context) {
     }
 
     fun stop() {
+        arz("stopService", app)
         try { tts?.stop() } catch (t: Throwable) { }
         speaking = false
         done = null
