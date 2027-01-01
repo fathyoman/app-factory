@@ -1,0 +1,7 @@
+format 1
+id design.layl_hadi
+type design
+version 1
+min_platform 1400
+file theme.json 1103 57a104f7109c9d3c5b24e56d6f20b9cc8594445f48c6b9a4d088926da46c6fe0
+signature MEQCIAXbv5TsqSVvmaQfzYCFHKXtkfXUZFiKsgCn+FWA28USAiA2RBzWOEj1isO8GFj9tkWk9To2ThbgQCaxFPLbaSmu3g==

@@ -1,0 +1,10 @@
+{
+  "id": "skills.adhkar",
+  "version": 1,
+  "min_platform": 1400,
+  "title_ar": "أذكار الصباح والمساء",
+  "files": [
+    "skill-adhkar-sabah.json",
+    "skill-adhkar-masa.json"
+  ]
+}
