@@ -220,7 +220,32 @@ class ChatScreen(
         addBubble(line.text, mine = true)
         save(line)
         if (!session.beginTurn()) return
-        startReply()
+        /* أداة قراءة واضحة بتتنفّذ الأول، والرد بيتبني على نتيجتها — مش على كلام الموديل عنها.
+           الطلب اللي مش أداة بيمشي زي ما هو، بالرد المتدفّق. */
+        val tool = NativeIntent.match(line.text)
+        if (tool != null) startTool(tool, line.text) else startReply()
+    }
+
+    private fun startTool(tool: NativeTool, said: String) {
+        val tv = addBubble("…", mine = false)
+        bubble = tv
+        setBusy(true)
+        NativeToolRunner.run(act, tool, said) { answer ->
+            act.runOnUiThread {
+                if (bubble === tv) bubble = null
+                tv.text = answer.text
+                if (!answer.ok) tv.setTextColor(BAD)
+                session.endTurn()
+                setBusy(false)
+                if (answer.ok) {
+                    save(session.addNova(answer.text))
+                    voice.speak(answer.text)
+                } else {
+                    session.addNova(answer.text, failed = true)
+                }
+                scrollBottom()
+            }
+        }
     }
 
     private fun startReply() {
