@@ -35,6 +35,7 @@ object NovaExport {
     fun unquote(raw: String?): String? {
         if (raw == null) return null
         val s = raw.trim()
+        if (s.isEmpty()) return null
         /* بيبدأ بعلامة تنصيص وماقفلش: الشكل مش مفهوم، وماينفعش نبني عليه. */
         if (s.first() == '"' && s.last() != '"') return null
         if (s.length < 2 || s.first() != '"' || s.last() != '"') return s.ifEmpty { null }
