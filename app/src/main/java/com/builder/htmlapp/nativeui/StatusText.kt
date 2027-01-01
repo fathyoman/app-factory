@@ -30,6 +30,13 @@ object StatusText {
 
     fun yesNo(v: Boolean): String = if (v) "أيوه" else "لأ"
 
+    /**
+     * سطر السجل: كام عنصر وكام واحد بلا وظيفة. الصفر مش «تمام» لوحده — لازم يتقال معاه العدد،
+     * عشان سجل فاضي ما يبانش زي سجل سليم.
+     */
+    fun registry(total: Int, broken: Int): String =
+        if (total <= 0) "مش مقروء" else total.toString() + " عنصر · " + broken + " بلا وظيفة"
+
     /** «شغال» ولا «مش شغال»: المفتاح اللي بيتقال قبل أي رقم تاني. */
     fun engine(kind: String): String = when (kind) {
         "LITERTLM", "litertlm" -> "LiteRT-LM"

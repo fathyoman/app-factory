@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.builder.htmlapp.registry.NovaRegistry
 
 /**
  * شاشة الحالة: كل حاجة بتتسأل «شغالة ولا لأ» في مكان واحد، والأرقام من الجهاز.
@@ -27,6 +28,16 @@ class StatusScreen(
     private val handler = Handler(Looper.getMainLooper())
     private var ticking = false
     private var last: NativeStatus.Snapshot? = null
+
+    /** سطر السجل: بيتقرا مرة واحدة من الأصول، ومابيتغيّرش غير بتحديث التطبيق. */
+    private val registryLine: String by lazy {
+        val loaded = try {
+            NovaRegistry.parse(act.assets.open(NovaRegistry.ASSET).bufferedReader().use { it.readText() })
+        } catch (_: Throwable) {
+            NovaRegistry.parse(null)
+        }
+        StatusText.registry(loaded.entries.size, loaded.broken)
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -80,6 +91,7 @@ class StatusScreen(
         row("الرام الفاضية", snap.freeRam + " من " + snap.totalRam)
         row("المساحة الفاضية", snap.freeDisk)
         row("نسخة التطبيق", snap.version)
+        row("السجل", registryLine)
     }
 
     private fun row(label: String, value: String) {

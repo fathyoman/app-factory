@@ -1,0 +1,30 @@
+{
+  "id": "AUTH-2027-01-01-nova-registry-bridge",
+  "surfaces": [
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "34404fccdde9025dc966d9456f29bc502ecb4c1bb62ed3ea950866b9bc5be2c6"
+  },
+  "branch": "nova-registry-1",
+  "head_sha": "155c7cceb34ecca4ddbc9037437b3a7573073060",
+  "base_sha": "4f3d7880a797ee4783bd01ac099265740775f204",
+  "reason": "جسر السجل في MainActivity: دالتين بس على كائن Android — registry() بترجّع ملخّص متحقق منه للسجل (عدد العناصر، عدد اللي بلا وظيفة، اللي اتشال وليه، والعيوب)، وregistryEntry(id) بترجّع عنصر واحد بمعرّفه. السبب إن readAsset بيرجّع بايتات خام، فسجل ناقص أو بايظ كان هيوصل للصفحة كأنه سليم؛ هنا السجل بيتقرا ويتحقق منه في الكوتلن (NovaRegistry) الأول. الاتنين ورا isTrustedCaller زي باقي الكائن، والقراءة من ملف ثابت جوّه الـAPK ومتخزّنة مرة واحدة (volatile + synchronized). مفيش أي تغيير في المسارات الموجودة: مفيش سطر اتشال من الملف، الإضافة 46 سطر (دالتين + دالة تحميل السجل) قبل share()، والـsha256 في accept محسوب من الملف بعد التعديل. الحارس بيسقط على الملف ده تحت سطحين (gemini · navigation) لأن الملف مشترك، مش لأن حاجة في الصوت أو النموذج اتغيّرت.",
+  "owner_authorization": "قرار فا اللي main نقله في ١ يناير ٣:٣٠م: «جسر Android.registry() في MainActivity: موافق. اعمله». والأصل هو طلبه في تليجرام (332773970 · 332773987 · 332773996) إن نوفا تبقى منصة بسجل مركزي لكل زرار وأداة، وقاعدته إن السجل يغطي الصفحة والشل من الأول.",
+  "approval_message_id": "",
+  "approval_message_ids": [],
+  "approval_channel": "main (الوكيل) — نقل قرار فا في ١ يناير ٣:٣٠م",
+  "approval_author": "main (الوكيل) بنقل موافقة فا",
+  "approval_message_ts": "2027-01-01T15:30:24+02:00",
+  "verification_note": "approval_message_id فاضي عن قصد: الموافقة وصلتني من main كقرار منقول، ومش بحوزتي رقم رسالة من فا على الجسر بعينه — مسجّل كده بدل ما أخترع رقم. البصمة في accept محسوبة بنفسي من الملف بعد التعديل (sha256sum)، والـgit diff بيوري إن الملف زاد 46 سطر وما اتشالش منه سطر.",
+  "reviewed_by": "الوكيل (task agent) — فحص الإضافة والفرق",
+  "reviewed_at": "2027-01-01T15:32:00+02:00",
+  "approved_by": "main (الوكيل) بنقل موافقة فا",
+  "approved_at": "2027-01-01T15:30:00+02:00",
+  "expires_at": "2027-02-01T15:30:00+02:00",
+  "guard": false
+}

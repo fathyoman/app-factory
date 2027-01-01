@@ -852,6 +852,53 @@ public class MainActivity extends Activity {
                 }
             }
 
+            /**
+             * السجل: كل عنصر في التطبيق بمعرّف ثابت (شاشة، زرار، أداة، جسر، إعداد، صلاحية).
+             *
+             * ليه دالة لوحدها وreadAsset مش كفاية: readAsset بيرجّع بايتات زي ما هي، فسجل بايظ
+             * أو ناقص كان هيوصل للصفحة كأنه سليم. هنا السجل بيتقرا ويتحقق منه في الكوتلن الأول
+             * (معرّف مكرر، عنصر بلا وظيفة، نسخة مش صالحة)، والصفحة بتاخد ملخّص + عدّاد + أسباب.
+             */
+            @JavascriptInterface public String registry() {
+                if (!isTrustedCaller()) { return "{}"; }
+                com.builder.htmlapp.registry.NovaRegistry.Loaded l = registryLoaded();
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("ok", !l.getEntries().isEmpty() && l.problems().isEmpty());
+                    o.put("entries", l.getEntries().size());
+                    o.put("broken", l.getBroken());
+                    o.put("dropped", new org.json.JSONArray(l.getDropped()));
+                    o.put("problems", new org.json.JSONArray(l.problems()));
+                    return o.toString();
+                } catch (Throwable t) {
+                    return "{}";
+                }
+            }
+
+            /** عنصر واحد بمعرّفه، أو {} لو المعرّف مش في السجل. */
+            @JavascriptInterface public String registryEntry(String id) {
+                if (!isTrustedCaller()) { return "{}"; }
+                String want = id == null ? "" : id.trim();
+                if (want.length() == 0 || want.length() > 120) { return "{}"; }
+                com.builder.htmlapp.registry.NovaRegistry.Entry e = registryLoaded().byId(want);
+                if (e == null) { return "{}"; }
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("id", e.getId());
+                    o.put("kind", e.getKind());
+                    o.put("surface", e.getSurface());
+                    o.put("title_ar", e.getTitleAr());
+                    o.put("owner", e.getOwner());
+                    o.put("function", e.getFunction());
+                    o.put("state", e.getState());
+                    o.put("version", e.getVersion());
+                    o.put("test_refs", new org.json.JSONArray(e.getTestRefs()));
+                    return o.toString();
+                } catch (Throwable t) {
+                    return "{}";
+                }
+            }
+
             @JavascriptInterface public void share(String text) {
                 if (!isTrustedCaller()) { return; }
                 final String body = text == null ? "" : text;
@@ -4744,6 +4791,25 @@ public class MainActivity extends Activity {
      * A file that lives inside the APK (persona.json, the page itself) has no path on the storage:
      * «persona.json» is in assets, and looking for it with java.io.File can only fail.
      */
+    /** السجل بيتقرا مرة واحدة ويتخزن: ملف ثابت جوّه الـAPK، مش بيتغيّر والتطبيق شغال. */
+    private volatile com.builder.htmlapp.registry.NovaRegistry.Loaded registryCache = null;
+
+    private com.builder.htmlapp.registry.NovaRegistry.Loaded registryLoaded() {
+        com.builder.htmlapp.registry.NovaRegistry.Loaded c = registryCache;
+        if (c != null) { return c; }
+        synchronized (this) {
+            if (registryCache == null) {
+                String txt = null;
+                try {
+                    txt = readAssetText(com.builder.htmlapp.registry.NovaRegistry.ASSET);
+                } catch (Throwable ignored) {
+                }
+                registryCache = com.builder.htmlapp.registry.NovaRegistry.INSTANCE.parse(txt);
+            }
+            return registryCache;
+        }
+    }
+
     private String readAssetText(final String raw) {
         String n = raw == null ? "" : raw.trim();
         if (n.isEmpty() || n.length() > 200) { return null; }
