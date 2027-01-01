@@ -340,6 +340,19 @@ public class MainActivity extends Activity {
             getWindow().setStatusBarColor(t0.statusBar);
             getWindow().setNavigationBarColor(t0.navBar);
         } catch (Exception ignored) {}
+        /* الواجهة الأصلية (كوتلن): المفتاح مقفول افتراضيًا، فطول ما هو مقفول المسار ده بيتخطّى
+           بالكامل والصفحة بتفتح زي ما هي. لما يتفتح، الشاشة الأصلية بتقوم بدور الشاشة الرئيسية.
+           force_web بيرجّع للصفحة من غير ما يغيّر المفتاح: زر «الواجهة القديمة» في الشاشة الأصلية
+           بيستخدمه، وnative_chat بيفتح الشاشة الأصلية للتجربة من غير ما حد يلمس التخزين. */
+        boolean wantNativeChat = getIntent() != null
+            && (getIntent().getBooleanExtra("native_chat", false)
+                || com.builder.htmlapp.nativeui.NativeUiFlag.chatEnabled(this));
+        if (getIntent() != null && getIntent().getBooleanExtra("force_web", false)) { wantNativeChat = false; }
+        if (wantNativeChat) {
+            startActivity(new android.content.Intent(this, com.builder.htmlapp.nativeui.NativeChatActivity.class));
+            finish();
+            return;
+        }
         w = new WebView(this);
         android.util.Log.i("NOVA_STARTUP", "webview_created_ms=" + (android.os.SystemClock.elapsedRealtime() - splashStart));
         sWebView = w;
