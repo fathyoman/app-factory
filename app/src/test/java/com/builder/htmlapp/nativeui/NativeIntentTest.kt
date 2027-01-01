@@ -100,4 +100,24 @@ class NativeIntentTest {
         assertNull(NativeIntent.installRequest("عايز أتعلم مهارة جديدة"))
         assertNull(NativeIntent.installRequest(""))
     }
+
+    /* إصلاح ٤: الأسئلة اللي فيها كلمة جهاز + سؤال حقيقي مابتتخطفش. */
+    @Test
+    fun aRealQuestionWithADeviceWordIsNotHijacked() {
+        assertEquals(null, NativeIntent.match("البطارية بتنزل بسرعة، أعمل إيه؟"))
+        assertEquals(null, NativeIntent.match("الرام بتخلص بسرعة ازاي أحلها؟"))
+        assertEquals(null, NativeIntent.match("التخزين بيمتلي كل شهر، تنصحني بإيه؟"))
+    }
+
+    @Test
+    fun aShortDeviceQuestionIsStillAnsweredDirectly() {
+        assertEquals(NativeTool.BATTERY, NativeIntent.match("البطارية كام؟"))
+        assertEquals(NativeTool.TIME, NativeIntent.match("الساعة كام؟"))
+        assertEquals(NativeTool.RAM, NativeIntent.match("الرام كام؟"))
+    }
+
+    @Test
+    fun aLongQuestionIsLeftToTheModel() {
+        assertEquals(null, NativeIntent.match("البطارية كام والناس اللي في الشغل بيقولوا إن الموبايل بيسخن جدا لما بشحنه طول الليل؟"))
+    }
 }
