@@ -257,7 +257,7 @@ class ChatScreen(
         val tv = addBubble("…", mine = false)
         bubble = tv
         setBusy(true)
-        NativeAgent.reply(act, session.system(), said) { answer ->
+        NativeAgent.reply(act.applicationContext, session.system(), said) { answer ->
             act.runOnUiThread {
                 if (bubble === tv) bubble = null
                 when (answer) {
@@ -290,7 +290,7 @@ class ChatScreen(
         val tv = addBubble("…", mine = false)
         bubble = tv
         setBusy(true)
-        NativeToolRunner.run(act, tool, said) { answer ->
+        NativeToolRunner.run(act.applicationContext, tool, said) { answer ->
             act.runOnUiThread {
                 if (bubble === tv) bubble = null
                 tv.text = answer.text

@@ -1,6 +1,5 @@
 package com.builder.htmlapp.nativeui
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -27,16 +26,16 @@ object NativeToolRunner {
         Thread(r, "nova-native-tool").apply { isDaemon = true }
     }
 
-    fun run(act: Activity, tool: NativeTool, said: String, done: (Answer) -> Unit) {
-        worker.execute { done(execute(act, tool, emptyMap(), said)) }
+    fun run(ctx: android.content.Context, tool: NativeTool, said: String, done: (Answer) -> Unit) {
+        worker.execute { done(execute(ctx, tool, emptyMap(), said)) }
     }
 
     /** نفس التنفيذ بس على الخيط اللي بيناديه: الحلقة بتاعت الأدوات بتشتغل في خيطها هي. */
-    fun runBlocking(act: Activity, tool: NativeTool, args: Map<String, String>, said: String): Answer =
-        execute(act, tool, args, said)
+    fun runBlocking(ctx: android.content.Context, tool: NativeTool, args: Map<String, String>, said: String): Answer =
+        execute(ctx, tool, args, said)
 
-    private fun execute(act: Activity, tool: NativeTool, args: Map<String, String>, said: String): Answer {
-        val app = act.applicationContext
+    private fun execute(ctx: android.content.Context, tool: NativeTool, args: Map<String, String>, said: String): Answer {
+        val app = ctx.applicationContext
         return try {
             when (tool) {
                 NativeTool.TIME -> Answer(timeSentence(), true)

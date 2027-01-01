@@ -1,6 +1,5 @@
 package com.builder.htmlapp.nativeui
 
-import android.app.Activity
 import android.util.Log
 import com.builder.htmlapp.localbrain.Approval
 import com.builder.htmlapp.localbrain.EngineChoice
@@ -35,18 +34,18 @@ object NativeAgent {
     }
 
     /** الحلقة متاحة للمحرك ده؟ */
-    fun available(act: Activity): Boolean = try {
-        EngineChoice.get(act.applicationContext) == EngineKind.GGUF
+    fun available(ctx: android.content.Context): Boolean = try {
+        EngineChoice.get(ctx.applicationContext) == EngineKind.GGUF
     } catch (_: Throwable) {
         false
     }
 
-    fun reply(act: Activity, system: String, said: String, done: (NativeBrain.Answer) -> Unit) {
-        val app = act.applicationContext
+    fun reply(ctx: android.content.Context, system: String, said: String, done: (NativeBrain.Answer) -> Unit) {
+        val app = ctx.applicationContext
         worker.execute {
             val answer = try {
                 val skills = NativeSkills.read { tool, args ->
-                    val a = NativeToolRunner.runBlocking(act, tool, args, said)
+                    val a = NativeToolRunner.runBlocking(app, tool, args, said)
                     a.ok to a.text
                 }
                 val loop = QwenToolLoop(

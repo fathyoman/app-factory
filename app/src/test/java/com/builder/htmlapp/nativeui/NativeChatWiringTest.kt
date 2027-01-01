@@ -56,6 +56,15 @@ class NativeChatWiringTest {
         )
     }
 
+    /** الشغل في الخلفية مايمسكش Activity: ده تسريب بيعيش عمر العملية. */
+    @Test
+    fun backgroundWorkHoldsNoActivity() {
+        for (f in listOf("NativeAgent.kt", "NativeToolRunner.kt")) {
+            val src = read("app/src/main/java/com/builder/htmlapp/nativeui/" + f)
+            assertTrue(f + " must not take an Activity", !src.contains("Activity"))
+        }
+    }
+
     @Test
     fun theShellIsDeclaredAndHostsTheScreens() {
         val manifest = read("app/src/main/AndroidManifest.xml")
