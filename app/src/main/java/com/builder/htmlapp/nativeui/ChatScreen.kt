@@ -193,11 +193,18 @@ class ChatScreen(
         val now = System.currentTimeMillis()
         val pending = try { PendingActions.pending(now) } catch (t: Throwable) { emptyList() }
         cardBar.removeAllViews()
-        val card = pending.firstOrNull()
-        if (card == null) {
+        if (pending.isEmpty()) {
             cardBar.visibility = View.GONE
             return
         }
+        /* كل طلب مستني بيظهر بكارتاته — الأحدث فوق. قبل كده كان أول طلب بس اللي بيظهر،
+           فالدوسة كانت بتنفّذ طلب قديم والرد بيتكلم عن طلب تاني. */
+        cardBar.visibility = View.VISIBLE
+        for (c in pending.sortedByDescending { it.id }) renderOneCard(c)
+        return
+    }
+
+    private fun renderOneCard(card: PendingActions.Card) {
         cardBar.visibility = View.VISIBLE
         cardBar.setBackgroundColor(CARD)
 
