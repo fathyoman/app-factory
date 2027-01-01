@@ -158,6 +158,12 @@ class SettingsScreen(
             host.newChat()
             note("المحادثة القديمة اتمسحت.")
         })
+        /* المفتاح اللي بيخلي الشل هو اللي بيفتح من أيقونة نوفا العادية. مقفول افتراضيًا. */
+        val asDefault = try { NativeUiFlag.chatEnabled(act) } catch (_: Throwable) { false }
+        list.addView(action("الواجهة الجديدة هي الافتراضية: " + (if (asDefault) "أيوه" else "لأ"), false) {
+            NativeUiFlag.setChatEnabled(act, !asDefault)
+            note(if (!asDefault) "من المرة الجاية، أيقونة نوفا بتفتح الواجهة الجديدة." else "رجعنا للصفحة القديمة.")
+        })
         val offline = try { NovaNet.isOffline(act) } catch (_: Throwable) { false }
         list.addView(action("بدون نت: " + (if (offline) "أيوه" else "لأ"), false) {
             try { NovaNet.setOffline(act, !offline) } catch (_: Throwable) {}

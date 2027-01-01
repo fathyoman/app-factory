@@ -10,6 +10,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.builder.htmlapp.engine.Persona
 
 /**
  * الشاشة الأصلية الواحدة: هي اللي بتملك الهيدر وبتحوّل بين الشاشات.
@@ -76,6 +77,9 @@ class NativeShellActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        /* الشل ممكن يتفتح من أيقونته مباشرةً، من غير MainActivity. من غير السطر ده الشخصية
+           بترجع القيم الافتراضية بدل `assets/persona.json`. */
+        try { Persona.attach(applicationContext) } catch (_: Throwable) {}
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(BG)

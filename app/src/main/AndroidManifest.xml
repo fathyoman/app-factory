@@ -87,7 +87,19 @@
         <!-- تنزيل الموديل في الخلفية: الشاشة مقفولة أو التطبيق مقفول والتنزيل بيكمّل، والاستكمال
              من الـ.part بـRange. النوع dataSync لأنه نقل ملف، مش وسائط ولا موقع. -->
         <service android:name=".localbrain.ModelDownloadService" android:exported="false" android:foregroundServiceType="dataSync"/>
-        <activity android:name=".nativeui.NativeShellActivity" android:exported="false" android:label="نوفا"/>
+        <activity android:name=".nativeui.NativeShellActivity" android:exported="true" android:label="نوفا"/>
+        <!-- مدخل بصباع فتحي، مش adb: أيقونة تانية في الدرج بتفتح الشل الأصلي. المفتاح في التخزين
+             بيفضل مقفول، فالتطبيق العادي بيفتح الصفحة زي ما هي. -->
+        <activity-alias android:name=".nativeui.NewUiAlias"
+            android:targetActivity=".nativeui.NativeShellActivity"
+            android:exported="true"
+            android:label="نوفا — واجهة جديدة"
+            android:icon="@drawable/app_icon">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
