@@ -45,6 +45,7 @@ class ChatScreen(
     private lateinit var micBtn: Button
     private lateinit var statusLine: TextView
     private lateinit var cardBar: LinearLayout
+    private var saveWarned = false
     private var bubble: TextView? = null
     private val pending = StringBuilder()
     private var lastPaint = 0L
@@ -502,12 +503,24 @@ class ChatScreen(
         return tv
     }
 
+    /**
+     * الحفظ. لو فشل، بنقول لفا مرة واحدة في الشات بدل ما يفتكر المحادثة محفوظة وهي بتضيع.
+     * الصمت هنا كان أسوأ من الفشل نفسه.
+     */
     private fun save(line: ChatLine) {
-        val s = store ?: return
+        val s = store ?: run { warnNotSaved(); return }
         try {
             val hash = Integer.toHexString((line.role + line.text + line.ts).hashCode())
             s.insert(CONV, null, hash, line.role, line.text, line.ts)
-        } catch (_: Throwable) {}
+        } catch (_: Throwable) {
+            warnNotSaved()
+        }
+    }
+
+    private fun warnNotSaved() {
+        if (saveWarned) return
+        saveWarned = true
+        addBubble("تحذير: المحادثة مش بتتحفظ على الموبايل — الرسايل دي هتضيع لو قفلت التطبيق.", mine = false, failed = true)
     }
 
     private fun scrollBottom() {
