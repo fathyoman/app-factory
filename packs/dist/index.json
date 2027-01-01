@@ -2,6 +2,32 @@
   "schema": 1,
   "packages": [
     {
+      "id": "design.layl_hadi",
+      "type": "design",
+      "version": 1,
+      "min_platform": 1400,
+      "files": [
+        {
+          "name": "theme.json",
+          "bytes": 1103,
+          "sha256": "57a104f7109c9d3c5b24e56d6f20b9cc8594445f48c6b9a4d088926da46c6fe0"
+        }
+      ]
+    },
+    {
+      "id": "design.nahari_fateh",
+      "type": "design",
+      "version": 1,
+      "min_platform": 1400,
+      "files": [
+        {
+          "name": "theme.json",
+          "bytes": 1120,
+          "sha256": "42dddd93eb0c97db2595ef3376b5f53d9114c9c47693a36378eea15a408250eb"
+        }
+      ]
+    },
+    {
       "id": "design.orbit_night",
       "type": "design",
       "version": 1,
@@ -11,6 +37,24 @@
           "name": "theme.json",
           "bytes": 1108,
           "sha256": "54d276f3da4fe1704a9f0e24219932e3fa63d8941b7367d85282aa395cc86f77"
+        }
+      ]
+    },
+    {
+      "id": "skills.adhkar",
+      "type": "skills",
+      "version": 1,
+      "min_platform": 1400,
+      "files": [
+        {
+          "name": "skill-adhkar-sabah.json",
+          "bytes": 2253,
+          "sha256": "5cce498c79e02d96beef6af9ff78b8d76a0cb47e5ecc43a17f8de4e51aeb5efa"
+        },
+        {
+          "name": "skill-adhkar-masa.json",
+          "bytes": 2230,
+          "sha256": "b21fba6164ab28ddfa92a9fa656eea2732a66b2f426ef2ddbf168ef85cf5ad15"
         }
       ]
     },
@@ -29,6 +73,47 @@
           "name": "skill-wird-formula.json",
           "bytes": 521,
           "sha256": "fbb5aa5430c7ee66fed8fe3bf93f6ac3aa4106b34b8b3727d50fcaf395a0bb50"
+        }
+      ]
+    },
+    {
+      "id": "skills.awrad_plus",
+      "type": "skills",
+      "version": 1,
+      "min_platform": 1400,
+      "files": [
+        {
+          "name": "skill-muhasaba.json",
+          "bytes": 384,
+          "sha256": "7418c465480cc275ab1eb153de589c950aeb534a6fd4d4c29c054f7a81c89d08"
+        },
+        {
+          "name": "skill-wird-reminder.json",
+          "bytes": 361,
+          "sha256": "1a9558a587aee1237a63d47ff64f848261fc032d9bd8d83d6febbd7f84bddb88"
+        },
+        {
+          "name": "skill-quran-wird.json",
+          "bytes": 344,
+          "sha256": "61bcf0fef67325e9ee790943bd6bf9f589be7d080928cf14aaa1005c3b1e4d5e"
+        }
+      ]
+    },
+    {
+      "id": "skills.dua",
+      "type": "skills",
+      "version": 1,
+      "min_platform": 1400,
+      "files": [
+        {
+          "name": "skill-dua-quran.json",
+          "bytes": 979,
+          "sha256": "08c65fe7ad32c7eeb643f117ea3a4c5c7410c8fa1bd5ddd4af5eab3e0ece8e34"
+        },
+        {
+          "name": "skill-dua-sunnah.json",
+          "bytes": 557,
+          "sha256": "0b122acd04094e4df54dd02c50cdda0c9396a1ee2f2972f26b44e7559cdfd139"
         }
       ]
     }

@@ -1,0 +1,8 @@
+format 1
+id skills.adhkar
+type skills
+version 1
+min_platform 1400
+file skill-adhkar-sabah.json 2253 5cce498c79e02d96beef6af9ff78b8d76a0cb47e5ecc43a17f8de4e51aeb5efa
+file skill-adhkar-masa.json 2230 b21fba6164ab28ddfa92a9fa656eea2732a66b2f426ef2ddbf168ef85cf5ad15
+signature MEUCIQCV6eaMKA5hnXicviH21SrJTmSf7F18uykiOZ3e0dGEkQIgP+M9GCgHCYPCnMH/mL5j0UJPRFIqctQL1Kjejk1AXmA=
