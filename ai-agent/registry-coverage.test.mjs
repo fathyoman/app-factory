@@ -100,7 +100,9 @@ test('كل صف فيه الحقول اللي السجل اتعرّف بيها', 
         assert.ok(e.title_ar !== undefined && e.owner && e.function, 'صف ناقص: ' + e.id);
         assert.ok(Number.isInteger(e.version) && e.version >= 1, 'نسخة مش صالحة: ' + e.id);
         assert.ok(Array.isArray(e.permissions) && Array.isArray(e.test_refs), 'حقول ناقصة: ' + e.id);
-        assert.ok(e.state === 'on' || e.state === 'unknown', 'حالة غريبة: ' + e.id);
+        /* 'pending' حالة معروفة ومقصودة: حزمة موجودة في الريبو ولسه ما اتوقّعتش، فمش جاهزة
+           للتثبيت. مش 'unknown' (اللي معناها مش عارفين) ومش 'on' (اللي معناها شغالة). */
+        assert.ok(e.state === 'on' || e.state === 'unknown' || e.state === 'pending', 'حالة غريبة: ' + e.id);
     }
 });
 
@@ -123,4 +125,48 @@ test('الأعداد المكتوبة في الملف مطابقة للصفوف'
     assert.equal(registry.counts.entries, entries.length);
     assert.equal(registry.counts.broken, entries.filter((e) => e.state === 'broken').length);
     assert.equal(registry.counts.duplicateIds, 0);
+});
+
+/* ---------------------------------------------------------------- الحزم
+
+ * السجل هو مصدر الحقيقة للثيمات زي الأزرار: حزمة في packs/dist ليها صف، والصف بيقول حالتها
+ * الحقيقية (موقّعة ولا pending). الحزمة اللي تتضاف في الريبو من غير صف = السجل بقى ناقص.
+ */
+test('كل حزمة في packs/dist ليها صف في السجل، والفهرس مطابق', () => {
+    const packs = registry.packages || [];
+    assert.ok(Array.isArray(packs), 'مفيش قايمة packages في السجل');
+    assert.equal(registry.counts.packages, packs.length, 'عدد الحزم في العدّادات مش مطابق');
+    assert.equal(registry.counts.packagesSigned, packs.filter((p) => p.signed).length);
+    for (const p of packs) {
+        assert.ok(/^[a-z]+\.[a-z0-9_]{2,40}$/.test(p.id), 'معرّف حزمة مش صالح: ' + p.id);
+        assert.ok(p.version >= 1, 'نسخة حزمة مش صالحة: ' + p.id);
+        assert.ok(p.min_platform >= 1, 'أقل تطبيق مش محدّد: ' + p.id);
+        const e = entries.find((x) => x.id === 'pack.' + p.id);
+        assert.ok(e, 'حزمة مش في السجل: ' + p.id);
+        assert.equal(e.kind, 'pack', 'نوع غلط للحزمة: ' + p.id);
+        assert.equal(e.state, p.signed ? 'on' : 'pending', 'حالة الحزمة مش مطابقة للتوقيع: ' + p.id);
+        assert.ok(e.function && e.function.length > 10, 'حزمة بلا وظيفة واضحة: ' + p.id);
+    }
+});
+
+test('حزمة الثيم الأولى كاملة: ٢٩ توكن وأشرطة النظام', () => {
+    const theme = JSON.parse(readFileSync(join(root, 'packs/dist/design.orbit_night/theme.json'), 'utf8'));
+    const tokens = Object.keys(theme.tokens || {});
+    assert.equal(tokens.length, 29, 'عدد التوكنات مش ٢٩: ' + tokens.length);
+    for (const k of ['bg', 'bar', 'surface', 'surface-2', 'text', 'dim', 'line', 'accent', 'accent2',
+        'accent-ink', 'on-accent', 'bar-text', 'bar-dim', 'radius', 'radius-sm', 'pill', 'send-r',
+        'font', 'title', 'fs', 'border-w', 'shadow', 'ic-w', 'ic-cap', 'ic-join', 'motion', 'glow',
+        'tile', 'tile-r']) {
+        assert.ok(typeof theme.tokens[k] === 'string' && theme.tokens[k].length > 0, 'توكن ناقص: ' + k);
+    }
+    for (const k of ['status_bar', 'nav_bar', 'splash']) {
+        assert.match(theme[k], /^#[0-9a-fA-F]{6}$/, 'لون مش صالح: ' + k);
+    }
+    assert.ok(theme.title_ar && theme.title_ar.length > 2, 'الثيم مالوش اسم عربي');
+    /* نفس مفاتيح الثيم المبني: لو NovaThemes عنده مفتاح مش هنا، الحزمة هتترفض على الجهاز. */
+    const java = readFileSync(join(root, 'app/src/main/java/com/builder/htmlapp/theme/NovaThemes.java'), 'utf8');
+    const classic = java.match(/theme\("classic"[\s\S]*?t\(([\s\S]*?)\)\);/);
+    assert.ok(classic, 'مش لاقي ثيم classic في NovaThemes.java');
+    const built = [...classic[1].matchAll(/"([a-z0-9-]+)",\s*"/g)].map((m) => m[1]);
+    assert.deepEqual(built.slice().sort(), tokens.slice().sort(), 'مفاتيح الحزمة مش مطابقة لمفاتيح الثيم المبني');
 });

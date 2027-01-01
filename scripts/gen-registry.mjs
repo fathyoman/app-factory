@@ -613,6 +613,73 @@ for (const t of themes) {
     push({ id: 'theme.' + t.id, kind: 'theme', surface: 'native', titleAr: t.titleAr, owner: t.where, function: 'سكينة في NovaThemes (في الـAPK دلوقتي)', state: 'on', testRefs: testRefs('"' + t.id + '"') });
 }
 
+/* ---------------------------------------------------------------- حزم packs/dist
+ * السجل هو مصدر الحقيقة للاتنين: الأزرار والثيمات. الثيمات المبنيّة فوق من NovaThemes، والحزم
+ * من packs/dist — كل مجلد فيه build.json هو حزمة، وtheme.json هو اللي بيتثبت على الجهاز.
+ * الحزمة اللي لسه ما اتوقّعتش بتتسجل بحالة pending مش on: السجل بيقول الحقيقة بدل ما يعدّها جاهزة.
+ */
+const DIST = 'packs/dist';
+const packs = [];
+if (has(DIST)) {
+    const dirs = readdirSync(join(root, DIST), { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name)
+        .sort();
+    for (const name of dirs) {
+        const buildPath = DIST + '/' + name + '/build.json';
+        if (!has(buildPath)) continue;
+        let build;
+        try {
+            build = JSON.parse(read(buildPath));
+        } catch (e) {
+            packs.push({ dir: name, id: '', problem: 'build.json مش JSON صحيح' });
+            continue;
+        }
+        const id = String(build.id || '');
+        if (!id) {
+            packs.push({ dir: name, id: '', problem: 'build.json بلا معرّف' });
+            continue;
+        }
+        const type = id.split('.')[0];
+        let titleAr = String(build.title_ar || '');
+        let themeId = '';
+        let tokens = 0;
+        const themePath = DIST + '/' + name + '/theme.json';
+        if (has(themePath)) {
+            try {
+                const t = JSON.parse(read(themePath));
+                titleAr = String(t.title_ar || titleAr);
+                themeId = String(t.id || '');
+                tokens = Object.keys(t.tokens || {}).length;
+            } catch (e) {
+                titleAr = titleAr || name;
+            }
+        }
+        const signed = has(DIST + '/' + name + '/manifest.txt');
+        packs.push({
+            id,
+            type,
+            version: Number(build.version) || 0,
+            min_platform: Number(build.min_platform) || 0,
+            title_ar: titleAr,
+            theme_id: themeId,
+            tokens,
+            files: Array.isArray(build.files) ? build.files.length : 0,
+            signed,
+        });
+        push({
+            id: 'pack.' + id,
+            kind: 'pack',
+            surface: 'repo',
+            titleAr: titleAr || id,
+            owner: DIST + '/' + name + '/build.json',
+            function: 'حزمة ' + type + ' بتتثبت على الجهاز من غير APK (توقيع · توافق · رجوع)',
+            state: signed ? 'on' : 'pending',
+            testRefs: testRefs(id),
+        });
+    }
+}
+
 /* المسار والسطر بيتفصلوا: السطر بيتغيّر مع أي تعديل فوقه (ضجيج)، والمسار بيفضل. الـ--check
    بيقارن المسار مش السطر، عشان إضافة سطر في مكان تاني ما تفشّلش السجل. */
 for (const e of entries) {
@@ -640,6 +707,8 @@ const counts = {
     withoutTest: entries.filter((e) => !e.testRefs.length).length,
     duplicateIds: dupes.length,
     stalePins: stalePins.length,
+    packages: packs.length,
+    packagesSigned: packs.filter((p) => p.signed).length,
 };
 
 const out = {
@@ -651,9 +720,14 @@ const out = {
         shell: shellDir,
         manifest: 'app/src/main/AndroidManifest.xml',
         themes: 'app/src/main/java/com/builder/htmlapp/theme/NovaThemes.java',
+        packs: DIST,
         pins: PINS,
     },
     counts,
+    /* حزم الريبو: اللي متاح دلوقتي في packs/dist، وإيه اللي موقّع منهم. السجل بيقراها وقت
+       التشغيل وبيضم المثبّت على الجهاز عليها — يعني سؤال «إيه الثيمات اللي عندي» بيتسأل في
+       مكان واحد. */
+    packages: packs,
     /* حدود معروفة، مكتوبة في السجل نفسه بدل ما تتساب للاستنتاج:
        - شاشة الزرار = أقرب شاشة قبله في الملف. الأزرار اللي بتتولد في نص JS مكانها مش في
          الماركب، فشاشتهم تقدير مش يقين.
@@ -716,11 +790,13 @@ if (CHECK) {
     if (dupes.length) problems.push('معرّفات مكرّرة: ' + dupes.slice(0, 5).join(', '));
     if (stalePins.length) problems.push('معرّفات مثبّتة بقت بلا زرار: ' + stalePins.length);
     if (counts.broken) problems.push('عناصر بلا وظيفة: ' + counts.broken);
+    const badPacks = packs.filter((p) => p.problem);
+    if (badPacks.length) problems.push('حزم في ' + DIST + ' مش مقروءة: ' + badPacks.map((p) => p.dir + ' (' + p.problem + ')').join(', '));
     if (problems.length) {
         for (const p of problems) console.log('FAIL: ' + p);
         process.exit(1);
     }
-    console.log('registry ok: ' + counts.entries + ' عنصر · ' + counts.broken + ' بلا وظيفة · ' + counts.duplicateIds + ' معرّف مكرر');
+    console.log('registry ok: ' + counts.entries + ' عنصر · ' + counts.broken + ' بلا وظيفة · ' + counts.duplicateIds + ' معرّف مكرر · ' + counts.packages + ' حزمة (' + counts.packagesSigned + ' موقّعة)');
     process.exit(0);
 }
 
@@ -729,4 +805,6 @@ writeFileSync(pinsPath, pinsText);
 console.log('wrote ' + OUT + ' (' + text.length + ' bytes) and ' + PINS);
 console.log(JSON.stringify(counts));
 if (stalePins.length) console.log('WARN: pins with no button: ' + stalePins.slice(0, 5).join(' | '));
+for (const p of packs.filter((x) => x.problem)) console.log('WARN: pack ' + p.dir + ': ' + p.problem);
+for (const p of packs.filter((x) => x.id && !x.signed)) console.log('WARN: pack ' + p.id + ' مش موقّعة (manifest.txt مش موجود) — الحالة pending');
 if (dupes.length) console.log('WARN: duplicate ids: ' + dupes.slice(0, 5).join(', '));

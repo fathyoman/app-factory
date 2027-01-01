@@ -21,6 +21,16 @@ object NovaRegistry {
     /** اسم الملف في الأصول. */
     const val ASSET = "nova-registry.json"
 
+    /**
+     * مجلد الحزم المثبّتة، نسبةً لـ`filesDir`. الاتفاق ده هو اللي [withInstalled] بيقرا منه،
+     * ومدير الحزم هو اللي بيكتب فيه — عشان السجل يقرا الحزم المثبتة، لازم يبقى فيه مكان واحد
+     * متفق عليه. مفيش مجلد = مفيش حزم مثبتة، مش خطأ.
+     */
+    const val PACKS_DIR = "packs"
+
+    /** اسم ملف الثيم جوّه نسخة الحزمة النشطة على الجهاز. */
+    const val PACK_THEME = "theme.json"
+
     /** عنصر واحد: مين هو، شكله إيه، ومين بينفّذه. */
     data class Entry(
         val id: String,
@@ -57,6 +67,57 @@ object NovaRegistry {
             }
             return out
         }
+    }
+
+    /** حزمة مثبّتة على الجهاز، زي ما السجل بيسجّلها: المعرّف والاسم والنسخة. */
+    data class InstalledPack(val id: String, val titleAr: String, val version: Int)
+
+    /**
+     * بيضم الحزم المثبّتة على الجهاز للسجل المقروء من الأصول.
+     *
+     * ليه: السجل في الأصول بيتولّد وقت البناء، فهو عارف حزم `packs/dist` بس. اللي بيتثبت على
+     * الجهاز بعد كده مش موجود فيه، فسؤال «إيه الثيمات اللي عندي» كان هيتقسم على مكانين. الدالة
+     * دي بتخلي السجل هو المصدر الوحيد للاتنين: الأزرار والثيمات، المبني والمثبّت.
+     *
+     * القواعد: معرّف الحزمة بيبقى `pack.<id>` (نفس اللي المولّد بيكتبه)، فالحزمة اللي في الريبو
+     * واللي على الجهاز بيتحلّوا على نفس الصف — والمثبّت بيكسب لأن حالته الحقيقية على الجهاز.
+     * الحزمة بلا معرّف أو المكررة بتتشال بسبب في [Loaded.dropped]، مش بتختفي بصمت.
+     */
+    fun withInstalled(loaded: Loaded, installed: List<InstalledPack>): Loaded {
+        if (installed.isEmpty()) return loaded
+        val entries = ArrayList(loaded.entries)
+        val dropped = ArrayList(loaded.dropped)
+        val at = HashMap<String, Int>()
+        for (i in entries.indices) at[entries[i].id] = i
+        val seen = HashSet<String>()
+        for (pack in installed) {
+            val id = pack.id.trim()
+            if (id.isEmpty()) {
+                dropped.add("حزمة مثبّتة بلا معرّف")
+                continue
+            }
+            if (!seen.add(id)) {
+                dropped.add("حزمة مثبّتة مكررة: " + id)
+                continue
+            }
+            val entry = Entry(
+                id = "pack." + id,
+                kind = "pack",
+                surface = "installed",
+                titleAr = if (pack.titleAr.isBlank()) id else pack.titleAr,
+                owner = "الجهاز",
+                function = "حزمة ثيم مثبّتة على الجهاز: بتتقرا من packs/ وبتظهر في السجل زي أي عنصر",
+                state = "on",
+                version = if (pack.version < 1) 1 else pack.version,
+                testRefs = emptyList(),
+            )
+            val i = at[entry.id]
+            if (i != null) entries[i] = entry else {
+                at[entry.id] = entries.size
+                entries.add(entry)
+            }
+        }
+        return Loaded(entries, dropped)
     }
 
     /**

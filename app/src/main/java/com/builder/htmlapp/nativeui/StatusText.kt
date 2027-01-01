@@ -31,11 +31,16 @@ object StatusText {
     fun yesNo(v: Boolean): String = if (v) "أيوه" else "لأ"
 
     /**
-     * سطر السجل: كام عنصر وكام واحد بلا وظيفة. الصفر مش «تمام» لوحده — لازم يتقال معاه العدد،
-     * عشان سجل فاضي ما يبانش زي سجل سليم.
+     * سطر السجل: كام عنصر وكام واحد بلا وظيفة، وكام حزمة مثبتة على الجهاز. الصفر مش «تمام»
+     * لوحده — لازم يتقال معاه العدد، عشان سجل فاضي ما يبانش زي سجل سليم.
      */
-    fun registry(total: Int, broken: Int): String =
-        if (total <= 0) "مش مقروء" else total.toString() + " عنصر · " + broken + " بلا وظيفة"
+    fun registry(total: Int, broken: Int, packs: Int = 0): String {
+        if (total <= 0) return "مش مقروء"
+        val base = total.toString() + " عنصر · " + broken + " بلا وظيفة"
+        /* الحزم بتتقال لما تبقى موجودة بس: صفر حزمة رقم مش خبر، وغالبًا معناه إن مفيش حزمة
+           اتثبتت لسه. */
+        return if (packs > 0) base + " · " + packs + " حزمة" else base
+    }
 
     /** «شغال» ولا «مش شغال»: المفتاح اللي بيتقال قبل أي رقم تاني. */
     fun engine(kind: String): String = when (kind) {

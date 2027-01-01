@@ -61,6 +61,13 @@ class StatusTextTest {
     }
 
     @Test
+    fun installedPacksAreSaidOnTheRegistryLine() {
+        assertEquals("12 عنصر · 0 بلا وظيفة · 1 حزمة", StatusText.registry(12, 0, 1))
+        assertEquals("12 عنصر · 0 بلا وظيفة", StatusText.registry(12, 0, 0))
+        assertEquals("مش مقروء", StatusText.registry(0, 0, 2))
+    }
+
+    @Test
     fun yesNoIsArabic() {
         assertEquals("أيوه", StatusText.yesNo(true))
         assertEquals("لأ", StatusText.yesNo(false))

@@ -102,4 +102,62 @@ class NovaRegistryTest {
         assertEquals(2, l.entries.size)
         assertEquals(1, l.problems().size)
     }
+
+    @Test
+    fun anInstalledPackJoinsTheRegistry() {
+        val json = "{\"entries\":[{\"id\":\"theme.classic\",\"kind\":\"theme\",\"state\":\"on\",\"function\":\"f()\",\"version\":1}]}"
+        val before = NovaRegistry.parse(json)
+        val after = NovaRegistry.withInstalled(before, listOf(NovaRegistry.InstalledPack("design.orbit_night", "ليل مداري", 3)))
+        assertEquals(before.entries.size + 1, after.entries.size)
+        val pack = after.byId("pack.design.orbit_night")
+        assertNotNull("الحزمة مش اتضافت للسجل", pack)
+        assertEquals("pack", pack!!.kind)
+        assertEquals("installed", pack.surface)
+        assertEquals("ليل مداري", pack.titleAr)
+        assertEquals(3, pack.version)
+        assertEquals("on", pack.state)
+        assertEquals(0, after.problems().size)
+    }
+
+    @Test
+    fun anInstalledPackReplacesTheRepoRowForTheSameId() {
+        val json = "{\"entries\":[{\"id\":\"pack.design.orbit_night\",\"kind\":\"pack\",\"surface\":\"repo\",\"state\":\"pending\",\"function\":\"f()\",\"version\":1}]}"
+        val after = NovaRegistry.withInstalled(NovaRegistry.parse(json), listOf(NovaRegistry.InstalledPack("design.orbit_night", "ليل مداري", 1)))
+        assertEquals(1, after.entries.size)
+        val pack = after.byId("pack.design.orbit_night")
+        assertEquals("installed", pack!!.surface)
+        assertEquals("on", pack.state)
+    }
+
+    @Test
+    fun aBadInstalledPackIsDroppedWithAReasonNotSilently() {
+        val base = NovaRegistry.parse("{\"entries\":[]}")
+        val after = NovaRegistry.withInstalled(
+            base,
+            listOf(
+                NovaRegistry.InstalledPack("", "بلا معرّف", 1),
+                NovaRegistry.InstalledPack("design.x", "س", 1),
+                NovaRegistry.InstalledPack("design.x", "س", 1),
+                NovaRegistry.InstalledPack("design.y", "", 0),
+            ),
+        )
+        assertEquals(2, after.entries.size)
+        assertEquals(2, after.dropped.size)
+        assertTrue(after.dropped.joinToString(" ").contains("design.x"))
+        assertEquals(1, after.byId("pack.design.y")!!.version)
+        assertEquals("design.y", after.byId("pack.design.y")!!.titleAr)
+    }
+
+    @Test
+    fun noInstalledPacksLeavesTheRegistryAsItWas() {
+        val base = NovaRegistry.parse("{\"entries\":[{\"id\":\"a.b\",\"kind\":\"button\",\"state\":\"on\",\"function\":\"f()\",\"version\":1}]}")
+        assertEquals(base.entries.size, NovaRegistry.withInstalled(base, emptyList()).entries.size)
+    }
+
+    @Test
+    fun theRealRegistryKnowsTheFirstThemePack() {
+        val l = loaded()
+        assertNotNull("حزمة الثيم الأولى مش في السجل", l.byId("pack.design.orbit_night"))
+        assertEquals(1, l.ofKind("pack").size)
+    }
 }
