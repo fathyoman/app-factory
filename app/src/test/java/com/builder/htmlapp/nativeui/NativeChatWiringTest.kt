@@ -12,7 +12,7 @@ import java.io.File
 class NativeChatWiringTest {
 
     private fun repoRoot(): File {
-        var d = File(System.getProperty("nova.root") ?: System.getProperty("user.dir")).absoluteFile
+        var d: File? = File(System.getProperty("nova.root") ?: System.getProperty("user.dir")).absoluteFile
         while (d != null) {
             if (File(d, "app/src/main/AndroidManifest.xml").isFile && File(d, "settings.gradle").isFile) return d
             d = d.parentFile

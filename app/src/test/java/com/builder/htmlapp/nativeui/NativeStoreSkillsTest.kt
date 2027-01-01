@@ -54,13 +54,15 @@ class NativeStoreSkillsTest {
     }
 
     @Test
-    fun theFlagOnRegistersExactlyTheseFifteenTools() {
+    fun theFlagOnRegistersExactlyTheseTwentySevenTools() {
         val store = Mem()
         assertEquals(
             listOf(
                 "save_note", "list_notes", "add_task", "list_tasks", "complete_task", "add_routine", "list_routines",
                 "kb_add", "kb_search", "decision_add", "decision_search",
-                "project_new", "project_task", "project_status", "project_log"
+                "project_new", "project_task", "project_status", "project_log",
+                "card_add", "card_next", "health_log", "asset_add", "asset_list", "lab_log",
+                "time_log", "time_report", "tasbeeh", "wird_log", "hifz_log", "muhasaba"
             ),
             NativeStoreSkills.ids(true, VerifiedWrite(store), store)
         )
@@ -304,5 +306,171 @@ class NativeStoreSkillsTest {
         val (ok, text) = run(store, "project_task", mapOf("name" to "نوفا"))
         assertTrue(!ok)
         assertTrue(text.contains("محتاج"))
+    }
+
+    // ---------- كروت ----------
+
+    @Test
+    fun aCardIsSavedAndComesBackAsDue() {
+        val store = Mem()
+        val (ok, text) = run(store, "card_add", mapOf("front" to "عاصمة مصر", "back" to "القاهرة"))
+        assertTrue(ok)
+        assertEquals("اتضافت بطاقة رقم 1: عاصمة مصر", text)
+        val (dueOk, dueText) = run(store, "card_next")
+        assertTrue(dueOk)
+        assertTrue(dueText.contains("عاصمة مصر"))
+        assertTrue(dueText.contains("القاهرة"))
+    }
+
+    @Test
+    fun aGradedCardIsPushedToTheFutureAndStopsBeingDue() {
+        val store = Mem()
+        run(store, "card_add", mapOf("front" to "سؤال", "back" to "جواب"))
+        val (ok, _) = run(store, "card_next", mapOf("prev_id" to "1", "grade" to "3"))
+        assertTrue(ok)
+        val card = store.read("cards", 1L)!!
+        assertTrue("التباعد لازم يزيد", card.number("iv") >= 1L)
+        assertTrue("الاستحقاق لازم يبقى في المستقبل", card.number("due_ts") > 1000L)
+        val (_, none) = run(store, "card_next")
+        assertTrue(none.contains("مفيش بطاقات مستحقة"))
+    }
+
+    @Test
+    fun forgettingACardBringsItBackInTenMinutes() {
+        val store = Mem()
+        run(store, "card_add", mapOf("front" to "سؤال", "back" to "جواب"))
+        run(store, "card_next", mapOf("prev_id" to "1", "grade" to "0"))
+        val card = store.read("cards", 1L)!!
+        assertEquals(1000L + 10 * 60_000L, card.number("due_ts"))
+    }
+
+    // ---------- صحة ----------
+
+    @Test
+    fun aHealthEntryIsSavedAndListedWithTheDisclaimer() {
+        val store = Mem()
+        val (ok, text) = run(store, "health_log", mapOf("entry" to "نمت ٧ ساعات", "kind" to "نوم"))
+        assertTrue(ok)
+        assertTrue(text.contains("مش تشخيص"))
+        val (_, list) = run(store, "health_log")
+        assertTrue(list.contains("نمت ٧ ساعات"))
+        assertTrue(list.contains("[نوم]"))
+    }
+
+    // ---------- أصول ----------
+
+    @Test
+    fun anAssetWarnsWhenTheWarrantyIsAlmostOver() {
+        val store = Mem()
+        /* الساعة في التست ثابتة على 1970-01-01، فالضمان بيتحسب من التاريخ ده. */
+        run(store, "asset_add", mapOf("name" to "لابتوب", "warranty_end" to "1970-01-20"))
+        val (ok, text) = run(store, "asset_list")
+        assertTrue(ok)
+        assertTrue(text.contains("لابتوب"))
+        assertTrue("الضمان القريب لازم يبان", text.contains("بيخلص بعد"))
+    }
+
+    @Test
+    fun anAssetWithABadDateStillListsWithoutCrashing() {
+        val store = Mem()
+        run(store, "asset_add", mapOf("name" to "تلفزيون", "warranty_end" to "مش تاريخ"))
+        val (ok, text) = run(store, "asset_list")
+        assertTrue(ok)
+        assertTrue(text.contains("تلفزيون"))
+    }
+
+    // ---------- لاب ----------
+
+    @Test
+    fun aLabMeasurementIsSavedAndTheMeanIsComputed() {
+        val store = Mem()
+        run(store, "lab_log", mapOf("experiment" to "درجة الغليان", "value" to "100", "unit" to "C"))
+        run(store, "lab_log", mapOf("experiment" to "درجة الغليان", "value" to "102", "unit" to "C"))
+        val (ok, text) = run(store, "lab_log", mapOf("experiment" to "درجة الغليان"))
+        assertTrue(ok)
+        assertTrue(text.contains("2 مدخل"))
+        assertTrue(text.contains("101.00"))
+    }
+
+    // ---------- وقت ----------
+
+    @Test
+    fun loggedTimeIsSummedPerActivity() {
+        val store = Mem()
+        run(store, "time_log", mapOf("activity" to "قراية", "minutes" to "30"))
+        run(store, "time_log", mapOf("activity" to "قراية", "minutes" to "15"))
+        run(store, "time_log", mapOf("activity" to "رياضة", "minutes" to "20"))
+        val (ok, text) = run(store, "time_report")
+        assertTrue(ok)
+        assertTrue(text.contains("65 دقيقة"))
+        assertTrue(text.contains("قراية: 45"))
+    }
+
+    @Test
+    fun zeroMinutesIsRefused() {
+        val store = Mem()
+        val (ok, _) = run(store, "time_log", mapOf("activity" to "قراية", "minutes" to "0"))
+        assertTrue(!ok)
+        assertEquals(0, store.count("time_log"))
+    }
+
+    // ---------- تسبيح ----------
+
+    @Test
+    fun theCounterAddsAndResetsAndReadsBackFromDisk() {
+        val store = Mem()
+        val (_, first) = run(store, "tasbeeh", mapOf("name" to "سبحان الله", "action" to "add", "n" to "33"))
+        assertTrue(first.contains("النهارده 33"))
+        val (_, second) = run(store, "tasbeeh", mapOf("name" to "سبحان الله", "action" to "add", "n" to "7"))
+        assertTrue(second.contains("النهارده 40"))
+        val (_, reset) = run(store, "tasbeeh", mapOf("name" to "سبحان الله", "action" to "reset"))
+        assertTrue(reset.contains("النهارده 0"))
+    }
+
+    // ---------- ورد ----------
+
+    @Test
+    fun wirdLoggingStartsAStreak() {
+        val store = Mem()
+        val (_, before) = run(store, "wird_log")
+        assertTrue(before.contains("السلسلة: 0"))
+        val (ok, after) = run(store, "wird_log", mapOf("item" to "ورد الصبح", "amount" to "صفحة"))
+        assertTrue(ok)
+        assertTrue(after.contains("السلسلة: 1"))
+        assertTrue(after.contains("ورد الصبح (صفحة)"))
+    }
+
+    // ---------- حفظ ----------
+
+    @Test
+    fun hifzEntriesAreSavedAndListedNewestLast() {
+        val store = Mem()
+        run(store, "hifz_log", mapOf("entry" to "البقرة ١-٥", "kind" to "حفظ"))
+        run(store, "hifz_log", mapOf("entry" to "البقرة ٦-١٠", "kind" to "مراجعة"))
+        val (ok, text) = run(store, "hifz_log")
+        assertTrue(ok)
+        assertTrue(text.contains("البقرة ١-٥"))
+        assertTrue(text.contains("[مراجعة]"))
+    }
+
+    // ---------- محاسبة ----------
+
+    @Test
+    fun aScoreIsClampedAndTheAverageIsShown() {
+        val store = Mem()
+        run(store, "muhasaba", mapOf("score" to "40", "improve" to "أنام بدري"))
+        val (ok, text) = run(store, "muhasaba")
+        assertTrue(ok)
+        assertTrue("الدرجة لازم تتقفل عند ١٠", text.contains("10"))
+        assertTrue(text.contains("أنام بدري"))
+    }
+
+    @Test
+    fun scoringTwiceInOneDayUpdatesTheSameDayInsteadOfAddingANewOne() {
+        val store = Mem()
+        run(store, "muhasaba", mapOf("score" to "5"))
+        run(store, "muhasaba", mapOf("score" to "8"))
+        assertEquals(1, store.count("muhasaba"))
+        assertTrue(store.readAll("muhasaba").first().text("score") == "8")
     }
 }
