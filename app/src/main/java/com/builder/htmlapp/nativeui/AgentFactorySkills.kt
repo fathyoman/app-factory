@@ -10,7 +10,7 @@ object AgentFactorySkills {
         dispatch: (Long) -> Boolean = { false },
         now: () -> Long = System::currentTimeMillis
     ): List<ToolSkill> = listOf(
-        tool("agent_create", "أنشئ وكيل متخصص دائم. الوسائط: name, role, goal, tools (معرّفات مفصولة بفواصل). الوكيل تعريف محفوظ وليس كودًا.", mapOf("name" to "اسم الوكيل", "role" to "تخصصه", "goal" to "هدفه")) { a ->
+        tool("agent_create", "أنشئ وكيل متخصص دائم. الوسائط: name, role, goal, tools (معرّفات مفصولة بفواصل). الوكيل تعريف محفوظ وليس كودًا.", mapOf("name" to "اسم الوكيل", "role" to "تخصصه", "goal" to "هدفه", "tools" to "معرّفات الأدوات الآمنة")) { a ->
             val tools = (a["tools"] ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
             when (val r = factory.createAgent(a["name"].orEmpty(), a["role"].orEmpty(), a["goal"].orEmpty(), tools)) {
                 is AgentFactoryCore.Result.Ok -> true to ("اتعمل الوكيل رقم " + r.value.id + ": " + r.value.name + " — الأدوات: " + r.value.tools.joinToString(", "))
