@@ -9374,9 +9374,9 @@
       "state": "on",
       "version": 1,
       "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/AvatarJawWiringTest.kt",
         "app/src/test/java/com/builder/htmlapp/nativeui/AvatarWiringTest.kt",
-        "app/src/test/java/com/builder/htmlapp/nativeui/CardThreadTest.kt",
-        "app/src/test/java/com/builder/htmlapp/nativeui/NativeChatWiringTest.kt"
+        "app/src/test/java/com/builder/htmlapp/nativeui/CardThreadTest.kt"
       ]
     },
     {
@@ -9433,7 +9433,7 @@
       "surface": "native",
       "title_ar": "🎤",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 270,
+      "line": 276,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9449,7 +9449,7 @@
       "surface": "native",
       "title_ar": "ابعت",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 276,
+      "line": 282,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9467,7 +9467,7 @@
       "surface": "native",
       "title_ar": "yes",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 341,
+      "line": 347,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9481,7 +9481,7 @@
       "surface": "native",
       "title_ar": "no",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 345,
+      "line": 351,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
