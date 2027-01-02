@@ -162,7 +162,12 @@ object NativeAgent {
                     a.ok to a.text
                 }
                 /* أدوات المخزن بتتسجل بس لو مفتاحها مفتوح. مقفول = القايمة فاضية = مفيش مسار كتابة. */
-                val skills = read + storeSkills(app)
+                /* والكتب: من غير الأداة دي الحلقة مكانتش تقدر تسأل الفهرس أصلًا، فكان أي سؤال عن
+                   الكتب بيتجاوب من الموديل. */
+                val bookTool = NativeBookSkills.build { q ->
+                    com.builder.htmlapp.brain.BrainAnswer.answer(app, q)
+                }
+                val skills = read + storeSkills(app) + listOf(bookTool)
                 val loop = QwenToolLoop(
                     generate = { prompt -> generateFor(app, prompt) },
                     skills = skills.map { ToolSkillAdapter(it) },

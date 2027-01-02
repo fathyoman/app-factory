@@ -14,6 +14,31 @@ import android.widget.TextView
 import android.widget.Toast
 import com.builder.htmlapp.engine.Persona
 import com.builder.htmlapp.engine.SelfImage
+import com.builder.htmlapp.engine.chat.AnswerSource
+import com.builder.htmlapp.engine.chat.BotStatus
+import com.builder.htmlapp.engine.chat.AnswerSourceSetting
+import com.builder.htmlapp.engine.chat.BookPassage
+import com.builder.htmlapp.engine.chat.ChatClient
+import com.builder.htmlapp.engine.chat.ChatTurn
+import com.builder.htmlapp.engine.chat.ChatTurnLine
+import com.builder.htmlapp.engine.ModelClient
+import com.builder.htmlapp.engine.ModelRouter
+import com.builder.htmlapp.engine.chat.PersonaCache
+import com.builder.htmlapp.engine.chat.PersonaClient
+import com.builder.htmlapp.engine.chat.PersonaPick
+import com.builder.htmlapp.engine.chat.QueueSharedMemory
+import com.builder.htmlapp.engine.chat.ReplyPlan
+import com.builder.htmlapp.engine.chat.ReplyRoute
+import com.builder.htmlapp.engine.keys.CloudKeys
+import com.builder.htmlapp.engine.keys.KeystoreSecretBox
+import com.builder.htmlapp.engine.keys.NovaKeys
+import com.builder.htmlapp.engine.keys.NovaAgentClient
+import com.builder.htmlapp.engine.keys.SharedPrefsRawPrefs
+import com.builder.htmlapp.engine.queue.CommandQueueClient
+import com.builder.htmlapp.engine.queue.CommandPollerAndroid
+import com.builder.htmlapp.engine.queue.DevicePairing
+import com.builder.htmlapp.engine.queue.QueueHttp
+import com.builder.htmlapp.net.NovaNet
 import com.builder.htmlapp.localbrain.EngineChoice
 import com.builder.htmlapp.localbrain.EngineKind
 import com.builder.htmlapp.localbrain.SqliteMemoryStore
@@ -62,6 +87,7 @@ class ChatScreen(
         store = try { SqliteMemoryStore(act) } catch (_: Throwable) { null }
         view = build()
         restoreHistory()
+        refreshPersona()
         refreshStatus()
         /* تقرير المهمة على الشاشة بيوصل هنا: الحلقة بتشتغل في الخلفية، والتقرير بيتحط في الشات. */
         ScreenTaskRunner.attach(act)
@@ -118,10 +144,45 @@ class ChatScreen(
      * الشخصية + صورة نوفا عن نفسها، من نفس المصدرين اللي الصفحة بتقرا منهم. البرومبت الفقير
      * بيخلّي الشات الأصلي أضعف من الصفحة، وده مش مقبول كمرحلة.
      */
+    /**
+     * نص الشخصية: نص البوت لو اتحمّل، وإلا نص التطبيق. مفيش شخصية مكتوبة هنا بقصد — تليجرام
+     * و/chat والتطبيق لازم يتكلموا بنفس النص، ولو التطبيق عنده نسخة تانية الرد المحلي بيبان
+     * كأنه حد تاني.
+     */
     private fun safePersona(): String {
-        val persona = try { Persona.block() } catch (_: Throwable) { "" }
+        val local = try { Persona.block() } catch (_: Throwable) { "" }
+        val remote = try { personaCache().current()?.persona } catch (_: Throwable) { null }
         val self = try { SelfImage.text(act) } catch (_: Throwable) { "" }
+        /* الحالة في البرومبت: من غيرها الموديل بيقول له «وصّلني بالبوت» وهو متصل. */
+        val paired = try { CommandPollerAndroid.isPaired(act) } catch (_: Throwable) { false }
+        val persona = BotStatus.withStatus(PersonaPick.pick(remote, local), paired)
         return NativePrompt.compose(persona, self)
+    }
+
+    private fun prefs(): SharedPrefsRawPrefs = SharedPrefsRawPrefs(act.applicationContext)
+
+    private fun personaCache(): PersonaCache = PersonaCache(prefs())
+
+    /** اختيار فا: البوت ولا الموديل. */
+    private fun answerSource(): AnswerSource = try {
+        AnswerSourceSetting(prefs()).value()
+    } catch (t: Throwable) {
+        AnswerSource.BOT
+    }
+
+    /** الشخصية بتتسأل مرة عند الفتح؛ النص بيتكتب بس لما النسخة تتغيّر. */
+    private fun refreshPersona() {
+        Thread {
+            try {
+                val client = queueClient() ?: return@Thread
+                val fresh = PersonaClient(client.first, client.second) { m, u, b -> QueueHttp.transport()(m, u, b) }.fetch()
+                    ?: return@Thread
+                if (personaCache().store(fresh)) {
+                    android.util.Log.i("NOVA_PERSONA", "نص الشخصية اتحدّث للنسخة " + fresh.version)
+                }
+            } catch (t: Throwable) {
+            }
+        }.start()
     }
 
     /** اللي جه من برّه: نص مشارك بيتحط في الخانة، وquicktalk بيفتح المايك. */
@@ -353,6 +414,7 @@ class ChatScreen(
             emptyList()
         }
         if (rows.isEmpty()) {
+            seedFromSharedMemory()
             addBubble(
                 "دي شاشة الشات الأصلية. اكتب وابعت، والرد بييجي من الموديل اللي على الموبايل. " +
                     "لو مفيش موديل منزّل، الشاشة هتقول كده بدل ما تسكت.",
@@ -405,6 +467,32 @@ class ChatScreen(
         act.runOnUiThread { micBtn.text = if (on) "⏹" else "🎤" }
     }
 
+    /**
+     * جهاز جديد (أو شات ممسوح): السياق بييجي من الذاكرة المشتركة، فالمحادثة اللي حصلت في تليجرام
+     * مش بتضيع. مابيتعرضش كفقاعات — بيتحط في الجلسة عشان الردود المحلية تعرف السياق.
+     */
+    private fun seedFromSharedMemory() {
+        Thread {
+            try {
+                val turn = chatTurn() ?: return@Thread
+                val rows = turn.recentShared(8)
+                if (rows.isEmpty()) return@Thread
+                act.runOnUiThread {
+                    if (session.lines().isNotEmpty()) return@runOnUiThread
+                    val now = System.currentTimeMillis()
+                    session.seed(rows.map {
+                        ChatLine(
+                            if (it.role == "user") NativeChatSession.USER else NativeChatSession.NOVA,
+                            it.content,
+                            now
+                        )
+                    })
+                }
+            } catch (t: Throwable) {
+            }
+        }.start()
+    }
+
     /* ---------- الإرسال ---------- */
 
     private fun onSendOrStop() {
@@ -446,8 +534,235 @@ class ChatScreen(
         } else if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) {
             startAgent(line.text)
         } else {
-            startReply()
+            /* الكتب الأول، وبعدها الرد من البوت لو فيه اتصال، والموديل المحلي بديل. */
+            startTurn(line.text)
         }
+    }
+
+    /* ---------- الرد: البوت الأول، والمحلي بديل ---------- */
+
+    /** آخر سؤال من فا. الرد المحلي بيتبعت معاه للذاكرة المشتركة بعدين. */
+    private var lastSaid: String = ""
+
+    /** التوكن والعنوان، أو null لو مش مقرون. */
+    private fun queueClient(): Pair<String, String>? {
+        return try {
+            val pairing = DevicePairing(
+                SharedPrefsRawPrefs(act.applicationContext, DevicePairing.PREFS),
+                KeystoreSecretBox(DevicePairing.ALIAS)
+            ) { base, token -> CommandQueueClient(base, token, QueueHttp.transport()) }
+            val token = pairing.token() ?: return null
+            pairing.baseUrl() to token
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * دور الرد عبر البوت، أو null لو الجهاز مش مقرون أو الوضع بدون نت.
+     *
+     * null مش خطأ: معناه إن اللي بعده في الترتيب هو اللي بيرد.
+     */
+    private fun chatTurn(): ChatTurn? {
+        if (NovaNet.isOffline(act)) return null
+        return try {
+            val baseToken = queueClient() ?: return null
+            /* اتنين عملاء على نفس البوت: واحد للشات (/chat) وواحد للذاكرة المشتركة
+               (/app/context و/app/turn). الشات عنده عقد مختلف عن الطابور، فمينفعش نفس النوع. */
+            val chat = ChatClient(baseToken.first, baseToken.second, QueueHttp.transport())
+            val queue = CommandQueueClient(baseToken.first, baseToken.second, QueueHttp.transport())
+            ChatTurn(chat, QueueSharedMemory(queue))
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /** آخر الأدوار من غير سطر السؤال الحالي ومن غير السطور اللي فشلت. */
+    private fun historyLines(question: String): List<ChatTurnLine> {
+        val rows = session.lines()
+            .filter { !it.failed && it.text.isNotBlank() }
+            .map {
+                ChatTurnLine(
+                    if (it.role == NativeChatSession.USER) "user" else "assistant",
+                    it.text
+                )
+            }
+        if (rows.isEmpty()) return rows
+        val last = rows[rows.size - 1]
+        return if (last.role == "user" && last.content.trim() == question.trim()) rows.dropLast(1) else rows
+    }
+
+    /**
+     * دور واحد: الكتب الأول، وبعدها الرد.
+     *
+     * لو البوت متاح، المقاطع (لو فيه) بتروح مع السؤال فيرد من الكتب، والسؤال والرد بيتكتبوا في
+     * الذاكرة المشتركة عند البوت — فمفيش `/app/turn` هنا بقصد.
+     * ولو مش متاح (مش مقرون، أو بدون نت، أو البوت ماردّش)، المقاطع نفسها هي الرد لو موجودة، وإلا
+     * الموديل المحلي — والدور بيتكتب بـ`/app/turn` بعدين عشان يبقى في نفس الذاكرة.
+     */
+    private fun startTurn(question: String) {
+        lastSaid = question
+        setBusy(true)
+        Thread {
+            val found = try {
+                NativeBookSkills.searchFirst({ q ->
+                    com.builder.htmlapp.brain.BrainAnswer.answer(act.applicationContext, q)
+                }, question, NativeBookSkills.DEFAULT_BUDGET_MS)
+            } catch (t: Throwable) {
+                NativeBookSkills.Lookup.Failed(t.javaClass.simpleName)
+            }
+            val passages = (found as? NativeBookSkills.Lookup.Found)?.passages ?: emptyList()
+            val source = answerSource()
+            /* الترتيب اللي فا اختاره: المصدر المختار، والتاني بديل، والموبايل آخر واحد.
+               «علشان لو حصل حاجه فى السرفر ولا حاجه الطريق القديم يشتغل مايقفش». */
+            val route = ReplyRoute(
+                bot = { q -> botText(q, passages) },
+                cloud = { q -> cloudText(q) }
+            )
+            val hit = route.network(question, source)
+            act.runOnUiThread {
+                if (hit != null) {
+                    showRouted(question, hit)
+                    return@runOnUiThread
+                }
+                /* الاتنين ماردّوا: الموديل اللي على الموبايل، والكلام بيقول إن ده اللي حصل. */
+                val failedBoth = ReplyPlan.order(source).filter { it != ReplyPlan.Brain.DEVICE }
+                deviceNote = ReplyPlan.switchNote(failedBoth, ReplyPlan.Brain.DEVICE)
+                android.util.Log.i("NOVA_CHAT", "الشبكة ماردّتش، الموبايل بيرد (" + source.raw + ")")
+                when (found) {
+                    is NativeBookSkills.Lookup.Found -> {
+                        val withNote = if (deviceNote.isBlank()) found.text else found.text + "\n" + deviceNote
+                        showLocalFromBooks(withNote)
+                        rememberLocal(question, found.text)
+                    }
+                    is NativeBookSkills.Lookup.TooSlow -> {
+                        android.util.Log.i("NOVA_BOOKS", "books-first: البحث ماخلصش في " + NativeBookSkills.DEFAULT_BUDGET_MS + " ms")
+                        setBusy(false)
+                        startLocalReply(question)
+                    }
+                    is NativeBookSkills.Lookup.Failed -> {
+                        android.util.Log.i("NOVA_BOOKS", "books-first: " + found.reason)
+                        setBusy(false)
+                        startLocalReply(question)
+                    }
+                    is NativeBookSkills.Lookup.NotFound -> {
+                        setBusy(false)
+                        startLocalReply(question)
+                    }
+                }
+            }
+        }.start()
+    }
+
+    /** جملة التبديل اللي بتتحط مع رد الموبايل. */
+    private var deviceNote: String = ""
+
+    /** نص البوت من /chat، أو null لو ماردّش. */
+    private fun botText(question: String, passages: List<NativeBookSkills.Passage>): String? {
+        val turn = chatTurn() ?: return null
+        val r = turn.reply(
+            question,
+            historyLines(question),
+            passages.map { BookPassage(it.book, it.heading, it.text) },
+            AnswerSource.BOT
+        )
+        return when (r) {
+            is ChatTurn.Result.Remote -> r.text
+            else -> null
+        }
+    }
+
+    /**
+     * موديل التطبيق السحابي: نفس مسار المزوّد اللي التطبيق بيستخدمه بمفتاحه. الموديل اللي على
+     * الموبايل مابيتنادىش من هنا بقصد — ده آخر واحد في الترتيب، والشات هو اللي بينادي عليه.
+     */
+    private fun cloudText(question: String): String? {
+        if (NovaNet.isOffline(act)) return null
+        return try {
+            /* مفتاح Gemini اللي الصفحة بعتته للطبقة الأصلية (Android.agentConfig) بيتحوّل للسجل
+               المشفّر مرة واحدة، من غير ما فا يدخّله تاني. الأصل القديم بيفضل في مكانه. */
+            val vault = NovaKeys.vault(act.applicationContext)
+            CloudKeys.ensure(vault, SharedPrefsRawPrefs(act.applicationContext), ModelRouter.GEMINI_URL, ModelRouter.GEMINI_MODEL)
+            if (!CloudKeys.ready(vault)) return null
+            /* ModelClient مش fun interface، فالتنفيذ بـobject صريح: المزوّد مش المفروض ينادي
+               الموديل اللي على الموبايل هنا — ده آخر واحد في الترتيب والشات هو اللي بينادي عليه. */
+            val noLocal = object : ModelClient {
+                override fun decide(system: String, user: String): String = ""
+            }
+            val client = NovaAgentClient.forTask(act.applicationContext, noLocal, offline = false)
+            val text = client.decide(session.system(), question)
+            if (ReplyPlan.cloudFailed(text)) null else text.trim()
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /** رد من واحد من الاتنين، ومعه — لو حصل تبديل — مين ماردّش. */
+    private fun showRouted(question: String, a: ReplyRoute.Answer) {
+        val note = ReplyPlan.switchNote(a.failed, a.answered)
+        val text = if (note.isEmpty()) a.text else a.text + "\n" + note
+        val tv = addBubble(text, mine = false)
+        setBusy(false)
+        save(session.addNova(text))
+        /* النطق للنص بس: جملة «مين رد» مش كلام نوفا. */
+        speakIfEnabled(a.text)
+        session.endTurn()
+        try { refreshCard() } catch (t: Throwable) { }
+        if (tv.text.isEmpty()) tv.text = text
+        /* /chat بيكتب الدورين عنده؛ اللي جاي من موديل التطبيق بيتكتب من هنا. */
+        if (a.answered != ReplyPlan.Brain.BOT) rememberLocal(question, a.text)
+        android.util.Log.i("NOVA_CHAT", "رد من " + a.answered.raw)
+        scrollBottom()
+    }
+
+    /** الرد من مقاطع الكتب نفسها — من غير موديل، وبيتبعت للذاكرة المشتركة. */
+    private fun showLocalFromBooks(text: String) {
+        val tv = addBubble(text, mine = false)
+        setBusy(false)
+        save(session.addNova(text))
+        speakIfEnabled(text)
+        session.endTurn()
+        try { refreshCard() } catch (t: Throwable) { }
+        if (tv.text.isEmpty()) tv.text = text
+        scrollBottom()
+    }
+
+    /** المسار المحلي القديم: حلقة الأدوات لو مفتوحة، وإلا الرد المتدفّق. */
+    private fun startLocalReply(question: String) {
+        if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) startAgent(question) else startReply()
+    }
+
+    /**
+     * رد التطبيق بنفسه بيتكتب عند البوت كدورين، عشان ذاكرة التطبيق وتليجرام يفضلوا حاجة واحدة.
+     * `/chat` بيكتب لوحده، فبننده ده للمحلي بس.
+     */
+    private fun rememberLocal(user: String, nova: String) {
+        val turn = chatTurn() ?: return
+        Thread {
+            try { turn.rememberLocal(user, nova) } catch (t: Throwable) { }
+        }.start()
+    }
+
+    /**
+     * سؤال عن الكتب: البحث في الفهرس، والمقاطع هي اللي بتتعرض — مش كلام الموديل عن الكتب.
+     * لو الكتب مش منزّلة أو البحث وقع، الرسالة بتقول كده بالحرف بدل ما تسيب الشات فاضي.
+     */
+    private fun startBooks(question: String) {
+        val tv = addBubble("…", mine = false)
+        setBusy(true)
+        Thread {
+            val tool = NativeBookSkills.build { q ->
+                com.builder.htmlapp.brain.BrainAnswer.answer(act.applicationContext, q)
+            }
+            val (ok, text) = tool.execute(mapOf(NativeBookSkills.ARG_QUERY to question))
+            act.runOnUiThread {
+                setBusy(false)
+                tv.text = text
+                if (!ok) tv.setTextColor(BAD)
+                save(session.addNova(text, failed = !ok))
+                if (ok) speakIfEnabled(text)
+            }
+        }.start()
     }
 
     /** تنفيذ أمر مباشر على خيط خلفية (بعض الأدوات بتعمل شبكة أو ملفات). */
@@ -487,6 +802,7 @@ class ChatScreen(
                             tv.text = answer.text
                             save(session.addNova(answer.text))
                             speakIfEnabled(answer.text)
+                            rememberLocal(lastSaid, answer.text)
                         }
                     }
                     is NativeBrain.Answer.Failed -> {
@@ -561,6 +877,7 @@ class ChatScreen(
                     tv.text = answer.text
                     save(session.addNova(answer.text))
                     speakIfEnabled(answer.text)
+                    rememberLocal(lastSaid, answer.text)
                 }
             }
             is NativeBrain.Answer.Failed -> {
