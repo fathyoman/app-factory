@@ -241,6 +241,16 @@ class VoiceSpeaker(context: Context) {
         0f
     }
 
+    /**
+     * بريق المقطع ٠..١ لنفس البلوك اللي المستوى بيتقرا منه: بيقول شكل الفم (عريض/مدوّر) مش فتحته.
+     * المحرك بيحسبه من نفس الـPCM، فمفيش قراءة صوت تانية.
+     */
+    fun egyptianJawBrightness(): Float = try {
+        (arz("mouthBright") as? Float) ?: 0.45f
+    } catch (_: Throwable) {
+        0.45f
+    }
+
     fun stop() {
         arz("stopService", app)
         try { tts?.stop() } catch (t: Throwable) { }

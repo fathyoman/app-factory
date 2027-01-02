@@ -70,6 +70,9 @@ class NativeVoice(private val ctx: Context) {
     /** مستوى فتح الفك من الـPCM المصري، ٠..١. */
     fun egyptianJawLevel(): Float = try { speaker?.egyptianJawLevel() ?: 0f } catch (_: Throwable) { 0f }
 
+    /** بريق المقطع: شكل الفم مع نفس المستوى. */
+    fun egyptianJawBrightness(): Float = try { speaker?.egyptianJawBrightness() ?: 0.45f } catch (_: Throwable) { 0.45f }
+
     /** الرد بيتنطق بمحرك أندرويد؛ لو المحرك ما قامش، الشات بيكمّل من غير صوت. */
     fun speak(text: String, onDone: () -> Unit = {}) {
         if (text.isBlank()) {

@@ -31,6 +31,8 @@ class AvatarJawWiringTest {
         assertTrue("وبيتقرا مع راس التشغيل", arz.contains("publishJaw(jawLevels, jawBlock"))
         assertTrue("مش مع اللي اتكتب", arz.contains("getPlaybackHeadPosition"))
         assertTrue("وبيقفل لما الصوت يخلص", arz.contains("jawLevel = 0f;"))
+        assertTrue("وبريق المقطع من نفس البلوكات", arz.contains("private static byte[] brightness(short[] pcm, int rate)"))
+        assertTrue("ومتاح للوحش", arz.contains("public static float mouthBright()"))
     }
 
     @Test
@@ -47,11 +49,13 @@ class AvatarJawWiringTest {
     @Test
     fun theControllerPicksThePcmSourceForTheEgyptianVoice() {
         val ctl = read("app/src/main/java/com/builder/htmlapp/nativeui/AvatarController.kt")
-        assertTrue("مصدر الـPCM", ctl.contains("fun attachPcmJaw(source: () -> Float)"))
+        assertTrue("مصدر الـPCM", ctl.contains("fun attachPcmJaw(source: () -> Float"))
         assertTrue("ومصدر الجلسة لمحرك أندرويد", ctl.contains("fun attachAudioSession(sessionId: Int)"))
         val chat = read("app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt")
         assertTrue("الشات بيختار", chat.contains("if (voice.egyptianSpeaking()) ctl?.attachPcmJaw"))
         val driver = read("app/src/main/java/com/builder/htmlapp/nativeui/AudioJawDriver.kt")
         assertTrue("والقراءة كل ٣٣ مللي", driver.contains("postDelayed(this, 33L)"))
+        assertTrue("وبريق المقطع معاه", ctl.contains("brightness: () -> Float"))
+        assertTrue("من نفس البلوك", driver.contains("brightness: () -> Float"))
     }
 }

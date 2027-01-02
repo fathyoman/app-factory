@@ -121,7 +121,7 @@ class AvatarController(private val view: MonsterAvatarView, private val prefs: A
     fun attachAudioSession(sessionId: Int) {
         detachJaw()
         if (sessionId <= 0) return
-        val d = AudioJawDriver(sessionId) { level -> view.jawLevel = level }
+        val d = AudioJawDriver(sessionId) { shape -> view.mouthShape = shape }
         if (d.start()) {
             jaw = d
             view.setJawDriven(true)
@@ -132,9 +132,9 @@ class AvatarController(private val view: MonsterAvatarView, private val prefs: A
      * الصوت المصري: المحرك بيرسم الـAudioTrack بنفسه ومش بيعلن جلسته، فالمستوى بييجي من الـPCM اللي
      * بيتشغّل فعلًا — أدق من أي Visualizer.
      */
-    fun attachPcmJaw(source: () -> Float) {
+    fun attachPcmJaw(source: () -> Float, brightness: () -> Float = { 0.45f }) {
         detachJaw()
-        val d = PcmJawDriver(source) { level -> view.jawLevel = level }
+        val d = PcmJawDriver(source, brightness) { shape -> view.mouthShape = shape }
         if (d.start()) {
             jaw = d
             view.setJawDriven(true)
@@ -178,6 +178,7 @@ class AvatarController(private val view: MonsterAvatarView, private val prefs: A
         jaw = null
         view.setJawDriven(false)
         view.jawLevel = 0f
+        view.mouthShape = MouthShape()
     }
 
     private fun apply() {

@@ -928,7 +928,10 @@ class ChatScreen(
         /* الفك من الصوت اللي بيتنطق فعلًا: الصوت المصري بيدّي مستواه من الـPCM (محركه مش بيعلن
            جلسة)، ومحرك أندرويد بيتقرا من جلسته. ولو الاتنين مش متاحين، الوحش بيكمل بلوب الـWebP. */
         try {
-            if (voice.egyptianSpeaking()) ctl?.attachPcmJaw { voice.egyptianJawLevel() }
+            if (voice.egyptianSpeaking()) ctl?.attachPcmJaw(
+                { voice.egyptianJawLevel() },
+                { voice.egyptianJawBrightness() }
+            )
             else ctl?.attachAudioSession(voice.audioSessionId())
         } catch (_: Throwable) { }
     }

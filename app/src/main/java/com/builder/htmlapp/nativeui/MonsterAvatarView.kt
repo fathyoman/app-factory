@@ -4,12 +4,18 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.view.MotionEvent
 import android.view.View
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
+import java.util.Random
 
 /**
  * الوحش بتاع نوفا فوق شريط الكتابة.
@@ -63,6 +69,9 @@ class MonsterAvatarView(context: Context) : View(context) {
         /** سرعة اللحاق بالوضع الهدف: كل ما أعلى، الانتقال بين الحالات أسرع. */
         private const val EASE = 9f
 
+        /** طول حركة اللمس. */
+        private const val TAP_MS = 520L
+
         /** طول حركة الترحيب وحركة الخطأ. */
         private const val GREET_MS = 1250L
         private const val ERROR_MS = 850L
@@ -74,6 +83,7 @@ class MonsterAvatarView(context: Context) : View(context) {
         val wide: Float = 0f,
         val lidL: Float = 0f,
         val lidR: Float = 0f,
+        val round: Float = 0f,
         val gazeX: Float = 0f,
         val gazeY: Float = 0f,
         val pupilScale: Float = 1f,
@@ -97,6 +107,25 @@ class MonsterAvatarView(context: Context) : View(context) {
     private var lastFrameAt = 0L
 
     private var jawDriven = false
+
+    /** شكل الفم من الصوت: الفتحة والعرض والتقوير. بيتحدّث من مشغّل الصوت كل ٣٣ مللي. */
+    var mouthShape: MouthShape = MouthShape()
+        set(value) {
+            field = value
+            jawLevel = value.open
+        }
+
+    /** لمسة على الوحش: حركة قصيرة فوق أي حالة، من غير ما تلمس الآلة. */
+    private var tapAt = 0L
+
+    /** لمّة خلفية ناعمة وقت الكلام: مرسومة في الـView، مش في الأصول. */
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var glow: RadialGradient? = null
+
+    /** رمش عشوائي: مفيش إيقاع ثابت يبان آلي على مدى محادثة طويلة. */
+    private val rnd = Random()
+    private var nextBlinkAt = 0L
+    private var blinkAt = 0L
     private var expression = AvatarExpression.NONE
     private var reaction = AvatarReaction.NONE
     private var reactionSince = 0L
@@ -192,7 +221,24 @@ class MonsterAvatarView(context: Context) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        buildGlow()
         if (tierFor(w) != tier) loadTier()
+    }
+
+    /** لمّة دايرية من غير أصول: بتتحسب مرة عند المقاس وبتتلوّن كل فريم. */
+    private fun buildGlow() {
+        if (width <= 0 || height <= 0) return
+        val r = maxOf(width, height) * 0.62f
+        glow = try {
+            RadialGradient(
+                width / 2f, height * 0.42f, r,
+                intArrayOf(Color.argb(150, 110, 205, 255), Color.argb(0, 110, 205, 255)),
+                floatArrayOf(0.22f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun tierFor(w: Int): String = when {
@@ -242,6 +288,16 @@ class MonsterAvatarView(context: Context) : View(context) {
         val k = 1f - exp(-EASE * dt)
         current = lerp(current, pose, k)
 
+        /* لمّة خلف الوحش وهو بيتكلم، قوّتها من فتحة الفم نفسها. */
+        if (state == AvatarState.State.TALKING) {
+            val g = glow
+            if (g != null) {
+                glowPaint.shader = g
+                glowPaint.alpha = (60 + 130 * current.jaw).toInt().coerceIn(0, 200)
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
+            }
+        }
+
         val bw = base.width.toFloat()
         val bh = base.height.toFloat()
         val kk = bw / DESIGN_W
@@ -280,7 +336,11 @@ class MonsterAvatarView(context: Context) : View(context) {
             canvas.save()
             canvas.translate(0f, DROP * kk * current.jaw)
             canvas.rotate(-JAW_TILT_DEG * current.jaw, bw / 2f, hingeY)
-            canvas.scale(1f + current.wide, 1f, bw / 2f, hingeY)
+            canvas.scale(
+                1f + current.wide - current.round * 0.10f,
+                1f + current.round * 0.06f,
+                bw / 2f, hingeY
+            )
             canvas.drawBitmap(jaw, 0f, 0f, null)
             canvas.restore()
         }
@@ -325,6 +385,7 @@ class MonsterAvatarView(context: Context) : View(context) {
     private fun lerp(a: Pose, b: Pose, k: Float) = Pose(
         jaw = a.jaw + (b.jaw - a.jaw) * k,
         wide = a.wide + (b.wide - a.wide) * k,
+        round = a.round + (b.round - a.round) * k,
         lidL = a.lidL + (b.lidL - a.lidL) * k,
         lidR = a.lidR + (b.lidR - a.lidR) * k,
         gazeX = a.gazeX + (b.gazeX - a.gazeX) * k,
@@ -341,18 +402,21 @@ class MonsterAvatarView(context: Context) : View(context) {
         var p = statePose(t, now)
         p = applyExpression(p)
         p = applyReaction(p, t, now)
+        p = applyTap(p, now)
         return p
     }
 
     private fun statePose(t: Float, now: Long): Pose {
-        val blink = blinkLid(t)
+        val blink = blinkLid(now)
         return when (state) {
             AvatarState.State.TALKING -> {
                 /* لو مفيش صوت حقيقي موصول، الفم بيتحرك بلوب كلام مصطنع بدل ما يقفل. */
-                val level = if (jawDriven) jawLevel else synthTalk(t)
+                val shape = mouthShape
+                val level = if (jawDriven) shape.open else synthTalk(t)
                 Pose(
                 jaw = level,
-                wide = JAW_WIDTH * level,
+                wide = if (jawDriven) shape.wide * 0.12f - shape.round * 0.08f else JAW_WIDTH * level,
+                round = if (jawDriven) shape.round else 0f,
                 bob = -level * 4f,
                 tilt = sin(t * 0.9f) * 1.1f + level * 2.2f,
                 earL = -3.4f * level + sin(t * 1.3f) * 0.8f,
@@ -417,14 +481,27 @@ class MonsterAvatarView(context: Context) : View(context) {
         return ((0.18f + a + b) * env).coerceIn(0f, 1f)
     }
 
-    /** رمشة كل ~٣.٢ ثانية، طولها ٠.٢٢ ثانية، وسيبها زي ما هي. */
-    private fun blinkLid(t: Float): Float {
+    /**
+     * رمش بفواصل عشوائية (١٫٦–٥٫٢ ثانية) بدل إيقاع ثابت، وسيبها زي ما هي في الطول.
+     * سايب الرمشة الواحدة زي ما هي؛ اللي اتغيّر إن ميعادها مش منتظم.
+     */
+    private fun blinkLid(now: Long): Float {
         if (state == AvatarState.State.TALKING) return 0f
-        val cycle = 3.2f
-        val at = t % cycle
-        val len = 0.22f
-        if (at > len) return 0f
-        return sin((at / len) * Math.PI.toFloat())
+        if (nextBlinkAt == 0L) nextBlinkAt = now + 1200 + rnd.nextInt(2600)
+        if (blinkAt > 0L) {
+            val q = (now - blinkAt) / 190f
+            if (q >= 1f) {
+                blinkAt = 0L
+                nextBlinkAt = now + 1600 + rnd.nextInt(3600)
+            } else {
+                return sin(q * Math.PI.toFloat())
+            }
+        }
+        if (now >= nextBlinkAt) {
+            blinkAt = now
+            return 0f
+        }
+        return 0f
     }
 
     private fun applyExpression(p: Pose): Pose = when (expression) {
@@ -476,6 +553,49 @@ class MonsterAvatarView(context: Context) : View(context) {
                 )
             }
         }
+    }
+
+    /** لمسة: نطة صغيرة وودان مرفوعة ورمشة عين فرحانة، وبتتكرر مع كل لمسة من غير ما تلمس الحالة. */
+    private fun applyTap(p: Pose, now: Long): Pose {
+        if (tapAt <= 0L) return p
+        val q = (now - tapAt).toFloat() / TAP_MS
+        if (q >= 1f) {
+            tapAt = 0L
+            return p
+        }
+        val env = sin(q * Math.PI.toFloat())
+        return p.copy(
+            bob = p.bob - 6f * env,
+            earL = p.earL - 10f * env,
+            earR = p.earR + 10f * env,
+            lidL = p.lidL + (0.75f - p.lidL) * env,
+            lidR = p.lidR + (0.75f - p.lidR) * env,
+            jaw = maxOf(p.jaw, 0.22f * env),
+            wide = p.wide + 0.05f * env,
+            tilt = p.tilt + sin(q * Math.PI.toFloat() * 4f) * 2.5f * env
+        )
+    }
+
+    /** أي لمسة = حركة قصيرة واحدة؛ التكرار بيعيد تشغيلها من غير ما يغيّر الحالة أو التعبير. */
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                tapAt = System.currentTimeMillis()
+                if (!running) start()
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                performClick()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
