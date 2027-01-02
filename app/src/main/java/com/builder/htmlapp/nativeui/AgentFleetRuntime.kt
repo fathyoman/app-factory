@@ -24,7 +24,7 @@ class AgentFleetRuntime(
     )
 
     interface AgentExecutor {
-        /** Must only use tools listed in agent.tools and must return a verified final summary. */
+        /** Must only use tools listed in agent.tools and must return a final summary grounded in its tool results. */
         fun execute(agent: AgentFactoryCore.Agent, run: AgentFactoryCore.Run,
                     checkpoint: (Checkpoint) -> Boolean): String
     }
