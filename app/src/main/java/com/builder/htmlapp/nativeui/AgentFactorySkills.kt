@@ -18,7 +18,7 @@ object AgentFactorySkills {
             }
         },
         tool("agent_tools", "اعرض الأدوات الآمنة المتاحة لمصنع الوكلاء ومعرّفاتها التي تستخدم في إنشاء الوكيل.", emptyMap()) { _ ->
-            true to factory.allowedTools().joinToString("\n")
+            true to factory.toolCatalog().joinToString("\n")
         },
         tool("agent_list", "اعرض الوكلاء المحفوظين وحالتهم وتخصصهم.", emptyMap()) { _ ->
             val all = factory.agents()
