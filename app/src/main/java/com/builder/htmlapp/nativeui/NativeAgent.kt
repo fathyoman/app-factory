@@ -38,9 +38,20 @@ object NativeAgent {
      * الحلقة متاحة على المحركين. قبل كده كانت GGUF بس، فلو فا مختار LiteRT الشات كان بيرجع
      * للمسار العادي من غير أدوات — نفس المفتاح بنفس الاسم ونتيجتين مختلفتين.
      */
+    /**
+     * هل فيه موديل جاهز فعلًا للمحرك المختار؟
+     *
+     * قبل كده كان السؤال «أي محرك مختار؟» — وده كان بيخلي الحلقة تختار مسار الموديل المحلي
+     * وفيه مفيش ملف، فالسؤال العادي بيقف بفشل بدل ما ينزل على الكتب/السحابة. دلوقتي السؤال هو
+     * نفس السؤال اللي شاشة المخ بتجاوب عليه: ملف جاهز للمحرك الشغال.
+     */
     fun available(ctx: android.content.Context): Boolean = try {
-        val kind = EngineChoice.get(ctx.applicationContext)
-        kind == EngineKind.GGUF || kind == EngineKind.LITERTLM
+        val app = ctx.applicationContext
+        val snap = NativeModels.snapshot(app)
+        ChatRoute.modelReady(
+            litertEngine = snap.engine == EngineKind.LITERTLM,
+            rows = snap.rows.map { ChatRoute.ModelRow(it.ready, it.managed) }
+        )
     } catch (_: Throwable) {
         false
     }

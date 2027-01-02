@@ -340,10 +340,10 @@ public class MainActivity extends Activity {
             getWindow().setStatusBarColor(t0.statusBar);
             getWindow().setNavigationBarColor(t0.navBar);
         } catch (Exception ignored) {}
-        /* الواجهة الأصلية (كوتلن): المفتاح مقفول افتراضيًا، فطول ما هو مقفول المسار ده بيتخطّى
-           بالكامل والصفحة بتفتح زي ما هي. لما يتفتح، الشاشة الأصلية بتقوم بدور الشاشة الرئيسية.
-           force_web بيرجّع للصفحة من غير ما يغيّر المفتاح: زر «الواجهة القديمة» في الشاشة الأصلية
-           بيستخدمه، وnative_chat بيفتح الشاشة الأصلية للتجربة من غير ما حد يلمس التخزين. */
+        /* الواجهة الأصلية (كوتلن) هي الافتراضية من ٢ يناير: الشاشات اللي كانت ناقصة بقت كلها
+           كوتلن، فالمسار ده هو اللي بيتنفّذ. الصفحة لسه موجودة وبتفتح لو حد قفل المفتاح من
+           الإعدادات. force_web بيرجّع للصفحة من غير ما يغيّر المفتاح: زر «الواجهة القديمة» في
+           الشاشة الأصلية بيستخدمه، وnative_chat بيفتح الشاشة الأصلية من غير ما حد يلمس التخزين. */
         boolean wantNativeChat = getIntent() != null
             && (getIntent().getBooleanExtra("native_chat", false)
                 || com.builder.htmlapp.nativeui.NativeUiFlag.chatEnabled(this));

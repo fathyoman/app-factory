@@ -198,6 +198,9 @@ class NativeShellActivity : Activity() {
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        /* نقل مفاتيح المهارات من الصفحة من غير أي خطوة على فا: WebView ١×١ مش باين، وبيتقفل
+           أول ما الخزن يقول إن النسخ تم. لو فشل، الشات بيقول الطريق الاحتياطي. */
+        try { SkillsHandoff(this).runIfNeeded() } catch (_: Throwable) {}
         showChat()
         handleIncoming(intent)
     }

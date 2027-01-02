@@ -33,12 +33,40 @@ object NativeBrain {
      */
     const val WATCHDOG_MS = 95_000L
 
-    private val worker = Executors.newSingleThreadExecutor { r ->
+    /** مهلة قصيرة بعد الإلغاء قبل ما القفل يتفك لو المحرك ما رجعش. */
+    const val RELEASE_GRACE_MS = 5_000L
+
+    /** الخيط بيتغيّر لو علّق: [worker] مش final بقصد. */
+    @Volatile private var worker: java.util.concurrent.ExecutorService = newWorker()
+
+    private fun newWorker(): java.util.concurrent.ExecutorService = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-native-chat").apply { isDaemon = true }
+    }
+
+    /** وقّف الخيط المعلّق وافتح واحد جديد: أي نتيجة جاية من القديم بترمى. */
+    private fun retireWorker() {
+        val old = worker
+        worker = newWorker()
+        try { old.shutdownNow() } catch (_: Throwable) {}
     }
     private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "nova-native-watchdog").apply { isDaemon = true }
     }
+
+    /**
+     * الحالة اللي بتقرر: الإلغاء، والخيط اللي بيتوقّف. الجدولة متحقنة عشان المسار ده يتجرّب
+     * بالتشغيل في التست، مش بالبحث عن اسم ثابت في الملف.
+     */
+    /** آخر سياق استخدمه [ask]، عشان الإلغاء من المهلة يلاقي المحرك الصح. */
+    @Volatile private var lastApp: Context? = null
+
+    private val runner = BrainRunner(
+        schedule = { ms, action -> watchdog.schedule({ action() }, ms, TimeUnit.MILLISECONDS); Unit },
+        cancelEngine = { lastApp?.let { stop(it) } },
+        retireWorker = { retireWorker() },
+        watchdogMs = WATCHDOG_MS,
+        graceMs = RELEASE_GRACE_MS,
+    )
 
     fun ask(
         ctx: Context,
@@ -50,20 +78,23 @@ object NativeBrain {
         val app = ctx.applicationContext
         val gate = AnswerGate()
         val deliver: (Answer) -> Unit = { a -> gate.deliver { done(a) } }
-        watchdog.schedule({
-            deliver(
-                Answer.Failed(
-                    "الرد خد وقت أطول من المتوقع. جرّب تاني، ولو حصل كل مرة جرّب موديل أصغر.",
-                    "TIMEOUT"
-                )
-            )
-        }, WATCHDOG_MS, TimeUnit.MILLISECONDS)
+        lastApp = app
+        /* طلب والتاني شغال: بنقولها له بدل ما الطلب يصطف بصمت ورا توليد ممكن يكون علّق. */
+        if (!runner.begin {
+                deliver(Answer.Failed(BrainAsk.timeoutText(), BrainAsk.KIND_TIMEOUT))
+            }
+        ) {
+            done(Answer.Failed(BrainAsk.busyText(), BrainAsk.KIND_BUSY))
+            return
+        }
+        val gen = runner.generation
         worker.execute {
             val answer = try {
                 run(app, system, prompt, onChunk)
             } catch (t: Throwable) {
                 Answer.Failed(t.javaClass.simpleName + ": " + (t.message ?: ""), "ENGINE")
             }
+            runner.finish(gen)
             deliver(answer)
         }
     }

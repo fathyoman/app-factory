@@ -35,6 +35,18 @@ object ChatExtras {
 
     fun seeButton(on: Boolean): String = if (on) "شوف معايا ✓" else "شوف معايا"
 
+    /**
+     * فشل الموديل المحلي بيسقط على الترتيب التاني (كتب → سحابة → محلي) إلا لو كان فشل وقت:
+     * المهلة ليها كلمتها هي، ومش معنى إنها طالت إن الطريق التاني أحسن.
+     */
+    fun engineFailed(kind: String): Boolean = kind != "TIMEOUT"
+
+    fun engineFellBack(): String = "الموديل اللي على الموبايل مش جاهز — بجرّب الطريق التاني."
+
+    /** أول ما الشل يبقى الافتراضي: مفاتيح المهارات لسه في الصفحة، والطريق الوحيد إنه يفتحها مرة. */
+    fun handoffNote(): String =
+        "مفاتيح المهارات لسه على الافتراضي. افتح «الواجهة القديمة» مرة واحدة وهتتنقل لوحدها، وبعدها اقفلها."
+
     /* ---------- المرفق والمذاكرة ---------- */
 
     fun attachRef(study: Boolean): String = if (study) "مرجع مذاكرة" else "ملف"
@@ -53,6 +65,25 @@ object ChatExtras {
 
     fun attached(name: String, chars: Int, study: Boolean): String =
         "اترفق: " + name + " — " + chars + " حرف." + (if (study) " هيتحفظ كمرجع مذاكرة." else "")
+
+    /* ---------- الكاميرا ---------- */
+
+    fun cameraButton(busy: Boolean): String = if (busy) "بقرا الصورة…" else "كاميرا"
+
+    fun cameraDenied(): String = "الكاميرا محتاجة إذنها. من غير إذن مش هقدر أصوّر."
+
+    fun cameraFailed(): String = "مش قادر أفتح الكاميرا."
+
+    fun cameraCancelled(): String = "مفيش صورة."
+
+    /** الصورة اتقريت: بنقول كام سطر وبنرفق النص. */
+    fun cameraRead(lines: Int, ms: Long): String = "قريت الصورة: " + lines + " سطر في " + ms + " مللي."
+
+    /** القارئ مش جاهز: السبب من اللي رفض، مش تخمين. */
+    fun cameraNoOcr(why: String): String =
+        "الصورة اتاخدت، بس قارئ الصور مش جاهز على الجهاز" + (if (why.isBlank()) "." else ": " + why) + ". مفيش نص اترفق."
+
+    fun cameraEmpty(): String = "الصورة اتاخدت، ومفيش فيها نص أقدر أقراه."
 
     fun studyNote(on: Boolean): String =
         if (on) "وضع المذاكرة شغال: الملف اللي هترفقه هيفضل مرجع، وأي سؤال هيتقرا منه."

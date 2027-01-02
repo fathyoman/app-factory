@@ -72,6 +72,7 @@ class ChatScreen(
     private lateinit var seeBtn: Button
     private lateinit var attachBtn: Button
     private lateinit var studyBtn: Button
+    private lateinit var camBtn: Button
     private lateinit var micBtn: Button
     private lateinit var statusLine: TextView
     private lateinit var cardBar: LinearLayout
@@ -93,6 +94,15 @@ class ChatScreen(
         store = try { SqliteMemoryStore(act) } catch (_: Throwable) { null }
         view = build()
         restoreHistory()
+        /* الشل بقى الافتراضي، والنسخ بيحصل في WebView مخفي بعد ما الشل يقوم (SkillsHandoff).
+           فالسطر بيستنى شوية الأول: لو النسخ تم، ما بيتقالش حاجة خالص — ومفيش خطوة على فا.
+           لو ما تمّش، بيبقى الطريق الاحتياطي معروف. */
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try {
+                if (!SkillsStore(act).imported()) addBubble(ChatExtras.handoffNote(), mine = false, failed = false)
+            } catch (_: Throwable) {
+            }
+        }, HANDOFF_GRACE_MS)
         refreshPersona()
         refreshStatus()
         /* تقرير المهمة على الشاشة بيوصل هنا: الحلقة بتشتغل في الخلفية، والتقرير بيتحط في الشات. */
@@ -145,11 +155,18 @@ class ChatScreen(
     }
 
     override fun onPermissionResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean {
-        if (requestCode != MIC_PERMISSION) return false
         val granted = grantResults.isNotEmpty() &&
             grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (granted) voice.start() else toast("من غير إذن المايك مفيش كلام.")
-        return true
+        if (requestCode == MIC_PERMISSION) {
+            if (granted) voice.start() else toast("من غير إذن المايك مفيش كلام.")
+            return true
+        }
+        /* الكاميرا ليها إذنها لوحدها: لو اترفض بنقول، ولو اتقبل بنفتحها على طول. */
+        if (requestCode == REQ_CAM_PERM) {
+            if (granted) startCamera() else addBubble(ChatExtras.cameraDenied(), mine = false, failed = true)
+            return true
+        }
+        return false
     }
 
     /**
@@ -299,6 +316,12 @@ class ChatScreen(
         studyBtn.textSize = 11f
         studyBtn.setOnClickListener { toggleStudy() }
         extras.addView(studyBtn)
+
+        camBtn = Button(act)
+        camBtn.text = "كاميرا"
+        camBtn.textSize = 11f
+        camBtn.setOnClickListener { onCamera() }
+        extras.addView(camBtn)
         root.addView(extras, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val bar = LinearLayout(act)
@@ -551,6 +574,30 @@ class ChatScreen(
 
     /* ---------- الإرسال ---------- */
 
+    /** الكتالوج بيتقرا مرة للشاشة: الفهرس صغير، والاختيار بيحصل عند كل رسالة. */
+    private val skillCatalog by lazy {
+        try { com.builder.htmlapp.engine.skills.SkillCatalog.forContext(act) } catch (_: Throwable) { null }
+    }
+
+    /**
+     * المهارة المختارة للسؤال ده، من **مفاتيحه الشغالة**. مكان واحد للاختيار: المحلي بياخد
+     * برومبت كامل، والبوت بياخد بلوك المهارة بس.
+     */
+    private fun skillPick(question: String): com.builder.htmlapp.engine.skills.SkillCatalog.Pick {
+        val catalog = skillCatalog ?: return com.builder.htmlapp.engine.skills.SkillCatalog.Pick.None
+        val enabled = try { SkillsStore(act).enabled() } catch (_: Throwable) { emptySet() }
+        return try { catalog.pick(question, SkillPick.allowed(enabled)) } catch (_: Throwable) {
+            com.builder.htmlapp.engine.skills.SkillCatalog.Pick.None
+        }
+    }
+
+    /**
+     * البرومبت اللي بيتبعت للموديل: الشخصية، ومعه المهارة اللي الكتالوج اختارها من **مفاتيحه
+     * الشغالة**. من غير المفاتيح دي، المفتاح في شاشة المهارات كان شكله بس.
+     */
+    private fun systemPrompt(question: String): String =
+        BotTurn.localPrompt(session.system(), skillPick(question))
+
     /* ---------- المرفق والمذاكرة ---------- */
 
     private var attachedName: String = ""
@@ -587,6 +634,15 @@ class ChatScreen(
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?): Boolean {
+        if (requestCode == REQ_CAMERA) {
+            val file = camFile
+            if (resultCode != android.app.Activity.RESULT_OK || file == null || !file.exists()) {
+                addBubble(ChatExtras.cameraCancelled(), mine = false, failed = false)
+                return true
+            }
+            readPhoto(file)
+            return true
+        }
         if (requestCode != REQ_ATTACH) return false
         val uri = data?.data
         if (resultCode != android.app.Activity.RESULT_OK || uri == null) return true
@@ -632,6 +688,101 @@ class ChatScreen(
         studyMode = !studyMode
         refreshExtras()
         addBubble(ChatExtras.studyNote(studyMode), mine = false, failed = false)
+    }
+
+    /* ---------- الكاميرا ---------- */
+
+    private var camFile: java.io.File? = null
+    private var cameraBusy: Boolean = false
+
+    private fun onCamera() {
+        val granted = try {
+            act.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+            false
+        }
+        if (!granted) {
+            try {
+                act.requestPermissions(arrayOf(android.Manifest.permission.CAMERA), REQ_CAM_PERM)
+            } catch (_: Throwable) {
+                addBubble(ChatExtras.cameraDenied(), mine = false, failed = true)
+            }
+            return
+        }
+        startCamera()
+    }
+
+    /** الكاميرا بتكتب في ملف بتاعنا (FileProvider)، فالصورة بترجع لنا مش لمكتبة الصور. */
+    private fun startCamera() {
+        val file = try {
+            val dir = java.io.File(act.cacheDir, "diag").apply { mkdirs() }
+            java.io.File(dir, "nova-cam-" + System.currentTimeMillis() + ".jpg")
+        } catch (_: Throwable) {
+            addBubble(ChatExtras.cameraFailed(), mine = false, failed = true)
+            return
+        }
+        camFile = file
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(act, act.packageName + ".diag", file)
+            val i = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+            i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+            i.addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            act.startActivityForResult(i, REQ_CAMERA)
+        } catch (_: Throwable) {
+            addBubble(ChatExtras.cameraFailed(), mine = false, failed = true)
+        }
+    }
+
+    /** قراية الصورة على خيط تاني: القارئ تقيل، والشاشة مش هتستنى. */
+    private fun readPhoto(file: java.io.File) {
+        cameraBusy = true
+        refreshExtras()
+        Thread {
+            var text = ""
+            var lines = 0
+            var ms = 0L
+            var why = ""
+            try {
+                val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(file.absolutePath, opts)
+                val scale = if (opts.outWidth > PHOTO_MAX) opts.outWidth / PHOTO_MAX else 1
+                val real = android.graphics.BitmapFactory.Options().apply { inSampleSize = if (scale > 1) scale else 1 }
+                val bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath, real)
+                if (bmp == null) {
+                    why = "الصورة مش مقروءة"
+                } else {
+                    val ocr = com.builder.htmlapp.ocr.NanoOcr(act.applicationContext)
+                    if (!ocr.ready()) {
+                        why = ocr.why()
+                    } else {
+                        val r = ocr.read(bmp)
+                        if (r == null) {
+                            why = "القارئ رجّع فاضي"
+                        } else {
+                            text = r.text
+                            lines = r.lines
+                            ms = r.ms
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                why = t.javaClass.simpleName
+            }
+            val outText = text
+            act.runOnUiThread {
+                cameraBusy = false
+                when {
+                    outText.isNotBlank() -> {
+                        attachedName = "صورة"
+                        attachedText = if (outText.length > ATTACH_MAX) outText.substring(0, ATTACH_MAX) else outText
+                        addBubble(ChatExtras.cameraRead(lines, ms), mine = false, failed = false)
+                    }
+                    why.isNotBlank() -> addBubble(ChatExtras.cameraNoOcr(why), mine = false, failed = true)
+                    else -> addBubble(ChatExtras.cameraEmpty(), mine = false, failed = true)
+                }
+                refreshExtras()
+            }
+        }.start()
     }
 
     /* ---------- الزراير الزيادة ---------- */
@@ -686,6 +837,7 @@ class ChatScreen(
         val see = try { com.builder.htmlapp.see.SeeWithMeService.isOn(act) } catch (_: Throwable) { false }
         seeBtn.text = ChatExtras.seeButton(see)
         attachBtn.text = ChatExtras.attachButton(attachedText.isNotBlank())
+        camBtn.text = ChatExtras.cameraButton(cameraBusy)
         studyBtn.text = ChatExtras.studyButton(studyMode)
     }
 
@@ -725,15 +877,14 @@ class ChatScreen(
         /* أمر واضح لفعل («افتح واتساب» · «شغّل الفلاشة» · «فكرني بعد نص ساعة») بيروح للأداة
            مباشرة — مش للموديل. لو الأداة عملت كارت، الكارت بيظهر وتحته «مستني موافقتك». */
         val cmd = if (tool == null) NativeCommands.parse(line.text) else null
-        if (tool != null) {
-            startTool(tool, line.text)
-        } else if (cmd != null) {
-            startCommand(cmd)
-        } else if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) {
-            startAgent(line.text)
-        } else {
-            /* الكتب الأول، وبعدها الرد من البوت لو فيه اتصال، والموديل المحلي بديل. */
-            startTurn(line.text)
+        /* كل دور بيبدأ من غير حكم على البوت: الحالة دي بتتكتب في الدور ده بس. */
+        botEmpty = false
+        /* القرار كله في [ChatRoute]: الحلقة مش بتاخد السؤال إلا لو فيه موديل جاهز فعلًا. */
+        when (ChatRoute.choose(tool != null, cmd != null, NativeUiFlag.toolLoopEnabled(act), NativeAgent.available(act))) {
+            ChatRoute.Kind.TOOL -> startTool(tool!!, line.text)
+            ChatRoute.Kind.COMMAND -> startCommand(cmd!!)
+            ChatRoute.Kind.AGENT -> startAgent(line.text)
+            ChatRoute.Kind.REPLY -> startTurn(line.text)
         }
     }
 
@@ -855,15 +1006,28 @@ class ChatScreen(
     /** جملة التبديل اللي بتتحط مع رد الموبايل. */
     private var deviceNote: String = ""
 
-    /** نص البوت من /chat، أو null لو ماردّش. */
+    /** البوت رد في الدور ده، والرد كان فاضي (مش «ماردّاش»). بيتكتب من ثريد وبيتقرا على الواجهة. */
+    @Volatile private var botEmpty: Boolean = false
+
+    /**
+     * نص البوت من /chat، أو null لو ماردّش.
+     *
+     * المهارة اللي الكتالوج اختارها بتروح مع الطلب في `system_block` — البلوك ده هو اللي بيخلّي
+     * مفتاح المهارات شغال على رد البوت كمان، مش على المحلي بس. و`prompt_source` اللي بيرجع
+     * بيتكتب في اللوج، عشان البيلد الجاي يثبت إن البوت استخدمه فعلًا.
+     */
     private fun botText(question: String, passages: List<NativeBookSkills.Passage>): String? {
         val turn = chatTurn() ?: return null
+        val block = BotTurn.block(skillPick(question))
         val r = turn.reply(
             question,
             historyLines(question),
             passages.map { BookPassage(it.book, it.heading, it.text) },
-            AnswerSource.BOT
+            AnswerSource.BOT,
+            block ?: ""
         )
+        BotTurn.log(r, sent = block != null)?.let { android.util.Log.i("NOVA_CHAT", it) }
+        if (BotTurn.empty(r)) botEmpty = true
         return when (r) {
             is ChatTurn.Result.Remote -> r.text
             else -> null
@@ -888,7 +1052,7 @@ class ChatScreen(
                 override fun decide(system: String, user: String): String = ""
             }
             val client = NovaAgentClient.forTask(act.applicationContext, noLocal, offline = false)
-            val text = client.decide(session.system(), question)
+            val text = client.decide(systemPrompt(question), question)
             if (ReplyPlan.cloudFailed(text)) null else text.trim()
         } catch (t: Throwable) {
             null
@@ -897,7 +1061,7 @@ class ChatScreen(
 
     /** رد من واحد من الاتنين، ومعه — لو حصل تبديل — مين ماردّش. */
     private fun showRouted(question: String, a: ReplyRoute.Answer) {
-        val note = ReplyPlan.switchNote(a.failed, a.answered)
+        val note = BotTurn.note(a.failed, a.answered, botEmpty)
         val text = if (note.isEmpty()) a.text else a.text + "\n" + note
         val tv = addBubble(text, mine = false)
         setBusy(false)
@@ -927,7 +1091,10 @@ class ChatScreen(
 
     /** المسار المحلي القديم: حلقة الأدوات لو مفتوحة، وإلا الرد المتدفّق. */
     private fun startLocalReply(question: String) {
-        if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) startAgent(question) else startReply()
+        when (ChatRoute.choose(false, false, NativeUiFlag.toolLoopEnabled(act), NativeAgent.available(act))) {
+            ChatRoute.Kind.AGENT -> startAgent(question)
+            else -> startReply()
+        }
     }
 
     /**
@@ -987,7 +1154,7 @@ class ChatScreen(
         val tv = addBubble("…", mine = false)
         bubble = tv
         setBusy(true)
-        NativeAgent.reply(act.applicationContext, session.system(), said) { answer ->
+        NativeAgent.reply(act.applicationContext, systemPrompt(said), said) { answer ->
             act.runOnUiThread {
                 if (bubble === tv) bubble = null
                 when (answer) {
@@ -1004,10 +1171,18 @@ class ChatScreen(
                         }
                     }
                     is NativeBrain.Answer.Failed -> {
-                        val said2 = explain(answer.kind, answer.reason)
-                        tv.text = said2
+                        val plan = AgentOutcome.plan(answer.kind, answer.reason) { k, r -> explain(k, r) }
+                        if (plan.fallThrough) {
+                            /* المحرك مش قادر: بنكمّل على نفس ترتيب الشات بدل ما نقف هنا.
+                               الحلقة بتسيب الجلسة مفتوحة، والمسار اللي بعدها هو اللي بيقفلها. */
+                            tv.text = plan.text
+                            tv.setTextColor(MUTED)
+                            startTurn(said)
+                            return@runOnUiThread
+                        }
+                        tv.text = plan.text
                         tv.setTextColor(BAD)
-                        session.addNova(said2, failed = true)
+                        if (plan.addsFailedBubble) session.addNova(plan.text, failed = true)
                     }
                 }
                 session.endTurn()
@@ -1047,7 +1222,7 @@ class ChatScreen(
         setBusy(true)
         NativeBrain.ask(
             act,
-            session.system(),
+            systemPrompt(lastSaid),
             session.prompt(),
             onChunk = { piece ->
                 synchronized(pending) { pending.append(piece) }
@@ -1069,7 +1244,7 @@ class ChatScreen(
         when (answer) {
             is NativeBrain.Answer.Ok -> {
                 if (answer.text.isBlank()) {
-                    tv.text = "الرد رجع فاضي."
+                    tv.text = BotTurn.lastLine(botEmpty, "الرد رجع فاضي.")
                     tv.setTextColor(BAD)
                 } else {
                     tv.text = answer.text
@@ -1079,6 +1254,9 @@ class ChatScreen(
                 }
             }
             is NativeBrain.Answer.Failed -> {
+                /* السبب هنا فعل حقيقي (مفيش موديل منزّل · ذاكرة مش كفاية) وفيه خطوة يعملها،
+                   فبيتفضل زي ما هو. حكاية البوت الفاضي بتتقال في سطر التبديل، وفي الحالة اللي
+                   مفيش فيها أي كلام تاني. */
                 val said = explain(answer.kind, answer.reason)
                 tv.text = said
                 tv.setTextColor(BAD)
@@ -1190,6 +1368,12 @@ class ChatScreen(
         const val REQ_ATTACH = 4201
         /** سقف نص المرفق: ٢٠ ألف حرف — أكبر من كده بيتحوّل لضجيج في البرومبت. */
         const val ATTACH_MAX = 20000
+        /** ٨ ثواني: قد الـWebView المخفي ما يحمّل الصفحة وينادي النسخ، وبعدها الحالة بتتقري. */
+        const val HANDOFF_GRACE_MS = 8000L
+        const val REQ_CAMERA = 4202
+        const val REQ_CAM_PERM = 72
+        /** أقصى عرض للصورة قبل القراية: أكبر من كده مش بيزوّد دقة، بيزوّد وقت ورام. */
+        const val PHOTO_MAX = 1600
         val CARD = 0xFF1E1F20.toInt()
         val MINE = 0xFF2A2B2D.toInt()
         val TXT = 0xFFE3E3E3.toInt()

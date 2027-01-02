@@ -184,10 +184,12 @@ class SkillsScreen(
         list.addView(box)
     }
 
+    /** مهارات فا = سطور الكتالوج اللي مصدرها «mine»: نفس المصدر اللي الاختيار بيقرا منه. */
     private fun paintCustom() {
-        val mine = store.custom()
+        val mine = rows.filter { it.source == "mine" }
         if (mine.isEmpty()) {
             addNote(SkillsText.emptyCustom(), DIM)
+            paintAddForm()
             return
         }
         for (c in mine) {
@@ -211,7 +213,7 @@ class SkillsScreen(
                     confirm.clear()
                     store.removeCustom(c.id)
                     enabled = store.enabled()
-                    paint()
+                    reload()
                 }
             }
             box.addView(del)
@@ -237,6 +239,11 @@ class SkillsScreen(
         name.setSingleLine(true)
         box.addView(name)
 
+        val whenField = EditText(act)
+        whenField.hint = SkillsText.whenHint()
+        whenField.textSize = 13f
+        box.addView(whenField)
+
         val text = EditText(act)
         text.hint = SkillsText.textHint()
         text.textSize = 13f
@@ -246,12 +253,20 @@ class SkillsScreen(
         add.text = "أضف"
         add.textSize = 12f
         add.setOnClickListener {
-            val (ok, msg) = store.addCustom(name.text?.toString() ?: "", text.text?.toString() ?: "", now())
+            val (ok, msg) = store.addCustom(
+                name.text?.toString() ?: "",
+                whenField.text?.toString() ?: "",
+                text.text?.toString() ?: "",
+            )
             message = msg
             if (ok) {
                 name.setText("")
+                whenField.setText("")
                 text.setText("")
                 enabled = store.enabled()
+                /* الكتالوج بيتقرا تاني عشان المهارة الجديدة تبان من نفس المصدر. */
+                reload()
+                return@setOnClickListener
             }
             paint()
         }

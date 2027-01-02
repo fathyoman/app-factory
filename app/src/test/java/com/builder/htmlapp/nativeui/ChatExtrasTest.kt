@@ -47,6 +47,24 @@ class ChatExtrasTest {
     }
 
     @Test
+    fun theCameraSaysWhatActuallyHappened() {
+        assertEquals("كاميرا", ChatExtras.cameraButton(false))
+        assertEquals("بقرا الصورة…", ChatExtras.cameraButton(true))
+        assertTrue(ChatExtras.cameraRead(12, 840).contains("12"))
+        assertTrue(ChatExtras.cameraNoOcr("no model").contains("no model"))
+        assertTrue(ChatExtras.cameraNoOcr("").isNotBlank())
+        assertNotEquals(ChatExtras.cameraEmpty(), ChatExtras.cameraNoOcr(""))
+        assertNotEquals(ChatExtras.cameraDenied(), ChatExtras.cameraFailed())
+    }
+
+    @Test
+    fun theHandoffNotePointsAtTheOnlyWayLeft() {
+        val n = ChatExtras.handoffNote()
+        assertTrue(n.contains("الواجهة القديمة"))
+        assertTrue(n.contains("الافتراضي"))
+    }
+
+    @Test
     fun seeWithMeSaysWhyItCannotStart() {
         assertTrue(ChatExtras.seeNeedsAccessibility().contains("إمكانية الوصول"))
         assertNotEquals(ChatExtras.seeStarted(), ChatExtras.seeStopped())

@@ -33,7 +33,13 @@ class ChatTurn(private val client: ChatClient?, private val shared: SharedMemory
 
     sealed class Result {
         /** رد البوت. اتكتب في الذاكرة المشتركة هناك — مفيش `/app/turn` بعده. */
-        data class Remote(val text: String, val model: String) : Result()
+        data class Remote(val text: String, val model: String, val promptSource: String = "") : Result()
+
+        /**
+         * البوت رد، والرد فاضي (أشهر سبب: الموديل طلب بحث والبحث فشل). ده مش [Failed]: رد
+         * وصل فعلًا، والفرق بيفرق في الكلام اللي بيتقال — «ماردّاش» غلط هنا.
+         */
+        data class Empty(val why: String) : Result()
 
         /** الموديل المحلي هو اللي يرد (اختيار «الرد من الموديل»)، وبعده `/app/turn`. */
         data class Local(val why: String) : Result()
@@ -49,13 +55,15 @@ class ChatTurn(private val client: ChatClient?, private val shared: SharedMemory
         said: String,
         local: List<ChatTurnLine>,
         passages: List<BookPassage> = emptyList(),
-        source: AnswerSource = AnswerSource.BOT
+        source: AnswerSource = AnswerSource.BOT,
+        systemBlock: String = ""
     ): Result {
         if (source == AnswerSource.MODEL) return Result.Local("اختيارك: الرد من الموديل")
         val c = client ?: return Result.Failed("مش قادر أوصل للبوت (مش مقرون)")
         val history = if (thinMemory()) local else emptyList()
-        return when (val r = c.chat(said, history, passages)) {
-            is ChatClient.Reply.Ok -> Result.Remote(r.text, r.model)
+        return when (val r = c.chat(said, history, passages, systemBlock)) {
+            is ChatClient.Reply.Ok -> Result.Remote(r.text, r.model, r.promptSource)
+            is ChatClient.Reply.Empty -> Result.Empty(r.why)
             is ChatClient.Reply.Unauthorized -> Result.Failed("التوكن مرفوض")
             is ChatClient.Reply.NoProvider -> Result.Failed("البوت مالقاش موديل")
             is ChatClient.Reply.Failed -> Result.Failed(r.reason)

@@ -204,7 +204,8 @@ class SettingsScreen(
             last = null
             render()
         })
-        /* المفتاح اللي بيخلي الشل هو اللي بيفتح من أيقونة نوفا العادية. مقفول افتراضيًا. */
+        /* المفتاح اللي بيخلي الشل هو اللي بيفتح من أيقونة نوفا العادية. مفتوح افتراضيًا من
+           ٢ يناير؛ قفله بيرجّع الصفحة القديمة زي ما كانت بالحرف. */
         val asDefault = try { NativeUiFlag.chatEnabled(act) } catch (_: Throwable) { false }
         list.addView(action("الواجهة الجديدة هي الافتراضية: " + (if (asDefault) "أيوه" else "لأ"), false) {
             NativeUiFlag.setChatEnabled(act, !asDefault)

@@ -18,6 +18,7 @@ class SkillsTextTest {
     fun theDefaultNoteIsNotTheImportedNote() {
         assertNotEquals(SkillsText.defaultNote(), SkillsText.importedNote())
         assertTrue(SkillsText.defaultNote().contains("الافتراضية"))
+        assertTrue("لازم تقول الطريق اللي بيفضل", SkillsText.defaultNote().contains("الواجهة القديمة"))
         assertTrue(SkillsText.importedNote().contains("مفاتيحك"))
     }
 
