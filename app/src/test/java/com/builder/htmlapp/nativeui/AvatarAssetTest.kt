@@ -11,7 +11,8 @@ import java.util.Base64
  * الهيدر `RIFF....WEBP`، والألفا متسجلة، والمقاس ١٢٨×١٤٤، وعدد الفريمات زي اللي في الحزمة.
  *
  * الحالات الأربعة: idle (بيرمش)، listening، thinking، talking. وطبقات الريج اللي الفك بيتحرك بيها
- * بالصوت الحقيقي (webp بلا فريمات، مقاس ١٩٢×٢٨٨).
+ * بالصوت الحقيقي (webp بلا فريمات، مقاس ١٩٢×٢٨٨). المتحرك بيطلع بVP8X، واللقطة الثابتة بVP8L
+ * وبس (من غير VP8X)، والاتنين بيسجلوا الألفا.
  */
 class AvatarAssetTest {
 
@@ -33,22 +34,47 @@ class AvatarAssetTest {
     private fun assertWebp(b: ByteArray, width: Int, height: Int, frames: Int? = null) {
         assertEquals("RIFF", String(b.copyOfRange(0, 4), Charsets.US_ASCII))
         assertEquals("WEBP", String(b.copyOfRange(8, 12), Charsets.US_ASCII))
-        val vp8x = indexOf(b, "VP8X".toByteArray(Charsets.US_ASCII))
-        assertTrue("فيه راس VP8X", vp8x > 0)
-        assertTrue("قناة ألفا متسجلة", (b[vp8x + 8].toInt() and 0x10) != 0)
-        if (frames != null) assertEquals("عدد الفريمات", frames, countOf(b, "ANMF".toByteArray(Charsets.US_ASCII)))
+        if (frames == null) {
+            // لقطة ثابتة: مفيش راس VP8X، والألفا مسجلة في هيدر VP8L نفسه
+            assertTrue("قناة ألفا متسجلة", vp8lAlpha(b))
+        } else {
+            val vp8x = indexOf(b, "VP8X".toByteArray(Charsets.US_ASCII))
+            assertTrue("فيه راس VP8X", vp8x > 0)
+            assertTrue("قناة ألفا متسجلة", (b[vp8x + 8].toInt() and 0x10) != 0)
+            assertEquals("عدد الفريمات", frames, countOf(b, "ANMF".toByteArray(Charsets.US_ASCII)))
+        }
         val (w, h) = canvas(b)
         assertEquals("عرض الصورة", width, w)
         assertEquals("ارتفاع الصورة", height, h)
     }
 
-    /** مقاس اللوحة من راس VP8X: ٣ بايت لكل بُعد، والقيمة ناقص واحد. */
+    /**
+     * هيدر VP8L للقطة الثابتة: fourcc ثم ٤ بايت مقاس، ثم التوقيع 0x2f، ثم ٣٢ بت:
+     * ١٤ بت عرض و١٤ بت طول (ناقص واحد) وبت ألفا و٣ بت إصدار.
+     */
+    private fun vp8l(b: ByteArray): Triple<Boolean, Int, Int> {
+        val at = indexOf(b, "VP8L".toByteArray(Charsets.US_ASCII))
+        assertTrue("فيه راس VP8L", at > 0)
+        assertTrue("توقيع VP8L", (b[at + 8].toInt() and 0xFF) == 0x2F)
+        val v = (b[at + 9].toInt() and 0xFF) or
+            ((b[at + 10].toInt() and 0xFF) shl 8) or
+            ((b[at + 11].toInt() and 0xFF) shl 16) or
+            ((b[at + 12].toInt() and 0xFF) shl 24)
+        return Triple(((v ushr 28) and 1) == 1, (v and 0x3FFF) + 1, ((v ushr 14) and 0x3FFF) + 1)
+    }
+
+    private fun vp8lAlpha(b: ByteArray): Boolean = vp8l(b).first
+
+    /** مقاس اللوحة من راس VP8X (٣ بايت لكل بُعد ناقص واحد)، أو من VP8L للقطات الثابتة. */
     private fun canvas(b: ByteArray): Pair<Int, Int> {
         val vp8x = indexOf(b, "VP8X".toByteArray(Charsets.US_ASCII))
-        assertTrue("فيه راس VP8X", vp8x > 0)
-        fun dim(at: Int): Int =
-            ((b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8) or ((b[at + 2].toInt() and 0xFF) shl 16)) + 1
-        return dim(vp8x + 12) to dim(vp8x + 15)
+        if (vp8x > 0) {
+            fun dim(at: Int): Int =
+                ((b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8) or ((b[at + 2].toInt() and 0xFF) shl 16)) + 1
+            return dim(vp8x + 12) to dim(vp8x + 15)
+        }
+        val (_, w, h) = vp8l(b)
+        return w to h
     }
 
     @Test
