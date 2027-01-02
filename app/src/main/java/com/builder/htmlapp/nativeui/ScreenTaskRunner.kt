@@ -35,9 +35,9 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
                     val progress = prefs.getString(KEY_ACTIVE_PROGRESS, "").orEmpty()
                     val report = buildString {
                         append("مهمة: ").append(interruptedGoal)
-                        append("\\nانقطعت: التطبيق اتقفل أو النظام أوقفه قبل ما المهمة تكمّل.")
-                        if (progress.isNotBlank()) append("\\nآخر خطوات محفوظة:\\n").append(progress)
-                        append("\\nماكملتش تلقائيًا حفاظًا على سلامة التنفيذ؛ ابدأها من جديد لو لسه محتاجها.")
+                        append("\nانقطعت: التطبيق اتقفل أو النظام أوقفه قبل ما المهمة تكمّل.")
+                        if (progress.isNotBlank()) append("\nآخر خطوات محفوظة:\n").append(progress)
+                        append("\nماكملتش تلقائيًا حفاظًا على سلامة التنفيذ؛ ابدأها من جديد لو لسه محتاجها.")
                     }
                     lastReport = report
                     prefs.edit().putString(KEY_LAST, report).remove(KEY_ACTIVE_GOAL).remove(KEY_ACTIVE_PROGRESS).commit()
@@ -114,7 +114,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
             val entry = line.n.toString() + ". " + action + " — " + line.verified
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val old = prefs.getString(KEY_ACTIVE_PROGRESS, "").orEmpty()
-            val next = (old.lineSequence().filter { it.isNotBlank() } + entry).toList().takeLast(ScreenTask.MAX_STEPS).joinToString("\\n")
+            val next = (old.lineSequence().filter { it.isNotBlank() } + entry).toList().takeLast(ScreenTask.MAX_STEPS).joinToString("\n")
             prefs.edit().putString(KEY_ACTIVE_PROGRESS, next).apply()
         } catch (t: Throwable) { }
     }
