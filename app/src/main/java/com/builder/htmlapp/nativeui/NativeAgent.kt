@@ -133,7 +133,7 @@ object NativeAgent {
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
                         "صوت" to NativeVoiceNoteSkills.ids(true, AndroidVoiceNote(app))
                     )
-                }
+                } + EnvironmentForgeSkills.build(app)
         }
     } catch (t: Throwable) {
         emptyList()
