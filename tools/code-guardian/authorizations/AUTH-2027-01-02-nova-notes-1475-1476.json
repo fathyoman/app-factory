@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2027-01-02-nova-notes-1475-1476",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": { "ai-agent/index.html": "790e7ff24ce90c458809c39cc9776d24b4915aaef89bbd27d782dc86bcb1f695" },
+  "reason": "بند NOVA_NOTES[1475] و[1476] بس، أول الماب: ثمانية بنود بتوصف اللي دخل النسخة ١٤٧٥ (الوحش المتحرك، تير التنزيل، اللايف وسطر LiteRT-LM، نتيجة المختبر، تاب القدرات، مهارات التحكم، الناس والمناسبات، مفاتيح المزودين). السبب: نسخة ١٤٧٥ طلعت من غير بنود جوه التطبيق لأن كوميتاتها مفيهاش سطور Note:، والمولّد كتب البند الافتراضي بس؛ والمراجعة الخارجية رصدت إن «إيه الجديد» فاضي جوه الـAPK. مفيش أي تغيير تاني في الصفحة في الكوميت ده. طول الملف 2159683 بايت وsha256 790e7ff24ce90c458809c39cc9776d24b4915aaef89bbd27d782dc86bcb1f695.",
+  "approval_channel": "main (بيان الوكيل)",
+  "approval_author": "Fa (+201061435100) — عبر main",
+  "approval_message_ts": "2027-01-02T11:10:37+02:00",
+  "owner_authorization": "main في ٢ يناير ١١:١٠: «A peer review says nova-1475's eight notes exist only in the GitHub release body... If it is true, fix it the right way: add the real NOVA_NOTES entry for 1475 in the source, rebuild, republish as the next tag» — يعني إضافة البنود في المصدر وإعادة البناء والنشر بتعليم الوكيل.",
+  "verification_note": "بصمة الملف (790e7ff24ce90c458809c39cc9776d24b4915aaef89bbd27d782dc86bcb1f695) وطوله (2159683 بايت) محسوبين من الملف على الفرع.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "reviewed_by": "الوكيل (main)",
+  "reviewed_at": "2027-01-02T11:05:00+02:00",
+  "approved_at": "2027-01-02T11:05:00+02:00",
+  "expires_at": "2027-02-02T11:12:00+02:00",
+  "guard": false
+}
