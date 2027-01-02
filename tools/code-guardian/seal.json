@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "product_baseline": "HEAD",
-  "self_pin": "e1032e094e3b2c6da1128b08466abbf32732036c7c1151a507fcd8a02864839e",
+  "self_pin": "b7a030f482cc730c8e68b3c46abdbdfe9f02c7d0de32689e641acc9893fc5149",
   "files": [
     {
       "path": ".github/workflows/build.yml",
@@ -17,9 +17,9 @@
     },
     {
       "path": "ai-agent/index.html",
-      "sha256": "13dcb4be0f44b00d841933dd68678d29af2f020aaedf0f9373533359caac8e23",
-      "bytes": 2155861,
-      "lines": 25865
+      "sha256": "d6e3160ebcef2dedbc26ded7eff84d2679107efb724ed8720427585d02dd4f44",
+      "bytes": 2157870,
+      "lines": 25888
     },
     {
       "path": "ai-agent/mic-layer.js",
@@ -65,9 +65,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java",
-      "sha256": "32cd7312209c52f038edf7e6184e319d804eff3077522899081dadaddee2f3d4",
-      "bytes": 19951,
-      "lines": 377
+      "sha256": "ad40069b10cb1a7110e3e33bd3f76b365c18cfeb93074267a143bc15cc0321d0",
+      "bytes": 20271,
+      "lines": 380
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/ArabicRouter.kt",
@@ -77,9 +77,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/MainActivity.java",
-      "sha256": "34404fccdde9025dc966d9456f29bc502ecb4c1bb62ed3ea950866b9bc5be2c6",
-      "bytes": 348319,
-      "lines": 5435
+      "sha256": "dc57834d944182dd7d738ab85e2d73e7c621a18c64f0e6e5df218df0068e5b6d",
+      "bytes": 350530,
+      "lines": 5464
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/NovaControlActivity.java",
@@ -299,9 +299,9 @@
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/MicOwner.kt",
-      "sha256": "7213247e3668806f86f9edde1570c3edc3dba4db6fbd7d78e12426ac87007fed",
-      "bytes": 10014,
-      "lines": 230
+      "sha256": "05daacaeb6c72444325da8d46b9c8726c5fcfb5a517549f3dfe5b18d638dd5ba",
+      "bytes": 11823,
+      "lines": 271
     },
     {
       "path": "app/src/main/java/com/builder/htmlapp/engine/asr/NovaAsr.kt",
@@ -1740,5 +1740,5 @@
       "sha256": "e52ba922ad85594394ad5504702b1428406dca88f286dd5573e0f8d09c293ed8"
     }
   ],
-  "registry_sha256": "eec20f7063fe84ab14dad132445443e9286842fd3cf46758fdc85d57814cbe3f"
+  "registry_sha256": "701529b04cfa4ecd6de31268327212c5ba019aee8211a5f3ca002d290121738c"
 }
