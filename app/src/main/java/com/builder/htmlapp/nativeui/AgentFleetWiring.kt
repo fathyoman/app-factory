@@ -30,6 +30,10 @@ object AgentFleetWiring {
                             override fun execute(args: Map<String, String>): Pair<Boolean, String> {
                                 if (factory.run(run.id)?.status != AgentFactoryCore.RUNNING)
                                     return false to "التشغيل اتوقف."
+                                if (factory.agent(agent.id)?.status != AgentFactoryCore.AGENT_ACTIVE)
+                                    return false to "الوكيل متوقف."
+                                if (factory.steps(run.id).size >= run.maxSteps)
+                                    return false to "وصل الوكيل لسقف الخطوات المسموح."
                                 if (skill.risk(args) != Risk.SAFE)
                                     return false to "الأداة دي خارج صلاحيات الوكيل الآمنة."
                                 val result = skill.execute(args)
