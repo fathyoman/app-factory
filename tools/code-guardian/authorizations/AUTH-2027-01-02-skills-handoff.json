@@ -1,0 +1,27 @@
+{
+  "id": "AUTH-2027-01-02-skills-handoff",
+  "surfaces": [
+    "voice-engine",
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "ai-agent/index.html",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+  ],
+  "accept": {
+    "ai-agent/index.html": "1b15d82aace74a6f1361f9740e9729010af871b616aa4a80555c427741019f26",
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "ad4365621e37f818c64e3efce4e27c294f72277526122ab6955b494c9be45d25"
+  },
+  "reason": "Batch 15, one change only: carry his skill keys from the page into the native store once. The page block reads localStorage aiPacks and aiCustomSkills and sends them through one new bridge method (skillsImport); it never writes either key, and its own stored values stay exactly as they are. The native side marks the copy done only after a successful write, and a payload it cannot parse writes nothing, so the next launch tries again instead of reporting keys that never arrived. The bridge method checks isTrustedCaller first, like every other method in MainActivity. No permission, key, routing or privacy behaviour changes. Basis, his own words: ingressevent-01MBB3V69PM1Z6GN119MGY09FH, 2027-01-02 13:51:31 +02:00 — «اعمل   انت كل حاجه وما تخلينيش اعمل حاجه»; ingressevent-01MBB423PQTD7TJ7GYYREPBPD4, 2027-01-02 13:55:17 +02:00 — «كل اللى تقدر تعمله اعملع»; ingressevent-01MBBGB1S1ZVB5AS2V7112QAY1, 2027-01-02 17:29:53 +02:00 — «كدا نوفا كلها بقت كوتلن». Scope: these two files, this change, this branch. Not a general licence over the surfaces they sit in.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approval_author": "Fa (+201061435100) — عبر main",
+  "user_evidence": [
+    "ingressevent-01MBB3V69PM1Z6GN119MGY09FH 2027-01-02T13:51:31+02:00",
+    "ingressevent-01MBB423PQTD7TJ7GYYREPBPD4 2027-01-02T13:55:17+02:00",
+    "ingressevent-01MBBGB1S1ZVB5AS2V7112QAY1 2027-01-02T17:29:53+02:00"
+  ],
+  "approved_at": "2027-01-02T18:38:00+02:00",
+  "expires_at": "2027-02-01T18:38:00+02:00",
+  "guard": false
+}

@@ -10,9 +10,14 @@
     "app/src/main/java/com/builder/htmlapp/engine/asr/MicOwner.kt",
     "ai-agent/index.html"
   ],
-  "reason": "Standing instruction on Nova work (Fathy, 27 Dec 2026, to Salma: «اى حاجه وافق ... ماتوقفيش الشغل» — approve and do not stop the work; keep finding and fixing errors), and the guardian is our own tooling rather than his. Scope is this batch only: release the microphone before the page opens getUserMedia (MicOwner.waitForRelease + the three call sites + the page's wait), nothing else. No permission, key, routing or privacy behaviour changes.",
+  "reason": "مقفول — استُبدل بالإذن الخاص بكل دفعة. الإذن ده كان لدُفعة المايك (٢ يناير ٢٠٢٧ صباحًا): تحرير المايك قبل getUserMedia. اتقفل عشان تغيير تسليم مفاتيح المهارات يتغطى بإذنه هو، مش بإذن بيقول عن نفسه إنه للمايك بس. الملفات اللي كان بيغطيها واتغيّرت بعده: ai-agent/index.html وMainActivity.java — دلوقتي بيتغطوا بـAUTH-2027-01-02-skills-handoff، وNovaMemory.java بـAUTH-2027-01-02-05. النص الأصلي محفوظ تحت.\n\nالنص الأصلي: Standing instruction on Nova work (Fathy, 27 Dec 2026, to Salma: «اى حاجه وافق ... ماتوقفيش الشغل» — approve and do not stop the work; keep finding and fixing errors), and the guardian is our own tooling rather than his. Scope is this batch only: release the microphone before the page opens getUserMedia (MicOwner.waitForRelease + the three call sites + the page's wait), nothing else. No permission, key, routing or privacy behaviour changes.",
   "approved_by": "Fathy Mohamed (standing instruction, 27 Dec 2026)",
   "approved_at": "2027-01-02T11:20:00+02:00",
-  "expires_at": "2027-01-09T11:20:00+02:00",
-  "guard": false
+  "expires_at": "2027-01-02T18:40:00+02:00",
+  "guard": false,
+  "superseded_by": [
+    "AUTH-2027-01-02-skills-handoff",
+    "AUTH-2027-01-02-05"
+  ],
+  "superseded_at": "2027-01-02T18:42:00+02:00"
 }
