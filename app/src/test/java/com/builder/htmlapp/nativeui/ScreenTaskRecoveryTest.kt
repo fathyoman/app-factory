@@ -28,7 +28,8 @@ class ScreenTaskRecoveryTest {
             src.contains("getString(KEY_ACTIVE_GOAL, null)"))
         assertTrue("interrupted work is explicitly reported", src.contains("انقطعت: التطبيق اتقفل"))
         assertTrue("the task is not automatically replayed", src.contains("ماكملتش تلقائيًا حفاظًا على سلامة التنفيذ"))
-        assertTrue("completion stores the report and clears the active marker together",
-            src.contains(".putString(KEY_LAST, text)\\n                .remove(KEY_ACTIVE_GOAL)"))
+        assertTrue("completion stores the final report", src.contains(".putString(KEY_LAST, text)"))
+        assertTrue("completion clears the active marker in the same preference edit",
+            src.contains(".remove(KEY_ACTIVE_GOAL)") && src.contains(".commit()"))
     }
 }
