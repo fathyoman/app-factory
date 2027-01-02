@@ -32,7 +32,8 @@ object NativeAgent {
      * كل دورة قد تستدعي الموديل المحلي كاملًا، لذلك لا نرفع السقف إلى أرقام كبيرة قبل قياس
      * زمن الاستجابة والذاكرة على الهاتف الحقيقي. المهام الطويلة على الشاشة لها ScreenTask مستقل.
      */
-    const val MAX_STEPS = 5
+    /** ٣ خطوات لحد ما يبقى فيه قياس يقول إن ٥ أحسن. الرقم مش مزوّد بالشعور. */
+    const val MAX_STEPS = 3
 
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-native-agent").apply { isDaemon = true }
@@ -137,10 +138,27 @@ object NativeAgent {
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
                         "صوت" to NativeVoiceNoteSkills.ids(true, AndroidVoiceNote(app))
                     )
-                }).let { base -> base + AgentFleetWiring.build(app, store, base) }
+                }).let { base -> withFleetTools(app, store, base) }
         }
     } catch (t: Throwable) {
+        /* الشجرة كلها فشلت: بنقولها في اللوج بدل ما نسيب ٢٢ مجموعة أدوات تختفي في السكات. */
+        android.util.Log.e("NOVA_TOOLS", "storeSkills failed — every store tool is missing now", t)
         emptyList()
+    }
+
+    /**
+     * أدوات مصنع الوكلاء بتتضاف لوحدها: لو فتح القاعدة فشل أو الجداول الجديدة مش موجودة،
+     * الـ٢٢ مجموعة اللي فوق بتفضل زي ما هي، والفشل بيتكتب في اللوج.
+     */
+    private fun withFleetTools(
+        app: android.content.Context,
+        store: SqliteNovaStore,
+        base: List<com.builder.htmlapp.engine.ToolSkill>
+    ): List<com.builder.htmlapp.engine.ToolSkill> = try {
+        base + AgentFleetWiring.build(app, store, base)
+    } catch (t: Throwable) {
+        android.util.Log.e("NOVA_TOOLS", "agent fleet tools failed to build — the rest are intact", t)
+        base
     }
 
     /**

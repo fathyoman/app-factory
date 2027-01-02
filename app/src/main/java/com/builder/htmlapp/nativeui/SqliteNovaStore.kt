@@ -22,7 +22,35 @@ class SqliteNovaStore(context: Context) :
         NovaStoreCore(AndroidNovaSql(db)).ensureSchema()
     }
 
+    /**
+     * نسخة من الملف قبل أي ترقية. الترقية اللي بتفشل في نصها بتسيب قاعدة مش قابلة للفتح،
+     * ووقتها النسخة دي هي اللي بترجّع له بياناته.
+     */
+    private fun backupBefore(db: SQLiteDatabase, oldVersion: Int): java.io.File? = try {
+        val src = java.io.File(db.path)
+        if (!src.isFile) null else {
+            val dst = java.io.File(src.parentFile, src.name + ".bak-v" + oldVersion)
+            src.copyTo(dst, overwrite = true)
+            dst
+        }
+    } catch (t: Throwable) {
+        android.util.Log.e("NOVA_STORE", "backup before upgrade failed", t)
+        null
+    }
+
+    /**
+     * قاعدة أقدم من الكود: SQLiteOpenHelper بيرمي استثناء افتراضيًا، والقاعدة تبقى مش قابلة للفتح
+     * وكل أدوات المخزن تختفي. بدل كده بنسجّل ونكمّل: الجداول الناقصة بتتعمل، والزيادة بتفضل مكانها.
+     */
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        android.util.Log.w("NOVA_STORE", "downgrade " + oldVersion + " -> " + newVersion + ": keeping the file, adding what is missing")
+        try { NovaStoreCore(AndroidNovaSql(db)).ensureSchema() } catch (t: Throwable) {
+            android.util.Log.e("NOVA_STORE", "downgrade ensureSchema failed", t)
+        }
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        backupBefore(db, oldVersion)
         /* كل جملة ترقية من [NovaStoreCore.upgrades] — يعني نفس اللي التست بيعمل عليه على SQLite
            حقيقي، مش نسخة تانية هنا. الفشل بيتشال لو الجملة متطبّقة أصلًا (العمود موجود). */
         val core = NovaStoreCore(AndroidNovaSql(db))

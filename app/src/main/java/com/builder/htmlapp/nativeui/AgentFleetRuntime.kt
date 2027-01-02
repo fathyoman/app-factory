@@ -32,7 +32,15 @@ class AgentFleetRuntime(
     companion object {
         const val DEFAULT_CONCURRENCY = 1
         const val MAX_CONCURRENCY = 4
+        /** سقف عمر التشغيل الواحد. بعده بيتقفل كفشل بدل ما يمسك العامل للأبد. */
+        const val RUN_TIMEOUT_MS = 10 * 60 * 1000L
     }
+
+    private val cancelled = ConcurrentHashMap<Long, Boolean>()
+    private val watchdog: java.util.concurrent.ScheduledExecutorService =
+        Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "nova-agent-watchdog").apply { isDaemon = true }
+        }
 
     private val pool: ExecutorService = Executors.newFixedThreadPool(concurrency.coerceIn(1, MAX_CONCURRENCY)) { task ->
         Thread(task, "nova-agent-worker").apply { isDaemon = true }
@@ -42,13 +50,10 @@ class AgentFleetRuntime(
     /** Queues a persisted run for execution. Duplicate submissions are ignored in this process. */
     fun dispatch(runId: Long): Boolean {
         if (runId <= 0L || active.putIfAbsent(runId, true) != null) return false
-        val started = factory.startRun(runId)
-        if (started !is AgentFactoryCore.Result.Ok) {
-            active.remove(runId)
-            return false
-        }
+        /* التشغيل بيتعلّم running جوه العامل، مش هنا: قبل كده كان بيتعلّم running وبعدين
+           لو الطابور رفضه كان بيتقفل كـ«اتقطع في نص أداة» وهو عمره ما اشتغل. */
         try {
-            pool.execute { execute(started.value) }
+            pool.execute { execute(runId) }
             return true
         } catch (_: RejectedExecutionException) {
             factory.failRun(runId, "worker_rejected", "تعذر إدخال التشغيل في طابور التنفيذ.")
@@ -67,12 +72,29 @@ class AgentFleetRuntime(
     fun isActive(runId: Long): Boolean = active.containsKey(runId)
 
     fun cancel(runId: Long, reason: String = "أوقف المستخدم التشغيل"): AgentFactoryCore.Result<AgentFactoryCore.Run> {
+        /* الإلغاء بيفك الحلقة: الـcheckpoint بيرجّع false على طول، فالأداة اللي بعدها مش بتتنفّذ. */
+        cancelled[runId] = true
         val result = factory.cancelRun(runId, reason)
         if (result is AgentFactoryCore.Result.Ok) active.remove(runId)
         return result
     }
 
-    private fun execute(run: AgentFactoryCore.Run) {
+    private fun execute(runId: Long) {
+        val started = factory.startRun(runId)
+        if (started !is AgentFactoryCore.Result.Ok) {
+            active.remove(runId)
+            return
+        }
+        val run = started.value
+        val startedAt = System.currentTimeMillis()
+        val reaper = watchdog.schedule({
+            if (active.containsKey(runId) && !cancelled.containsKey(runId)) {
+                cancelled[runId] = true
+                try { factory.cancelRun(runId, "الوقت المسموح للتشغيل خلص") } catch (_: Throwable) {}
+                factory.failRun(runId, "timeout", "التشغيل أخد وقت أطول من المسموح فاتقفل.")
+                active.remove(runId)
+            }
+        }, RUN_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
         try {
             val agent = factory.agent(run.agentId)
                 ?: throw IllegalStateException("agent_definition_missing")
@@ -81,6 +103,8 @@ class AgentFleetRuntime(
             val result = executor.execute(agent, run) checkpoint@{ cp ->
                 val latest = factory.run(run.id) ?: return@checkpoint false
                 if (latest.status != AgentFactoryCore.RUNNING) return@checkpoint false
+                if (cancelled.containsKey(run.id)) return@checkpoint false
+                if (System.currentTimeMillis() - startedAt > RUN_TIMEOUT_MS) return@checkpoint false
                 val used = factory.steps(run.id).size
                 if (used >= run.maxSteps) return@checkpoint false
                 factory.recordStep(run.id, cp.kind, cp.toolId, cp.status, cp.inputSummary, cp.outputSummary)
@@ -93,6 +117,8 @@ class AgentFleetRuntime(
             if (latest?.status == AgentFactoryCore.RUNNING)
                 factory.failRun(run.id, t.javaClass.simpleName, t.message ?: "فشل تنفيذ الوكيل.")
         } finally {
+            reaper.cancel(false)
+            cancelled.remove(run.id)
             active.remove(run.id)
         }
     }

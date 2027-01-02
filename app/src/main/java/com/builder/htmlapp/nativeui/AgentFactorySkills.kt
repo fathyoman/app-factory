@@ -10,7 +10,7 @@ object AgentFactorySkills {
         dispatch: (Long) -> Boolean = { false },
         now: () -> Long = System::currentTimeMillis
     ): List<ToolSkill> = listOf(
-        tool("agent_create", "أنشئ وكيل متخصص دائم. الوسائط: name, role, goal, tools (معرّفات مفصولة بفواصل). الوكيل تعريف محفوظ وليس كودًا.", mapOf("name" to "اسم الوكيل", "role" to "تخصصه", "goal" to "هدفه", "tools" to "معرّفات الأدوات الآمنة")) { a ->
+        tool("agent_create", "أنشئ وكيل متخصص دائم. الوسائط: name, role, goal, tools (معرّفات مفصولة بفواصل). الوكيل تعريف محفوظ وليس كودًا.", mapOf("name" to "اسم الوكيل", "role" to "تخصصه", "goal" to "هدفه", "tools" to "معرّفات الأدوات الآمنة"), risk = Risk.SECURITY) { a ->
             val tools = (a["tools"] ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
             when (val r = factory.createAgent(a["name"].orEmpty(), a["role"].orEmpty(), a["goal"].orEmpty(), tools)) {
                 is AgentFactoryCore.Result.Ok -> true to ("اتعمل الوكيل رقم " + r.value.id + ": " + r.value.name + " — الأدوات: " + r.value.tools.joinToString(", "))
@@ -25,7 +25,7 @@ object AgentFactorySkills {
             if (all.isEmpty()) true to "لسه مفيش وكلاء محفوظين."
             else true to all.joinToString("\n") { a -> "#" + a.id + " " + a.name + " [" + a.status + "] — " + a.role + " — أدوات: " + a.tools.joinToString(", ") }
         },
-        tool("agent_pause", "أوقف أو فعّل وكيلًا. الوسائط: agent_id, paused (true/false).", mapOf("agent_id" to "رقم الوكيل", "paused" to "true أو false")) { a ->
+        tool("agent_pause", "أوقف أو فعّل وكيلًا. الوسائط: agent_id, paused (true/false).", mapOf("agent_id" to "رقم الوكيل", "paused" to "true أو false"), risk = Risk.SECURITY) { a ->
             val id = a["agent_id"]?.toLongOrNull() ?: return@tool false to "رقم الوكيل غير صحيح."
             val paused = a["paused"].equals("true", true)
             when (val r = factory.setAgentPaused(id, paused)) {
@@ -33,10 +33,12 @@ object AgentFactorySkills {
                 is AgentFactoryCore.Result.Error -> false to r.message
             }
         },
-        tool("agent_run", "شغّل وكيلًا في الخلفية لهدف محدد. الوسائط: agent_id, goal, request_key اختياري فريد لإعادة المحاولة بأمان, max_steps اختياري. يرجع رقم التشغيل؛ التنفيذ لا يُعتبر ناجحًا إلا بعد التقرير النهائي.", mapOf("agent_id" to "رقم الوكيل", "goal" to "المهمة")) { a ->
+        tool("agent_run", "شغّل وكيلًا في الخلفية لهدف محدد. الوسائط: agent_id, goal, request_key اختياري فريد لإعادة المحاولة بأمان, max_steps اختياري. يرجع رقم التشغيل؛ التنفيذ لا يُعتبر ناجحًا إلا بعد التقرير النهائي.", mapOf("agent_id" to "رقم الوكيل", "goal" to "المهمة"), risk = Risk.SECURITY) { a ->
             val id = a["agent_id"]?.toLongOrNull() ?: return@tool false to "رقم الوكيل غير صحيح."
             val key = a["request_key"]?.trim().takeUnless { it.isNullOrEmpty() } ?: ("manual-" + java.util.UUID.randomUUID().toString())
-            val budget = a["max_steps"]?.toIntOrNull() ?: AgentFactoryCore.DEFAULT_STEPS
+            /* سقف صريح: اللي بيطلب خطوات أكتر من المسموح بياخد المسموح، مش ٣٢. */
+            val budget = (a["max_steps"]?.toIntOrNull() ?: AgentFactoryCore.DEFAULT_STEPS)
+                .coerceIn(1, AgentFactoryCore.MAX_STEPS)
             when (val r = factory.enqueue(id, key, a["goal"].orEmpty(), budget)) {
                 is AgentFactoryCore.Result.Error -> false to r.message
                 is AgentFactoryCore.Result.Ok -> {
@@ -87,13 +89,14 @@ object AgentFactorySkills {
         id: String,
         description: String,
         required: Map<String, String>,
+        risk: Risk = Risk.SAFE,
         run: (Map<String, String>) -> Pair<Boolean, String>
     ): ToolSkill = object : ToolSkill {
         override val id: String get() = id
         override val description: String
             get() = if (required.isEmpty()) description
             else description + " الوسائط المطلوبة: " + required.keys.joinToString(", ") + "."
-        override fun risk(args: Map<String, String>): Risk = Risk.SAFE
+        override fun risk(args: Map<String, String>): Risk = risk
         override fun execute(args: Map<String, String>): Pair<Boolean, String> {
             for (key in required.keys) if (args[key].isNullOrBlank())
                 return false to "ناقص وسيط: " + key
