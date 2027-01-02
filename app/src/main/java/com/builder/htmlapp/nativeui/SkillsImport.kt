@@ -64,6 +64,10 @@ object SkillsImport {
 
     enum class Status { IMPORTED, ALREADY, NOTHING, UNREADABLE }
 
+    /** أول سطر من نص المهارة، بحد أقصى سطر «امتى» في الكتالوج. */
+    fun firstLine(text: String): String =
+        text.trim().lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(120) ?: ""
+
     /**
      * النسخ نفسه: بيتنادى من جسر الصفحة. بيرجّع نص الحالة اللي فوق.
      * مفيش كتابة إلا بعد قراية صالحة، وعلامة «اتنقل» بتتكتب بعد الكتابة بس.
@@ -74,8 +78,16 @@ object SkillsImport {
         val payload = parse(packsJson, customJson) ?: return result(Status.NOTHING, 0, 0)
         if (payload.enabled.isEmpty() && payload.custom.isEmpty()) return result(Status.NOTHING, 0, 0)
         store.setEnabled(payload.enabled)
-        store.setCustom(payload.custom)
+        /* مهارات الصفحة بتتكتب في مجلد المهارات نفسه (SkillWriter)، فبتدخل الكتالوج زي أي مهارة.
+           سطر «امتى» بيتاخد من أول سطر في نصه هو — مش مكتوب من عندنا. */
+        var saved = 0
+        for (c in payload.custom) {
+            val whenLine = firstLine(c.text)
+            if (whenLine.isBlank()) continue
+            val r = try { store.addCustom(c.name, whenLine, c.text) } catch (_: Throwable) { false to "" }
+            if (r.first) saved++
+        }
         store.markImported()
-        return result(Status.IMPORTED, payload.enabled.size, payload.custom.size)
+        return result(Status.IMPORTED, payload.enabled.size, saved)
     }
 }

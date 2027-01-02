@@ -65,9 +65,8 @@ class SkillsFlagsTest {
     }
 
     @Test
-    fun customSkillsRoundTripThroughJson() {
-        val list = listOf(CustomSkill("c_1", "اسم", "نص"))
-        val back = SkillsFlags.parseCustom(SkillsFlags.encodeCustom(list))
+    fun pageCustomSkillsAreReadAsTheyAre() {
+        val back = SkillsFlags.parseCustom("""[{"id":"c_1","name":"اسم","text":"نص"}]""")
         assertEquals(1, back.size)
         assertEquals("اسم", back[0].name)
         assertEquals("نص", back[0].text)

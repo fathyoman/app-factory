@@ -574,6 +574,25 @@ class ChatScreen(
 
     /* ---------- الإرسال ---------- */
 
+    /** الكتالوج بيتقرا مرة للشاشة: الفهرس صغير، والاختيار بيحصل عند كل رسالة. */
+    private val skillCatalog by lazy {
+        try { com.builder.htmlapp.engine.skills.SkillCatalog.forContext(act) } catch (_: Throwable) { null }
+    }
+
+    /**
+     * البرومبت اللي بيتبعت للموديل: الشخصية، ومعه المهارة اللي الكتالوج اختارها من **مفاتيحه
+     * الشغالة**. من غير المفاتيح دي، المفتاح في شاشة المهارات كان شكله بس.
+     */
+    private fun systemPrompt(question: String): String {
+        val base = session.system()
+        val catalog = skillCatalog ?: return base
+        val enabled = try { SkillsStore(act).enabled() } catch (_: Throwable) { emptySet() }
+        val pick = try { catalog.pick(question, SkillPick.allowed(enabled)) } catch (_: Throwable) {
+            com.builder.htmlapp.engine.skills.SkillCatalog.Pick.None
+        }
+        return SkillPick.prompt(base, SkillPick.block(pick))
+    }
+
     /* ---------- المرفق والمذاكرة ---------- */
 
     private var attachedName: String = ""
@@ -1013,7 +1032,7 @@ class ChatScreen(
                 override fun decide(system: String, user: String): String = ""
             }
             val client = NovaAgentClient.forTask(act.applicationContext, noLocal, offline = false)
-            val text = client.decide(session.system(), question)
+            val text = client.decide(systemPrompt(question), question)
             if (ReplyPlan.cloudFailed(text)) null else text.trim()
         } catch (t: Throwable) {
             null
@@ -1115,7 +1134,7 @@ class ChatScreen(
         val tv = addBubble("…", mine = false)
         bubble = tv
         setBusy(true)
-        NativeAgent.reply(act.applicationContext, session.system(), said) { answer ->
+        NativeAgent.reply(act.applicationContext, systemPrompt(said), said) { answer ->
             act.runOnUiThread {
                 if (bubble === tv) bubble = null
                 when (answer) {
@@ -1183,7 +1202,7 @@ class ChatScreen(
         setBusy(true)
         NativeBrain.ask(
             act,
-            session.system(),
+            systemPrompt(lastSaid),
             session.prompt(),
             onChunk = { piece ->
                 synchronized(pending) { pending.append(piece) }

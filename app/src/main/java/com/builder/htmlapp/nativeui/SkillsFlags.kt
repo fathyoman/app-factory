@@ -75,18 +75,6 @@ object SkillsFlags {
         }
     }
 
-    fun encodeCustom(list: List<CustomSkill>): String {
-        val arr = JSONArray()
-        for (c in list) {
-            val o = JSONObject()
-            o.put("id", c.id)
-            o.put("name", c.name)
-            o.put("text", c.text)
-            arr.put(o)
-        }
-        return arr.toString()
-    }
-
     /** اسم المهارة اللي فا بيكتبها: مش فاضي، ومش أطول من ٤٠ حرف. */
     fun cleanName(raw: String): String? {
         val n = raw.trim().replace("\n", " ")
@@ -99,8 +87,6 @@ object SkillsFlags {
         if (t.isEmpty()) return null
         return t.take(2500)
     }
-
-    fun customId(now: Long): String = "c_" + now
 
     /** آخر ٣٠ بس، زي الصفحة: `CSK.slice(-30)`. */
     fun capCustom(list: List<CustomSkill>): List<CustomSkill> =

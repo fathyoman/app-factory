@@ -40,7 +40,9 @@ object SkillsText {
 
     fun nameHint(): String = "اسم المهارة"
 
-    fun textHint(): String = "المهارة: امتى تتشغّل وبتعمل إيه"
+    fun textHint(): String = "المهارة نفسها: بتعمل إيه خطوة بخطوة"
+
+    fun whenHint(): String = "امتى تتشغّل (مثال: لما أقولك لخّصلي مقال)"
 
     fun addLabel(): String = "أضف"
 
@@ -51,6 +53,8 @@ object SkillsText {
     fun badName(): String = "اكتب اسم من ١ لـ٤٠ حرف."
 
     fun badText(): String = "اكتب المهارة نفسها."
+
+    fun badWhen(): String = "اكتب امتى تتشغّل المهارة (سطر واحد)."
 
     fun added(): String = "اتحفظت المهارة وهي شغالة."
 

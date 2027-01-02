@@ -50,10 +50,12 @@ class SkillsImportWiringTest {
     fun theCopyIsMarkedDoneOnlyAfterTheWrite() {
         val src = read(importer)
         val body = src.substringAfter("fun importFrom(").substringBefore("return result(Status.IMPORTED")
-        assertTrue(body.contains("store.setEnabled(payload.enabled)"))
-        assertTrue(body.contains("store.setCustom(payload.custom)"))
-        val order = listOf("setEnabled", "setCustom", "markImported").map { body.indexOf(it) }
-        assertTrue("الترتيب: كتابة وبعدين علامة", order[0] < order[1] && order[1] < body.indexOf("markImported"))
+        assertTrue("المفاتيح بتتكتب", body.contains("store.setEnabled(payload.enabled)"))
+        assertTrue("ومهاراته بتتكتب كسطور في الكتالوج", body.contains("store.addCustom(c.name, whenLine, c.text)"))
+        val enabledAt = body.indexOf("setEnabled")
+        val customAt = body.indexOf("addCustom")
+        val markAt = body.indexOf("markImported")
+        assertTrue("الترتيب: مفاتيح، مهارات، وبعدين علامة", enabledAt < customAt && customAt < markAt)
         assertTrue("وما بيعملش حاجة لو اتنقل قبل كده", src.contains("if (store.imported()) return result(Status.ALREADY, 0, 0)"))
     }
 }

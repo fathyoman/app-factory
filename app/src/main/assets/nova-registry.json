@@ -9494,6 +9494,7 @@
       "state": "on",
       "version": 1,
       "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/SkillsPromptWiringTest.kt",
         "app/src/test/java/com/builder/htmlapp/nativeui/SkillsWiringTest.kt"
       ]
     },
@@ -10109,7 +10110,7 @@
       "surface": "native",
       "title_ar": "امسح",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SkillsScreen.kt",
-      "line": 202,
+      "line": 204,
       "function": "بينادي setOnClickListener · بيتكرر لكل عنصر في القايمة",
       "permissions": [],
       "perms_known": false,
@@ -10123,7 +10124,7 @@
       "surface": "native",
       "title_ar": "أضف",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SkillsScreen.kt",
-      "line": 245,
+      "line": 252,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -11913,7 +11914,8 @@
       "state": "on",
       "version": 1,
       "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt"
+        "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/SkillPickTest.kt"
       ]
     },
     {

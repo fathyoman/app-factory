@@ -1,6 +1,8 @@
 package com.builder.htmlapp.nativeui
 
 import android.content.Context
+import com.builder.htmlapp.engine.skills.SkillWriter
+import java.io.File
 
 /**
  * مفاتيح المهارات والمهارات الخاصة على الجهاز.
@@ -11,7 +13,11 @@ import android.content.Context
  */
 class SkillsStore(ctx: Context) {
 
-    private val prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val app = ctx.applicationContext
+    private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** مهارات فا بتتكتب في مجلد المهارات نفسه اللي الكتالوج بيقرا منه — مش في تخزين تاني. */
+    private fun writer(): SkillWriter = SkillWriter(File(app.filesDir, SKILLS_DIR))
 
     fun enabled(): Set<String> = SkillsFlags.parseEnabled(prefs.getString(KEY_ENABLED, null))
 
@@ -32,39 +38,44 @@ class SkillsStore(ctx: Context) {
         prefs.edit().putBoolean(KEY_IMPORTED, true).apply()
     }
 
-    fun custom(): List<CustomSkill> = SkillsFlags.parseCustom(prefs.getString(KEY_CUSTOM, null))
 
-    /** بتتستخدم في النسخ من الصفحة: القايمة كلها بتتكتب مرة واحدة بعد ما تتقري صح. */
-    fun setCustom(list: List<CustomSkill>) {
-        prefs.edit().putString(KEY_CUSTOM, SkillsFlags.encodeCustom(SkillsFlags.capCustom(list))).apply()
-    }
 
-    /** إضافة مهارة خاصة: بترجع (نجحت؟، الرسالة اللي تتقال). */
-    fun addCustom(rawName: String, rawText: String, now: Long): Pair<Boolean, String> {
+    /**
+     * إضافة مهارة: بتتكتب بالـ[SkillWriter] اللي بيكتب `<id>.md` وسطر في الفهرس، فالكتالوج
+     * بيقراها من بكرة زي أي مهارة تانية — قبل كده كانت نص في التخزين ما حدش بيقراه.
+     */
+    fun addCustom(rawName: String, rawWhen: String, rawText: String): Pair<Boolean, String> {
         val name = SkillsFlags.cleanName(rawName) ?: return false to SkillsText.badName()
+        val whenLine = rawWhen.trim()
+        if (whenLine.isEmpty()) return false to SkillsText.badWhen()
         val text = SkillsFlags.cleanText(rawText) ?: return false to SkillsText.badText()
-        val list = custom()
-        if (list.size >= SkillsFlags.MAX_CUSTOM) return false to SkillsText.fullCustom()
-        val id = SkillsFlags.customId(now)
-        val next = SkillsFlags.capCustom(list + CustomSkill(id, name, text))
-        prefs.edit().putString(KEY_CUSTOM, SkillsFlags.encodeCustom(next)).apply()
-        /* المهارة الجديدة بتشتغل زي الصفحة: `enabledPacks[id]=true`. */
-        setEnabled(enabled() + id)
+        val saved = try {
+            writer().save(name, whenLine, text)
+        } catch (t: Throwable) {
+            return false to (t.message ?: "مش اتحفظت")
+        }
+        if (!saved.ok) return false to saved.why.ifBlank { "مش اتحفظت" }
+        setEnabled(enabled() + saved.id)
         return true to SkillsText.added()
     }
 
-    fun removeCustom(id: String) {
-        val next = custom().filter { it.id != id }
-        prefs.edit().putString(KEY_CUSTOM, SkillsFlags.encodeCustom(next)).apply()
+    /** مسح مهارة من عند فا: بتمسح الملف والفهرس، وبتشيل مفتاحها. */
+    fun removeCustom(id: String): Boolean {
+        val ok = try {
+            writer().remove(id)
+        } catch (_: Throwable) {
+            false
+        }
         val on = enabled().toMutableSet()
         on.remove(id)
         setEnabled(on)
+        return ok
     }
 
     private companion object {
         const val PREFS = "nova_skills"
         const val KEY_ENABLED = "enabled"
-        const val KEY_CUSTOM = "custom"
+        const val SKILLS_DIR = "skills"
         const val KEY_IMPORTED = "imported"
     }
 }

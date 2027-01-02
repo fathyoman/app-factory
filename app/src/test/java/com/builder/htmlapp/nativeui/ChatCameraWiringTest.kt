@@ -30,7 +30,7 @@ class ChatCameraWiringTest {
     fun thePhotoComesBackToUsNotToTheGallery() {
         val src = read(chat)
         assertTrue(src.contains("FileProvider.getUriForFile(act, act.packageName + \".diag\", file)"))
-        assertTrue(src.contains("putExtra(android.media.MediaStore.EXTRA_OUTPUT, uri)"))
+        assertTrue(src.contains("putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)"))
         assertTrue("وبترجع بالنتيجة", src.contains("act.startActivityForResult(i, REQ_CAMERA)"))
     }
 
