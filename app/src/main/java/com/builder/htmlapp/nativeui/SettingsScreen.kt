@@ -1,17 +1,21 @@
 package com.builder.htmlapp.nativeui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.builder.htmlapp.engine.queue.CommandPollerAndroid
 import com.builder.htmlapp.localbrain.EngineKind
 import com.builder.htmlapp.net.NovaNet
 
@@ -223,6 +227,28 @@ class SettingsScreen(
             last = null
             render()
         })
+
+        /* تليجرام من التليفون: أمر يتبعت في تليجرام، الموبايل ينفّذه، والرد يرجع في تليجرام. */
+        list.addView(header("تليجرام من التليفون"))
+        val paired = try { CommandPollerAndroid.isPaired(act) } catch (_: Throwable) { false }
+        list.addView(line(try { CommandPollerAndroid.statusLine(act) } catch (_: Throwable) { "مش معروف" }, 12f, NOTE))
+        list.addView(action(if (paired) "مقرون — افصل" else "إقران بكود من تليجرام", false) {
+            if (paired) {
+                note(try { CommandPollerAndroid.forget(act) } catch (t: Throwable) { "الفصل وقع: " + t.javaClass.simpleName })
+                last = null
+                render()
+            } else {
+                askPairCode()
+            }
+        })
+        list.addView(
+            line(
+                "الكود بيطلع من البوت في تليجرام. الأمر المدمّر (زي مسح حاجة) مايتنفّذش من تليجرام — " +
+                    "بيوصلك إشعار إنه محتاج تأكيدك هنا.",
+                11f,
+                NOTE
+            )
+        )
         scrollToTopOnce()
     }
 
@@ -361,6 +387,37 @@ class SettingsScreen(
         if (scrolledOnce || list.childCount == 0) return
         scrolledOnce = true
         scroller.post { scroller.scrollTo(0, 0) }
+    }
+
+    /* ---------- تليجرام ---------- */
+
+    /** الكود بيتكتب هنا، والاقتران بيحصل في الخلفية: الشبكة مابتتناداش من خيط الواجهة. */
+    private fun askPairCode() {
+        val input = EditText(act)
+        input.hint = "الكود اللي البوت بعته"
+        input.inputType = InputType.TYPE_CLASS_TEXT
+        input.setSingleLine(true)
+        AlertDialog.Builder(act)
+            .setTitle("إقران مع تليجرام")
+            .setMessage("ابعت /start للبوت في تليجرام، وخد الكود اللي بيرجّعه وحطه هنا.")
+            .setView(input)
+            .setPositiveButton("إقران") { _, _ -> pairNow(input.text.toString()) }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun pairNow(code: String) {
+        note("بقرن…")
+        Thread {
+            val msg = try {
+                CommandPollerAndroid.pair(act, code)
+            } catch (t: Throwable) {
+                "الاقتران وقع: " + (t.message ?: t.javaClass.simpleName)
+            }
+            say(msg)
+            /* الشاشة بتعيد رسم السطر اللي فوق، عشان الحالة تتغير من غير ما تتنقل. */
+            try { act.runOnUiThread { last = null; render() } } catch (t: Throwable) { }
+        }.start()
     }
 
     /* ---------- النسخ الاحتياطي ---------- */
