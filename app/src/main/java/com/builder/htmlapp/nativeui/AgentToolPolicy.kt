@@ -9,7 +9,9 @@ object AgentToolPolicy {
         "list_notes", "list_tasks", "list_routines", "kb_search", "decision_search",
         "project_status", "recall_person", "upcoming_occasions", "asset_list",
         "time_report", "list_skills", "read_screen", "search_web", "web_fetch", "time",
-        "capabilities", "task_report"
+        "capabilities", "task_report", "time", "battery", "storage", "ram", "nova_status",
+        "remember", "device_info", "check_engine", "day_digest", "storage_scan", "list_apps",
+        "calc", "stats_summary", "monte_carlo", "redact_text", "secret_scan", "compare_text", "link_check"
     )
 }
 
