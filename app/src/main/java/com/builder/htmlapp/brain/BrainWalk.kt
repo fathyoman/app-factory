@@ -196,7 +196,9 @@ object BrainWalk {
     /* Why the index could not be read, or null when it can. A refusal that stays silent about this
        reads as "the books do not have it", when what actually happened is that nothing could look. */
     private fun indexError(corpus: Rows): String? = try {
-        corpus.query("select count(*) from passages_fts", emptyArray())
+        /* سؤال «الفهرس يتقرا؟» مش «كام صف فيه». count(*) على ٥٧٠ ألف مقطع بيمسح الفهرس كله
+           (٣.٧ ثانية مقاسة) عشان يقول رقم محدش بيستخدمه؛ صف واحد يكفي للإجابة. */
+        corpus.query("select rowid from passages_fts limit 1", emptyArray())
         null
     } catch (e: Exception) {
         e.message ?: e.javaClass.simpleName
@@ -207,7 +209,27 @@ object BrainWalk {
         return " (index unavailable: " + err + ", searched by scan)"
     }
 
-    private fun df(corpus: Rows, w: String): Int = try {
+    /**
+     * تكرار السؤال عن نفس الكلمة في اللفة الواحدة: `egyptianForms` بيسأل، وبعدها الحساب بيسأل
+     * تاني عن نفس الكلمات. العدد رخيص (٩ مللي مقاسة)، بس السؤالين على نفس الكلمة ملهمش لازمة،
+     * والكاش لكل خيط عشان مفيش حالة مشتركة بين دورين.
+     */
+    private val dfMemo = ThreadLocal.withInitial { HashMap<String, Int>() }
+
+    fun clearDfCache() {
+        dfMemo.get().clear()
+    }
+
+    private fun df(corpus: Rows, w: String): Int {
+        val memo = dfMemo.get()
+        val hit = memo[w]
+        if (hit != null) return hit
+        val v = dfUncached(corpus, w)
+        memo[w] = v
+        return v
+    }
+
+    private fun dfUncached(corpus: Rows, w: String): Int = try {
         val r = corpus.query("select count(*) from passages_fts where passages_fts match ?", arrayOf(w))
         r.firstOrNull()?.get(0)?.toIntOrNull() ?: 0
     } catch (e: Exception) {
@@ -265,6 +287,7 @@ object BrainWalk {
              minCoverage: Double = MIN_COVERAGE): Walk {
         /* asked, not all: walk() already has a val all (the merged hit map) further down. */
         val asked = terms(question)
+        clearDfCache()
         if (asked.isEmpty()) return Walk(question, asked, emptyList(), true, "no-terms")
 
         /* كلمة مصرية مش في الكتب، زي "بياكلوا" و"بيعمل" و"بيثمر": الكتب فصحى وفيها الفعل نفسه
