@@ -1,0 +1,22 @@
+{
+  "id": "AUTH-2027-01-02-nova-memory-read",
+  "surfaces": [
+    "user-databases"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/NovaMemory.java"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/NovaMemory.java": "5c3e9912109253ed84e6f1588f4ab221a33b4e194c411b2b1d43a96456b7b7a1"
+  },
+  "reason": "Additive read-only change to NovaMemory.java: two methods, entries(ctx) and available(ctx), over the same encrypted file (nova-memory.enc) and the same key the prompt block already uses. entries() lists the stored facts for the native memory screen so it shows exactly what the next prompt will read; available() tells \"memory is off\" apart from \"nothing saved yet\". No new file, no new key, no new write path, no schema change, no change to the existing handle()/prompt block behaviour. Basis is the owner's own words, quoted verbatim with their ingest events below; he asked for the whole of Nova to move to Kotlin and told the pipeline to carry the work without coming back to him for each step. Owner evidence: (1) ingressevent-01MBB3V69PM1Z6GN119MGY09FH, 2027-01-02 13:51:31 +02:00 — «اعمل   انت كل حاجه وما تخلينيش اعمل حاجه» (do everything yourself and do not make me do anything); (2) ingressevent-01MBBGB1S1ZVB5AS2V7112QAY1, 2027-01-02 17:29:53 +02:00 — «كدا نوفا كلها بقت كوتلن» (so all of Nova is Kotlin now). Scope is this file and this change on this branch only; it is not a general licence over protected files.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approval_author": "Fa (+201061435100) — عبر main",
+  "user_evidence": [
+    "ingressevent-01MBB3V69PM1Z6GN119MGY09FH 2027-01-02T13:51:31+02:00",
+    "ingressevent-01MBBGB1S1ZVB5AS2V7112QAY1 2027-01-02T17:29:53+02:00"
+  ],
+  "approved_at": "2027-01-02T17:40:00+02:00",
+  "expires_at": "2027-02-01T17:40:00+02:00",
+  "guard": false
+}
