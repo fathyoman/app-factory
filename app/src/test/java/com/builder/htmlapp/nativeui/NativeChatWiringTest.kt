@@ -160,6 +160,12 @@ class NativeChatWiringTest {
      * الاستثناء ملف واحد وثابت واحد بالحرف، مش تصريح عام للصفحة: أي إشارة تانية في أي ملف
      * (وكمان إشارة تانية في نفس الملف) بتوقّع التست، و[theExceptionListHasExactlyOneEntry]
      * بيمنع إن حد يزوّد استثناء تاني بهدوء.
+     *
+     * ٣٠: المنع على **الكود**، مش على كل نص في الملف. شات ١٤٨٤ بقى بيشرح أرقام التصميم جنب
+     * مكانها في الصفحة (`index.html:129`) — دي تعليقات بتقول الرقم جاي منين، مش الشل بيفتح
+     * الصفحة أو بيعتمد عليها. فالفحص بيشيل التعليقات الأول ([stripComments]) وبعدين بيدوّر.
+     * الدليل إن ده مش تخفيف: [aCodeReferenceToThePageStillFails] بتحط إشارة حقيقية في نفس
+     * الملف والتست لسه بيقع، و[aCommentThatMentionsThePagePasses] بتتأكد إن التعليق بيعدّي.
      */
     @Test
     fun theNativeScreensNeverWriteThePage() {
@@ -178,11 +184,90 @@ class NativeChatWiringTest {
                 /* الاستثناء بيتشال من النص وبعدها نفس المنع بيتطبّق: إشارة تانية في نفس الملف بتقع. */
                 text = text.replace(allowed.constant, "")
             }
-            assertTrue(
-                f.name + " must not touch the web page",
-                !text.contains("index.html") && !text.contains("app.html")
-            )
+            val touch = pageTouch(text)
+            assertTrue(f.name + " must not touch the web page (code, not comments): " + touch, touch == null)
         }
+    }
+
+    /** إشارة الصفحة في الكود — بعد شيل التعليقات. null معناه الملف سليم. */
+    private fun pageTouch(source: String): String? {
+        val code = stripComments(source)
+        return listOf("index.html", "app.html").firstOrNull { code.contains(it) }
+    }
+
+    /**
+     * بيشيل تعليقات السطر وتعليقات البلوك، وبيسيب النصوص زي ما هي (السلسلة اللي فيها `//`
+     * زي رابط مش تعليق). مابيلمسش أي حاجة جوه string literal، عشان إشارة في نص برمجي ماتتهربش.
+     */
+    private fun stripComments(source: String): String {
+        val out = StringBuilder(source.length)
+        var i = 0
+        var inBlock = false
+        var quote: Char = '\u0000'
+        var raw = false
+        while (i < source.length) {
+            val c = source[i]
+            val next = if (i + 1 < source.length) source[i + 1] else '\u0000'
+            val third = if (i + 2 < source.length) source[i + 2] else '\u0000'
+            if (inBlock) {
+                if (c == '*' && next == '/') { inBlock = false; i += 2 } else { i++ }
+                continue
+            }
+            if (raw) {
+                if (c == '"' && next == '"' && third == '"') { raw = false; out.append("\"\"\""); i += 3 } else { out.append(c); i++ }
+                continue
+            }
+            if (quote != '\u0000') {
+                out.append(c)
+                if (c == '\\' && i + 1 < source.length) { out.append(next); i += 2; continue }
+                if (c == quote) { quote = '\u0000' }
+                i++
+                continue
+            }
+            if (c == '/' && next == '*') { inBlock = true; i += 2; continue }
+            if (c == '/' && next == '/') {
+                while (i < source.length && source[i] != '\n') { i++ }
+                continue
+            }
+            if (c == '"' && next == '"' && third == '"') { raw = true; out.append("\"\"\""); i += 3; continue }
+            if (c == '"' || c == '\'') { quote = c; out.append(c); i++; continue }
+            out.append(c)
+            i++
+        }
+        return out.toString()
+    }
+
+    /** الدليل: إشارة حقيقية في الكود — في نفس الملف اللي التست بيحميه — لسه بتوقّعه. */
+    @Test
+    fun aCodeReferenceToThePageStillFails() {
+        val chat = read("app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt")
+        assertTrue("ChatScreen.kt بالحالة اللي هو عليها لازم يعدّي", pageTouch(chat) == null)
+        assertEquals(
+            "index.html",
+            pageTouch(chat + "\nprivate val PAGE_FILE = \"file:///android_asset/www/index.html\"\n")
+        )
+        assertEquals("app.html", pageTouch(chat + "\nprivate val OTHER = \"app.html\"\n"))
+        assertEquals("index.html", pageTouch(chat + "\nprivate fun load() { web.loadUrl(\"index.html\") }\n"))
+        /* وتعليق جنبه مش بيغطّي عليه */
+        assertEquals(
+            "app.html",
+            pageTouch(chat + "\n/* app.html:1 */ private val other = \"app.html\"\n")
+        )
+    }
+
+    /** وتعليق بيقول مكان الرقم في الصفحة مش إشارة للصفحة: بيعدّي، والكود اللي جنبه لسه بيتقرا. */
+    @Test
+    fun aCommentThatMentionsThePagePasses() {
+        val sample = listOf(
+            "/* .me (index.html:129): خلفية #282a2c، زوايا ٢٠ */",
+            "// app.html:100 · مرجع تاني",
+            "private val bubble = 20 // index.html:130",
+            "private val url = \"https://example.test//path\""
+        ).joinToString("\n")
+        assertTrue("التعليقات بتتشال", pageTouch(sample) == null)
+        val code = stripComments(sample)
+        assertTrue("الكود اللي جنب التعليق لسه موجود", code.contains("private val bubble = 20"))
+        assertTrue("والنص البرمجي مش تعليق", code.contains("https://example.test//path"))
     }
 
     @Test

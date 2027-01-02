@@ -61,8 +61,10 @@ class ChatAttachWiringTest {
 
     @Test
     fun theNewButtonsAreLiteralForTheRegistry() {
+        /* ٣٠: الزراير بقت أيقونات مش نص، والاسم بيتقال في contentDescription — والمانيفست
+           والسجل بيلاقوا الاسم من الوسيط الحرفي، فالشرط هو نفسه: نص مكتوب مش محسوب. */
         val src = read(chat)
-        assertTrue(src.contains("attachBtn.text = \"إرفاق\""))
-        assertTrue(src.contains("studyBtn.text = \"مذاكرة\""))
+        assertTrue(src.contains("attachBtn = iconBtn(R.drawable.ic_nv_attach, \"إرفاق ملف\")"))
+        assertTrue(src.contains("studyBtn = iconBtn(R.drawable.ic_nv_study, \"وضع المذاكرة\")"))
     }
 }
