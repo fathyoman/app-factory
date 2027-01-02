@@ -115,6 +115,31 @@ class AvatarAssetTest {
         }
     }
 
+    /** الودان والعيون طبقات ثابتة لوحدها: الحركة من الكود، والطبقة نفسها صورة واحدة. */
+    @Test
+    fun theEarsAndEyesAreTheirOwnLayers() {
+        for (name in listOf("avatar_rig_ear_l.webp.b64", "avatar_rig_ear_r.webp.b64",
+                "avatar_rig_pupil_l.webp.b64", "avatar_rig_pupil_r.webp.b64")) {
+            val b = bytes(name)
+            assertWebp(b, 192, 288)
+            assertEquals("طبقة ثابتة واحدة: $name", 0, countOf(b, "ANMF".toByteArray(Charsets.US_ASCII)))
+        }
+    }
+
+    /** الريج بقى له ميل وهزة رأس مع الصوت، وودان بتتحرك، وعرض فك، وزحزحة عين. */
+    @Test
+    fun theRigMovesWithTheAudio() {
+        val view = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/nativeui/MonsterAvatarView.kt").readText()
+        for (name in listOf("RIG_EAR_L", "RIG_EAR_R", "RIG_PUPIL_L", "RIG_PUPIL_R")) {
+            assertTrue("طبقة $name", view.contains(name))
+        }
+        assertTrue("ميل الراس مع الصوت", view.contains("jawLevel * 2.2f"))
+        assertTrue("هزة الراس مع الصوت", view.contains("jawLevel * 1.6f"))
+        assertTrue("عرض الفك مع الفتح", view.contains("JAW_WIDTH * jawLevel"))
+        assertTrue("زحزحة العين", view.contains("GAZE_PX"))
+        assertTrue("الودان بتلف حوالين مفصلها", view.contains("EAR_PIVOT_X_L"))
+    }
+
     @Test
     fun theViewReadsTheBase64Names() {
         val view = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/nativeui/MonsterAvatarView.kt").readText()
