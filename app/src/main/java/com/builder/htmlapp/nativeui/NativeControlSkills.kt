@@ -28,8 +28,8 @@ object NativeControlSkills {
         fun openDevOptions(): Boolean
         fun openNotifAccess(): Boolean
         fun labsList(): String
-        fun labsRun(id: String, arg: String): String
-        fun labsUndo(id: String, arg: String): String
+        fun labsRun(id: String, arg: String): LabResult
+        fun labsUndo(id: String, arg: String): LabResult
     }
 
     val ACTIONS = listOf("dev_options", "notif_access", "labs_list", "labs_run", "labs_undo")
@@ -76,13 +76,13 @@ object NativeControlSkills {
                         val arg = args[ARG_ARG]?.trim().orEmpty()
                         val what = if (action == "labs_run") "أشغّل أداة Labs «" + id + "»" else "أتراجع عن «" + id + "»"
                         val card = PendingActions.create("Labs", what, now()) {
-                            val out = try {
+                            val r = try {
                                 if (action == "labs_run") control.labsRun(id, arg) else control.labsUndo(id, arg)
                             } catch (t: Throwable) {
-                                "الأداة وقعت: " + (t.message ?: t.javaClass.simpleName)
+                                LabResult(false, "الأداة وقعت: " + (t.message ?: t.javaClass.simpleName))
                             }
-                            val failed = out.contains("مش") && out.contains("مقدر")
-                            (!failed) to out
+                            /* النتيجة من التنفيذ نفسه (LabResult)، مش من كلمات في النص. */
+                            r.ok to r.text
                         }
                         false to ("مستني موافقتك: " + what + ".\n" +
                             "دوس «" + card.approveLabel + "» وأنا أنفّذ، أو «" + card.cancelLabel + "» وأنا ألغي.")
