@@ -13,19 +13,19 @@ enum class AvatarExpression {
 
     companion object {
 
-        private val HAPPY = listOf(
+        private val HAPPY_WORDS = listOf(
             "تمام", "حلو", "جميل", "مبروك", "يا سلام", "عظيم", "رائع", "هههه", "ههه",
             "😂", "😄", "😊", "🙂", "❤", "👍", "خلصت", "بالتوفيق"
         )
-        private val SURPRISED = listOf(
+        private val SURPRISED_WORDS = listOf(
             "مش معقول", "بجد", "فعلاً", "فعلا", "غريبة", "أول مرة", "اول مرة",
             "😮", "😲", "!", "؟!"
         )
-        private val SAD = listOf(
+        private val SAD_WORDS = listOf(
             "آسف", "اسف", "للأسف", "للاسف", "معلش", "زعلان", "حزين", "مش قادر",
             "خسارة", "معذرة", "😔", "😞", "💔"
         )
-        private val SERIOUS = listOf(
+        private val SERIOUS_WORDS = listOf(
             "المشكلة", "لازم", "خلينا", "الخلاصة", "بس خد بالك", "تحذير", "خطر",
             "مهم", "بالظبط", "الفرق", "السبب"
         )
@@ -39,10 +39,10 @@ enum class AvatarExpression {
             if (s.isEmpty()) return NONE
             fun any(words: List<String>) = words.any { s.contains(it) }
             return when {
-                any(HAPPY) -> HAPPY
-                any(SURPRISED) -> SURPRISED
-                any(SAD) -> SAD
-                any(SERIOUS) -> SERIOUS
+                any(HAPPY_WORDS) -> HAPPY
+                any(SURPRISED_WORDS) -> SURPRISED
+                any(SAD_WORDS) -> SAD
+                any(SERIOUS_WORDS) -> SERIOUS
                 s.length > 160 -> SERIOUS
                 else -> NONE
             }
