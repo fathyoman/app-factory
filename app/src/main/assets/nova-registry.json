@@ -11,10 +11,10 @@
     "pins": "registry/button-ids.json"
   },
   "counts": {
-    "entries": 699,
+    "entries": 725,
     "byKind": {
-      "screen": 24,
-      "button": 204,
+      "screen": 28,
+      "button": 226,
       "row": 23,
       "tool": 119,
       "bridge": 19,
@@ -30,13 +30,13 @@
     },
     "bySurface": {
       "page": 470,
-      "native": 120,
+      "native": 146,
       "repo": 7,
       "skill": 102
     },
     "broken": 0,
-    "withTest": 311,
-    "withoutTest": 388,
+    "withTest": 332,
+    "withoutTest": 393,
     "duplicateIds": 0,
     "stalePins": 0,
     "skills": 102,
@@ -9362,6 +9362,22 @@
       ]
     },
     {
+      "id": "ui.shell.BrainScreen",
+      "kind": "screen",
+      "surface": "native",
+      "title_ar": "المخ",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/BrainScreen.kt",
+      "line": 24,
+      "function": "شاشة في الشل الأصلي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/BrainMemoryWiringTest.kt"
+      ]
+    },
+    {
       "id": "ui.shell.ChatScreen",
       "kind": "screen",
       "surface": "native",
@@ -9377,6 +9393,38 @@
         "app/src/test/java/com/builder/htmlapp/nativeui/AvatarAssetTest.kt",
         "app/src/test/java/com/builder/htmlapp/nativeui/AvatarJawWiringTest.kt",
         "app/src/test/java/com/builder/htmlapp/nativeui/AvatarLifeTest.kt"
+      ]
+    },
+    {
+      "id": "ui.shell.LibraryScreen",
+      "kind": "screen",
+      "surface": "native",
+      "title_ar": "المكتبة",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/LibraryScreen.kt",
+      "line": 59,
+      "function": "شاشة في الشل الأصلي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/LibraryWiringTest.kt"
+      ]
+    },
+    {
+      "id": "ui.shell.MemoryScreen",
+      "kind": "screen",
+      "surface": "native",
+      "title_ar": "الذاكرة",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/MemoryScreen.kt",
+      "line": 26,
+      "function": "شاشة في الشل الأصلي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/BrainMemoryWiringTest.kt"
       ]
     },
     {
@@ -9412,6 +9460,22 @@
       ]
     },
     {
+      "id": "ui.shell.SkillsScreen",
+      "kind": "screen",
+      "surface": "native",
+      "title_ar": "المهارات",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SkillsScreen.kt",
+      "line": 23,
+      "function": "شاشة في الشل الأصلي",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/SkillsWiringTest.kt"
+      ]
+    },
+    {
       "id": "ui.shell.StatusScreen",
       "kind": "screen",
       "surface": "native",
@@ -9425,6 +9489,114 @@
       "version": 1,
       "test_refs": [
         "app/src/test/java/com/builder/htmlapp/nativeui/NativeChatWiringTest.kt"
+      ]
+    },
+    {
+      "id": "ui.shell.BrainScreen.gguf",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "llama.cpp",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/BrainScreen.kt",
+      "line": 108,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/catalog-download-size.test.mjs",
+        "ai-agent/engine-choice-ui.test.mjs",
+        "ai-agent/nova-engine-probe.test.mjs"
+      ]
+    },
+    {
+      "id": "ui.shell.BrainScreen.litert",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "LiteRT-LM",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/BrainScreen.kt",
+      "line": 116,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/engine-choice-ui.test.mjs",
+        "ai-agent/nova-heavy-model.test.mjs",
+        "app/src/test/java/com/builder/htmlapp/localbrain/BenchGateTest.kt"
+      ]
+    },
+    {
+      "id": "ui.shell.BrainScreen.download",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "نزّل",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/BrainScreen.kt",
+      "line": 148,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/apk-download-native.test.mjs",
+        "ai-agent/apk-gate.test.mjs",
+        "ai-agent/app-and-file.test.mjs"
+      ]
+    },
+    {
+      "id": "ui.shell.BrainScreen.cancel",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "إلغاء",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/BrainScreen.kt",
+      "line": 155,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/app-and-file.test.mjs",
+        "ai-agent/background.test.mjs",
+        "ai-agent/backup.test.mjs"
+      ]
+    },
+    {
+      "id": "ui.shell.BrainScreen.choose",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "اختار",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/BrainScreen.kt",
+      "line": 162,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/nova-identity.test.mjs",
+        "ai-agent/nova-modes.test.mjs",
+        "ai-agent/simple-tools-honesty.test.mjs"
+      ]
+    },
+    {
+      "id": "ui.shell.BrainScreen.delete",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "امسح",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/BrainScreen.kt",
+      "line": 169,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/background.test.mjs",
+        "ai-agent/backup.test.mjs",
+        "ai-agent/brain-all-rows.test.mjs"
       ]
     },
     {
@@ -9490,12 +9662,140 @@
       "test_refs": []
     },
     {
+      "id": "ui.shell.LibraryScreen.more",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "كمّل القراءة",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/LibraryScreen.kt",
+      "line": 254,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/app-launch-gate.test.mjs",
+        "ai-agent/call-camera.test.mjs",
+        "ai-agent/capabilities-honest.test.mjs"
+      ]
+    },
+    {
+      "id": "ui.shell.MemoryScreen.pref",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "تفضيل",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/MemoryScreen.kt",
+      "line": 71,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/app-launch-gate.test.mjs",
+        "ai-agent/backup.test.mjs",
+        "ai-agent/bridge-registration.test.mjs"
+      ]
+    },
+    {
+      "id": "ui.shell.MemoryScreen.task",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "مهمة",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/MemoryScreen.kt",
+      "line": 81,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/answer-shape.test.mjs",
+        "ai-agent/backup.test.mjs",
+        "ai-agent/capabilities-honest.test.mjs"
+      ]
+    },
+    {
+      "id": "ui.shell.MemoryScreen.lesson",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "درس",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/MemoryScreen.kt",
+      "line": 91,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/nova-init.test.mjs",
+        "app/src/test/java/com/builder/htmlapp/engine/FailureLedgerTest.kt",
+        "app/src/test/java/com/builder/htmlapp/engine/LessonLearnerTest.kt"
+      ]
+    },
+    {
+      "id": "ui.shell.MemoryScreen.addbtn",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "أضف",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/MemoryScreen.kt",
+      "line": 111,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "ui.shell.MemoryScreen.clearbtn",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "امسح كل الذاكرة",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/MemoryScreen.kt",
+      "line": 117,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "ui.shell.MemoryScreen.ok",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "أكّد",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/MemoryScreen.kt",
+      "line": 173,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "ui.shell.MemoryScreen.del",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "امسح",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/MemoryScreen.kt",
+      "line": 179,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
       "id": "ui.shell.shell.chatbtn",
       "kind": "button",
       "surface": "native",
       "title_ar": "الشات",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 103,
+      "line": 137,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9509,7 +9809,7 @@
       "surface": "native",
       "title_ar": "الإعدادات",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 109,
+      "line": 143,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9523,7 +9823,7 @@
       "surface": "native",
       "title_ar": "الحالة",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 115,
+      "line": 149,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9537,7 +9837,7 @@
       "surface": "native",
       "title_ar": "الحزم",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 121,
+      "line": 155,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9548,12 +9848,76 @@
       ]
     },
     {
+      "id": "ui.shell.shell.librarybtn",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "المكتبة",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
+      "line": 161,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/LibraryWiringTest.kt"
+      ]
+    },
+    {
+      "id": "ui.shell.shell.brainbtn",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "المخ",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
+      "line": 167,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/BrainMemoryWiringTest.kt"
+      ]
+    },
+    {
+      "id": "ui.shell.shell.memorybtn",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "الذاكرة",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
+      "line": 173,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/BrainMemoryWiringTest.kt"
+      ]
+    },
+    {
+      "id": "ui.shell.shell.skillsbtn",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "المهارات",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
+      "line": 179,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/SkillsWiringTest.kt"
+      ]
+    },
+    {
       "id": "ui.shell.shell.old",
       "kind": "button",
       "surface": "native",
       "title_ar": "الواجهة القديمة",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/NativeShellActivity.kt",
-      "line": 127,
+      "line": 185,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9582,6 +9946,66 @@
       "title_ar": "b",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SettingsScreen.kt",
       "line": 405,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "ui.shell.SkillsScreen.categorychip",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "الكل",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SkillsScreen.kt",
+      "line": 140,
+      "function": "بينادي setOnClickListener · بيتكرر لكل عنصر في القايمة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "ui.shell.SkillsScreen.toggle",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "مقفولة",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SkillsScreen.kt",
+      "line": 173,
+      "function": "بينادي setOnClickListener",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": [
+        "ai-agent/alarm-gate.test.mjs",
+        "ai-agent/background.test.mjs",
+        "ai-agent/nova-cloud-voice.test.mjs"
+      ]
+    },
+    {
+      "id": "ui.shell.SkillsScreen.del",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "امسح",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SkillsScreen.kt",
+      "line": 202,
+      "function": "بينادي setOnClickListener · بيتكرر لكل عنصر في القايمة",
+      "permissions": [],
+      "perms_known": false,
+      "state": "on",
+      "version": 1,
+      "test_refs": []
+    },
+    {
+      "id": "ui.shell.SkillsScreen.add",
+      "kind": "button",
+      "surface": "native",
+      "title_ar": "أضف",
+      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/SkillsScreen.kt",
+      "line": 245,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -10131,6 +10555,7 @@
       "version": 1,
       "test_refs": [
         "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/SkillsFlagsTest.kt",
         "app/src/test/java/com/builder/htmlapp/registry/NovaRegistryTest.kt"
       ]
     },
@@ -10262,7 +10687,10 @@
       "perms_known": false,
       "state": "on",
       "version": 1,
-      "test_refs": []
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/SkillsFlagsTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/SkillsWiringTest.kt"
+      ]
     },
     {
       "id": "skill.day",
@@ -11423,7 +11851,9 @@
       "perms_known": false,
       "state": "on",
       "version": 1,
-      "test_refs": []
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/SkillsFlagsTest.kt"
+      ]
     },
     {
       "id": "skill.n_proscons",

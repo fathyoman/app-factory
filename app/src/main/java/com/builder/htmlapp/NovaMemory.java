@@ -50,6 +50,27 @@ public final class NovaMemory {
     }
 
     /**
+     * The facts themselves, for the native memory screen. Same file and same key as [handle], so
+     * what the screen shows is exactly what the next prompt will read. Empty when the key cannot be
+     * read — callers must ask [available] to tell "memory is off" from "nothing saved yet".
+     */
+    public static synchronized java.util.List<PersonalMemory.Entry> entries(Context ctx) {
+        byte[] key = key(ctx);
+        if (key == null) return java.util.Collections.emptyList();
+        File f = new File(ctx.getFilesDir(), "nova-memory.enc");
+        if (!loaded) {
+            if (!PersonalMemoryStore.INSTANCE.load(MEM, f, key)) return java.util.Collections.emptyList();
+            loaded = true;
+        }
+        return MEM.list();
+    }
+
+    /** true = the encryption key is on this device, so memory can be read and written. */
+    public static synchronized boolean available(Context ctx) {
+        return key(ctx) != null;
+    }
+
+    /**
      * The bounded prompt block for this phone's memory, or "" when memory is unavailable.
      * Reads the same encrypted file every time, so a delete or a clear takes effect on the very
      * next prompt: nothing is cached past the store's own in-memory copy, which those two mutate.
