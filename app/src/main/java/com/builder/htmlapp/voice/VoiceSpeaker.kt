@@ -218,7 +218,7 @@ class VoiceSpeaker(context: Context) {
      * جلسة صوت محرك أندرويد، أو -١ لو المحرك لسه ما قامش أو بيستخدم محرك مخصص.
      * بتتقرا بعد أول نطق، فالجملة اللي بعدها بتاخد الفك المتحرك بالصوت الحقيقي.
      */
-    fun audioSessionId(): Int = try { tts?.audioSessionId ?: -1 } catch (_: Throwable) { -1 }
+    fun audioSessionId(): Int = try { tts?.getAudioSessionId() ?: -1 } catch (_: Throwable) { -1 }
 
     /** الجملة الحالية بالصوت المصري؟ */
     fun egyptianSpeaking(): Boolean = egyptian
