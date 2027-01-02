@@ -30,6 +30,8 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
     }
 
     @Volatile private var running = false
+    /** توحيد بدء المهمة وطلب إيقافها؛ يمنع سباق الضغط على «ابدأ» و«وقّف». */
+    private val lifecycleLock = Any()
 
     /** فا داس «وقّف»: الحلقة بتقراها في أول الخطوة اللي بعدها، مش في نص الخطوة. */
     @Volatile private var stopRequested = false
@@ -43,8 +45,13 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
 
     /** وقف بين خطوتين. بترجّع اللي فا بيشوفه على طول. */
     override fun stop(): String {
-        if (!running) return "مفيش مهمة شغالة دلوقت."
-        stopRequested = true
+        val requested = synchronized(lifecycleLock) {
+            if (!running) false else {
+                stopRequested = true
+                true
+            }
+        }
+        if (!requested) return "مفيش مهمة شغالة دلوقت."
         return "تمام، هوقف قبل الخطوة اللي بعدها. لو أنا في نص خطوة دلوقت هخلّصها الأول، " +
             "والتقرير هيقول «" + ScreenTask.STOPPED_BY_USER + "»."
     }
@@ -74,35 +81,47 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
      * بترجّع اللي فا بيشوفه على طول — مش التقرير.
      */
     fun startWith(goal: String, generate: (String) -> String): String {
-        if (running) return "فيه مهمة شغالة بالفعل — استنى لما تخلص."
-        /* الترتيب مقصود: بنصفّر علم الوقف **قبل** ما نعلن إن المهمة شغالة، عشان «وقّف» اللي
-           بييجي في أول ثانية ما يتصفّرش تحتها. */
-        stopRequested = false
-        running = true
-        val host = AndroidHost(screen())
-        worker.execute {
-            val outcome = try {
-                ScreenTask.run(
-                    goal = goal,
-                    host = host,
-                    plan = { seen, history -> generate(prompt(goal, seen, history)) },
-                    cancelled = { stopRequested }
-                )
-            } catch (t: Throwable) {
-                ScreenTask.Outcome(
-                    goal = goal,
-                    done = false,
-                    stoppedBy = "الحلقة وقعت قبل ما تخلص (" + (t.message ?: t.javaClass.simpleName) + ")",
-                    lines = emptyList(),
-                    modelClaimedDone = false,
-                    elapsedMs = 0L
-                )
+        val accepted = synchronized(lifecycleLock) {
+            if (running) false else {
+                /* تصفير الوقف وإعلان التشغيل عملية واحدة؛ طلب الوقف اللاحق لا يضيع. */
+                stopRequested = false
+                running = true
+                true
             }
-            val text = try { ScreenTask.report(outcome) } catch (t: Throwable) { "خلصت المهمة، والتقرير ماقدرتش أبنيه." }
-            lastReport = text
-            savePref(text)
-            running = false
-            try { onReport?.invoke(text) } catch (t: Throwable) { }
+        }
+        if (!accepted) return "فيه مهمة شغالة بالفعل — استنى لما تخلص."
+        try {
+            val host = AndroidHost(screen())
+            worker.execute {
+                try {
+                    val outcome = try {
+                        ScreenTask.run(
+                            goal = goal,
+                            host = host,
+                            plan = { seen, history -> generate(prompt(goal, seen, history)) },
+                            cancelled = { stopRequested }
+                        )
+                    } catch (t: Throwable) {
+                        ScreenTask.Outcome(
+                            goal = goal,
+                            done = false,
+                            stoppedBy = "الحلقة وقعت قبل ما تخلص (" + (t.message ?: t.javaClass.simpleName) + ")",
+                            lines = emptyList(),
+                            modelClaimedDone = false,
+                            elapsedMs = 0L
+                        )
+                    }
+                    val text = try { ScreenTask.report(outcome) } catch (t: Throwable) { "خلصت المهمة، والتقرير ماقدرتش أبنيه." }
+                    lastReport = text
+                    savePref(text)
+                    try { onReport?.invoke(text) } catch (t: Throwable) { }
+                } finally {
+                    synchronized(lifecycleLock) { running = false }
+                }
+            }
+        } catch (t: Throwable) {
+            synchronized(lifecycleLock) { running = false }
+            return "ماقدرتش أبدأ المهمة: " + (t.message ?: t.javaClass.simpleName)
         }
         return "بدأت المهمة على الشاشة: " + goal + "\nهشتغل لحد " + ScreenTask.MAX_STEPS +
             " خطوة أو " + (ScreenTask.MAX_MS / 1000) + " ثانية، وهوقف لو ظهرت أي شاشة خطر. " +
