@@ -159,7 +159,7 @@ class AvatarAssetTest {
 
     @Test
     fun avatarFallsBackToACompleteLowerResolutionRigWhenATierIsDamaged() {
-        val view = read("app/src/main/java/com/builder/htmlapp/nativeui/MonsterAvatarView.kt")
+        val view = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/nativeui/MonsterAvatarView.kt").readText()
         assertTrue("full tier falls back through HD to small",
             view.contains("TIER_FULL -> listOf(TIER_FULL, TIER_HD, TIER_SMALL)"))
         assertTrue("HD tier falls back to small",
