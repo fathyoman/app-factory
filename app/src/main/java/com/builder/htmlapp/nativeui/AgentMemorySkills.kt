@@ -17,9 +17,9 @@ object AgentMemorySkills {
             }
         },
         tool(RECALL, "استرجع من ذاكرتك الخاصة. الوسيط query اختياري.", emptyMap()) { args ->
-            val rows = factory.recall(agentId, args["query"].orEmpty())
+            val rows = factory.recall(agentId, args["query"].orEmpty(), 10)
             if (rows.isEmpty()) true to "مفيش معلومة محفوظة في ذاكرة الوكيل عن الموضوع ده."
-            else true to rows.joinToString("\n") { it.key + ": " + it.value }
+            else true to rows.joinToString("\n") { it.key + ": " + it.value.take(600) }
         }
     )
 
