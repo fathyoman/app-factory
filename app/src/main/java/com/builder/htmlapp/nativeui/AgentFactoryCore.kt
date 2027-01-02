@@ -32,6 +32,8 @@ class AgentFactoryCore(
         val toolId: String, val status: String, val input: String, val output: String
     )
 
+    data class Memory(val id: Long, val agentId: Long, val key: String, val value: String, val sourceRunId: Long)
+
     sealed class Result<out T> {
         data class Ok<T>(val value: T) : Result<T>()
         data class Error(val code: String, val message: String) : Result<Nothing>()
@@ -79,7 +81,52 @@ class AgentFactoryCore(
         return Result.Ok(agent)
     }
 
+
     fun allowedTools(): List<String> = allowedToolIds.sorted()
+
+    /** Private-to-agent durable memory. Values are short verified summaries, never executable instructions. */
+    @Synchronized
+    fun remember(agentId: Long, key: String, value: String, sourceRunId: Long = 0L): Result<Memory> {
+        if (agent(agentId) == null) return error("agent_not_found", "الوكيل مش موجود.")
+        val k = key.trim()
+        val v = value.trim()
+        if (k.isEmpty() || k.length > 100) return error("bad_memory_key", "عنوان الذاكرة مطلوب وبحد أقصى 100 حرف.")
+        if (v.isEmpty() || v.length > 3000) return error("bad_memory_value", "محتوى الذاكرة مطلوب وبحد أقصى 3000 حرف.")
+        val secret = Regex("(?i)(password|passcode|otp|api[_ -]?key|access[_ -]?token)\\s*[:=]")
+        if (secret.containsMatchIn(v) || v.contains("كلمة السر") || v.contains("رمز التحقق"))
+            return error("secret_refused", "مش هحفظ كلمة سر أو رمز تحقق في ذاكرة الوكيل.")
+        if (sourceRunId > 0L && run(sourceRunId)?.agentId != agentId)
+            return error("run_mismatch", "مصدر الذاكرة مش تابع للوكيل ده.")
+        val existing = store.readAll("agent_memory").firstOrNull {
+            it.text("agent_id") == agentId.toString() && it.text("memory_key") == k
+        }
+        val stamp = now()
+        val id = if (existing == null) {
+            store.insert("agent_memory", mapOf(
+                "agent_id" to agentId, "memory_key" to k, "memory_value" to v,
+                "source_run_id" to sourceRunId, "created_ts" to stamp, "updated_ts" to stamp
+            ))
+        } else {
+            val changed = store.update("agent_memory", existing.id, mapOf(
+                "memory_value" to v, "source_run_id" to sourceRunId, "updated_ts" to stamp
+            ))
+            if (changed == 1) existing.id else -1L
+        }
+        if (id <= 0L) return error("write_failed", "ماقدرتش أحفظ ذاكرة الوكيل.")
+        val row = store.read("agent_memory", id) ?: return error("verify_failed", "تعذر التحقق من الذاكرة.")
+        event(sourceRunId, "info", "agent_memory_saved", "Memory saved for agent " + agentId)
+        return Result.Ok(Memory(row.id, agentId, row.text("memory_key"), row.text("memory_value"), row.number("source_run_id")))
+    }
+
+    fun recall(agentId: Long, query: String = "", limit: Int = 20): List<Memory> {
+        if (agent(agentId) == null) return emptyList()
+        val q = query.trim().lowercase()
+        return store.readAll("agent_memory")
+            .filter { it.text("agent_id") == agentId.toString() }
+            .filter { q.isEmpty() || it.text("memory_key").lowercase().contains(q) || it.text("memory_value").lowercase().contains(q) }
+            .takeLast(limit.coerceIn(1, 100))
+            .map { Memory(it.id, agentId, it.text("memory_key"), it.text("memory_value"), it.number("source_run_id")) }
+    }
 
     fun agent(id: Long): Agent? = if (id <= 0L) null else store.read("agents", id)?.toAgent()
 
