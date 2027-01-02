@@ -114,7 +114,38 @@ class NativeChatWiringTest {
         val chat = read("app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt")
         val calls = Regex("voice\\.speak\\(").findAll(chat).count()
         assertEquals("voice.speak must be called once, inside speakIfEnabled", 1, calls)
-        assertTrue("the one call must sit in the helper", chat.contains("if (NativeUiFlag.speakEnabled(act)) voice.speak(text)"))
+
+        /* اللي بنقيسه السلوك مش شكل السطر: النطق مسموح لو النداء الوحيد جوّه دالة فيها الحماية،
+           وإما محكوم في نفس السطر أو المفتاح بيتفحص قبله بخروج مبكر. الاتنين بيمنعوا النطق
+           والمفتاح مقفول، وده اللي يهم. */
+        val body = helperBody(chat, "speakIfEnabled")
+        assertTrue("speakIfEnabled is missing from ChatScreen", body != null)
+        val b = body!!
+        assertTrue("the only voice.speak call must sit inside speakIfEnabled", b.contains("voice.speak("))
+        val sameLine = b.contains("if (NativeUiFlag.speakEnabled(act)) voice.speak(text)")
+        val earlyReturnAt = b.indexOf("if (!NativeUiFlag.speakEnabled(act)) return")
+        val callAt = b.indexOf("voice.speak(")
+        val earlyReturn = earlyReturnAt >= 0 && callAt > earlyReturnAt
+        assertTrue("النطق لازم يبقى محكوم بـNativeUiFlag.speakEnabled: " + b, sameLine || earlyReturn)
+    }
+
+    /** جسم دالة من المصدر بأقواس متوازنة: من أول `{` بعد اسمها لآخر `}` بتاعها. */
+    private fun helperBody(src: String, name: String): String? {
+        val at = src.indexOf("fun " + name + "(")
+        if (at < 0) return null
+        val open = src.indexOf('{', at)
+        if (open < 0) return null
+        var depth = 0
+        for (i in open until src.length) {
+            when (src[i]) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return src.substring(open + 1, i)
+                }
+            }
+        }
+        return null
     }
 
     /**

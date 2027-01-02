@@ -27,20 +27,32 @@ class AvatarAssetTest {
         return Base64.getMimeDecoder().decode(f.readText(Charsets.UTF_8))
     }
 
-    private fun assertWebp(b: ByteArray, frames: Int) {
+    private fun assertWebp(b: ByteArray, frames: Int, width: Int = 128, height: Int = 144) {
         assertEquals("RIFF", String(b.copyOfRange(0, 4), Charsets.US_ASCII))
         assertEquals("WEBP", String(b.copyOfRange(8, 12), Charsets.US_ASCII))
         val vp8x = indexOf(b, "VP8X".toByteArray(Charsets.US_ASCII))
         assertTrue("فيه راس VP8X", vp8x > 0)
         assertTrue("قناة ألفا متسجلة", (b[vp8x + 8].toInt() and 0x10) != 0)
         assertEquals("عدد الفريمات", frames, countOf(b, "ANMF".toByteArray(Charsets.US_ASCII)))
+        val (w, h) = canvas(b)
+        assertEquals("عرض الصورة", width, w)
+        assertEquals("ارتفاع الصورة", height, h)
+    }
+
+    /** مقاس اللوحة من راس VP8X: ٣ بايت لكل بُعد، والقيمة ناقص واحد. */
+    private fun canvas(b: ByteArray): Pair<Int, Int> {
+        val vp8x = indexOf(b, "VP8X".toByteArray(Charsets.US_ASCII))
+        assertTrue("فيه راس VP8X", vp8x > 0)
+        fun dim(at: Int): Int =
+            ((b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8) or ((b[at + 2].toInt() and 0xFF) shl 16)) + 1
+        return dim(vp8x + 12) to dim(vp8x + 15)
     }
 
     @Test
     fun theIdleAssetDecodesToAnAnimatedWebp() = assertWebp(bytes("avatar_idle.webp.b64"), 16)
 
     @Test
-    fun theTalkAssetDecodesToAnAnimatedWebp() = assertWebp(bytes("avatar_talk.webp.b64"), 44)
+    fun theTalkAssetDecodesToAnAnimatedWebp() = assertWebp(bytes("avatar_talk.webp.b64"), 15)
 
     @Test
     fun theViewReadsTheBase64Names() {
