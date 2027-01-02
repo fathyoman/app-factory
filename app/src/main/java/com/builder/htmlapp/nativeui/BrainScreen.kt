@@ -10,7 +10,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.builder.htmlapp.engine.EngineKind
+import com.builder.htmlapp.localbrain.EngineKind
 
 /**
  * شاشة المخ: الموديلات اللي على الموبايل، واللي ينفع ينزل، والمحرك الشغال.

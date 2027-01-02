@@ -207,7 +207,7 @@ class LibraryScreen(
         lastHeading = null
         column.removeAllViews()
         search.hint = SEARCH_BOOK
-        if (search.text?.toString().isNullOrEmpty()) search.text = ""
+        if (search.text?.toString().isNullOrEmpty()) search.setText("")
         host.setTitle(page.book?.title?.ifBlank { "كتاب" } ?: "كتاب")
         addPassages(page.items)
         addPageFooter()
@@ -372,7 +372,7 @@ class LibraryScreen(
         hitOrd = null
         lastHeading = null
         note.text = ""
-        search.text = ""
+        search.setText("")
         host.setTitle("المكتبة")
         refresh()
         return true

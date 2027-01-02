@@ -249,8 +249,8 @@ class SkillsScreen(
             val (ok, msg) = store.addCustom(name.text?.toString() ?: "", text.text?.toString() ?: "", now())
             message = msg
             if (ok) {
-                name.text = ""
-                text.text = ""
+                name.setText("")
+                text.setText("")
                 enabled = store.enabled()
             }
             paint()

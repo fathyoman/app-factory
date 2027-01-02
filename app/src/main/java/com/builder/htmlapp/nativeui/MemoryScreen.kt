@@ -235,7 +235,7 @@ class MemoryScreen(
         val text = input.text?.toString()?.trim() ?: ""
         if (text.isEmpty()) return
         val out = apply(MemoryText.addCommand(kind, text))
-        if (out) input.text = ""
+        if (out) input.setText("")
     }
 
     private fun clearAll() {
