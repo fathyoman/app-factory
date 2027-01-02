@@ -105,6 +105,7 @@ class MonsterAvatarView(context: Context) : View(context) {
     private val layers = HashMap<String, Bitmap>()
     private var tier = TIER_SMALL
     private var askedTier: String? = null
+    @Volatile private var released = false
 
     private var state = AvatarState.State.IDLE
     private var running = false
@@ -219,7 +220,10 @@ class MonsterAvatarView(context: Context) : View(context) {
     }
 
     fun release() {
+        if (released) return
+        released = true
         stop()
+        layers.values.forEach { try { it.recycle() } catch (_: Throwable) { } }
         layers.clear()
         try { decoder.shutdownNow() } catch (_: Throwable) { }
     }
@@ -252,24 +256,53 @@ class MonsterAvatarView(context: Context) : View(context) {
         else -> TIER_SMALL
     }
 
-    /** بتقرا نسخة واحدة بس: اللي تناسب عرض الـView، وبتتبدل لو المقاس اتغير. */
+    /**
+     * يحمل أعلى جودة متاحة كاملة. لو ملف واحد في النسخة المطلوبة ناقص أو تالف، ينزل تلقائيًا
+     * للنسخة الأقل بدل ما يعرض وحش ناقص (رأس من غير عين أو فك مثلًا).
+     */
     private fun loadTier() {
+        if (released) return
         val want = tierFor(width)
         if (askedTier == want && layers.isNotEmpty()) return
         askedTier = want
-        decoder.execute {
-            val loaded = HashMap<String, Bitmap>()
-            for (name in LAYERS) {
-                val b = try { decodeBitmap(assetName(name, want)) } catch (_: Throwable) { null }
-                if (b != null) loaded[name] = b
+        val candidates = when (want) {
+            TIER_FULL -> listOf(TIER_FULL, TIER_HD, TIER_SMALL)
+            TIER_HD -> listOf(TIER_HD, TIER_SMALL)
+            else -> listOf(TIER_SMALL)
+        }
+        try {
+            decoder.execute {
+                var loaded: HashMap<String, Bitmap>? = null
+                var loadedTier = want
+                for (candidate in candidates) {
+                    if (released) break
+                    val attempt = HashMap<String, Bitmap>()
+                    for (name in LAYERS) {
+                        val bitmap = try { decodeBitmap(assetName(name, candidate)) } catch (_: Throwable) { null }
+                        if (bitmap != null) attempt[name] = bitmap
+                    }
+                    if (LAYERS.all { attempt.containsKey(it) }) {
+                        loaded = attempt
+                        loadedTier = candidate
+                        break
+                    }
+                    attempt.values.forEach { try { it.recycle() } catch (_: Throwable) { } }
+                }
+                post {
+                    val ready = loaded
+                    if (released || askedTier != want || ready == null) {
+                        ready?.values?.forEach { try { it.recycle() } catch (_: Throwable) { } }
+                        return@post
+                    }
+                    layers.values.forEach { try { it.recycle() } catch (_: Throwable) { } }
+                    layers.clear()
+                    layers.putAll(ready)
+                    tier = loadedTier
+                    invalidate()
+                }
             }
-            post {
-                if (askedTier != want) return@post
-                layers.clear()
-                layers.putAll(loaded)
-                tier = want
-                invalidate()
-            }
+        } catch (_: Throwable) {
+            // ممكن الـView يكون اتعمله release بالفعل؛ ممنوع فشل التحميل يوقع الشات.
         }
     }
 
