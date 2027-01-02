@@ -33,6 +33,8 @@ class ModelDownloadService : Service() {
         const val ACTION_CANCEL = "nova.model.CANCEL"
         private const val CHANNEL = "nova-model-dl"
         private const val EXTRA_USER_TAP = "userTap"
+        /* التير اللي المستخدم داس عليه في صف الموديل. غيابه = الخطة هي اللي تختار. */
+        private const val EXTRA_TIER = "tier"
         private const val NOTIF_ID = 4711
 
         @Volatile
@@ -45,9 +47,10 @@ class ModelDownloadService : Service() {
          * [userTap] يعني الدوسة جاية من زرار المستخدم (الصفحة). أي مسار تاني — رجوع الشبكة،
          * إعادة تشغيل الخدمة، بدء تلقائي — بيبقى false، ومش بيقدر يأكد تأكيد الرام.
          */
-        internal fun start(ctx: Context, userTap: Boolean = false) {
+        internal fun start(ctx: Context, userTap: Boolean = false, tier: String? = null) {
             val i = Intent(ctx, ModelDownloadService::class.java)
             i.putExtra(EXTRA_USER_TAP, userTap)
+            if (!tier.isNullOrBlank()) i.putExtra(EXTRA_TIER, tier)
             try {
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             } catch (t: Throwable) {
@@ -88,6 +91,8 @@ class ModelDownloadService : Service() {
     private var worker: Thread? = null
     /** آخر نداء جه من زرار المستخدم ولا من مسار تلقائي. */
     @Volatile private var lastCallWasUserTap = false
+    /** التير المطلوب من زرار المستخدم، أو null يعني «الخطة». */
+    @Volatile private var requestedTier: String? = null
     @Volatile private var cancelRequested = false
     private var netCallback: ConnectivityManager.NetworkCallback? = null
     private var lastPercent = -1
@@ -104,6 +109,7 @@ class ModelDownloadService : Service() {
             return START_NOT_STICKY
         }
         lastCallWasUserTap = intent?.getBooleanExtra(EXTRA_USER_TAP, false) == true
+        intent?.getStringExtra(EXTRA_TIER)?.let { requestedTier = it }
         if (!running) {
             running = true
             goForeground(0, "بنجهّز التنزيل")
@@ -224,11 +230,25 @@ class ModelDownloadService : Service() {
      * are two threads: the check for a live worker and the reservation of a new one happen inside one
      * lock, so two calls cannot open two downloads onto the same `.part`.
      */
+    /**
+     * التير اللي هيتنزّل: اللي المستخدم داس عليه في الصف لو فيه، وإلا خطة الرام.
+     * [DownloadTier] هي القاعدة نفسها، والفرق بس إن هنا بنحوّل الاسم لبين.
+     */
+    private fun targetPin(): GgufPin? = try {
+        val planned = GgufBrain.pinForJob(this)
+        val tier = DownloadTier.pick(requestedTier, planned.tier, { BrainPins.byTier(it) != null })
+        if (tier == planned.tier) planned else BrainPins.byTier(tier) ?: planned
+    } catch (t: Throwable) {
+        recordWarning(this, failureMessage("تحديد الموديل المطلوب", t))
+        null
+    }
+
     @Synchronized
     private fun maybeStart() {
         if (worker?.isAlive == true) return
         val install = try {
-            GgufBrainInstall(this, GgufBrain.pinForJob(this))
+            val pin = targetPin() ?: GgufBrain.pinForJob(this)
+            GgufBrainInstall(this, pin)
         } catch (t: Throwable) {
             val why = failureMessage("قراءة إعدادات الموديل", t)
             recordWarning(this, why)
@@ -268,9 +288,7 @@ class ModelDownloadService : Service() {
         dataNotice = BrainModelInstall.meteredNotice(this, expected)
         /* بوابة الرام هنا، في الخدمة: الصفحة كانت بتقول «مش هينفع على الجهاز» والتنزيل بيمشي.
            الحكم من نفس مصدر الصفحة (BrainPins.ramVerdict) عشان ما يختلفوش. */
-        val ramPin = try { GgufBrain.pinForJob(this) } catch (t: Throwable) {
-            recordWarning(this, failureMessage("تحديد الموديل المطلوب", t)); null
-        }
+        val ramPin = targetPin()
         val ramFree = try { AndroidProbes.availRamBytes(this) } catch (t: Throwable) {
             recordWarning(this, failureMessage("قياس الرام المتاحة", t)); 0L
         }
