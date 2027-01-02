@@ -58,6 +58,12 @@ class NativeVoice(private val ctx: Context) {
 
     fun isRecording(): Boolean = try { AsrBridge.isRecording() } catch (_: Throwable) { false }
 
+    /**
+     * جلسة الصوت اللي بيتنطق عليها دلوقت، أو -١ لو مش متاحة (المحرك المصري مش بيعلن جلسته).
+     * الوحش بيستخدمها عشان يحرك الفك بالصوت الحقيقي؛ من غيرها بيكمل بلوب الـWebP.
+     */
+    fun audioSessionId(): Int = try { speaker?.audioSessionId() ?: -1 } catch (_: Throwable) { -1 }
+
     /** الرد بيتنطق بمحرك أندرويد؛ لو المحرك ما قامش، الشات بيكمّل من غير صوت. */
     fun speak(text: String, onDone: () -> Unit = {}) {
         if (text.isBlank()) {

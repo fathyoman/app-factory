@@ -209,6 +209,12 @@ class VoiceSpeaker(context: Context) {
         cb?.let { main.post(it) }
     }
 
+    /**
+     * جلسة صوت محرك أندرويد، أو -١ لو المحرك لسه ما قامش أو بيستخدم محرك مخصص.
+     * بتتقرا بعد أول نطق، فالجملة اللي بعدها بتاخد الفك المتحرك بالصوت الحقيقي.
+     */
+    fun audioSessionId(): Int = try { tts?.audioSessionId ?: -1 } catch (_: Throwable) { -1 }
+
     fun stop() {
         arz("stopService", app)
         try { tts?.stop() } catch (t: Throwable) { }

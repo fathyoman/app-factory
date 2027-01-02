@@ -464,7 +464,11 @@ class ChatScreen(
     }
 
     override fun onListening(on: Boolean) {
-        act.runOnUiThread { micBtn.text = if (on) "⏹" else "🎤" }
+        act.runOnUiThread {
+            micBtn.text = if (on) "⏹" else "🎤"
+            /* الوحش بيسمع طول ما المايك شغال. */
+            if (on) avatarCtl?.listeningStarted() else avatarCtl?.listeningStopped()
+        }
     }
 
     /**
@@ -909,6 +913,8 @@ class ChatScreen(
            لو النطق مرفوض، onDone بييجي على طول فالوحش بيرجع idle. */
         val ctl = avatarCtl
         ctl?.speechStarted()
+        /* لو محرك النطق بيعلن جلسة صوته، الفك بيتحرك بالصوت الحقيقي بدل اللوب. لو لأ، بيرجع للوب. */
+        try { ctl?.attachAudioSession(voice.audioSessionId()) } catch (_: Throwable) { }
         voice.speak(text) {
             try { ctl?.speechDone() } catch (_: Throwable) {}
         }
@@ -917,6 +923,8 @@ class ChatScreen(
     private fun setBusy(on: Boolean) {
         sendBtn.text = if (on) "وقّف" else "ابعت"
         input.isEnabled = !on
+        /* الوحش بيفكر طول ما الشات مستني رد. */
+        if (on) avatarCtl?.thinkingStarted() else avatarCtl?.thinkingStopped()
         /* الكارت بيتحدّث بعد كل دور: لو أداة حطّت طلب، بيظهر فورًا. */
         if (!on) refreshCard()
     }

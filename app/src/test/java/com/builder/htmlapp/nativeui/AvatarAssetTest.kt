@@ -7,8 +7,11 @@ import java.io.File
 import java.util.Base64
 
 /**
- * الأصول نص base64 (المستودع بياخد نص بس). التست ده بيثبّت إن فك الترميز بيرجّع صورة WebP متحركة
- * حقيقية: الهيدر `RIFF....WEBP`، والألفا متسجلة، وعدد الفريمات زي اللي في الحزمة.
+ * الأصول نص base64 (المستودع بياخد نص بس). التست ده بيثبّت إن فك الترميز بيرجّع صور WebP حقيقية:
+ * الهيدر `RIFF....WEBP`، والألفا متسجلة، والمقاس ١٢٨×١٤٤، وعدد الفريمات زي اللي في الحزمة.
+ *
+ * الحالات الأربعة: idle (بيرمش)، listening، thinking، talking. وطبقات الريج اللي الفك بيتحرك بيها
+ * بالصوت الحقيقي (webp بلا فريمات، مقاس ١٩٢×٢٨٨).
  */
 class AvatarAssetTest {
 
@@ -27,13 +30,13 @@ class AvatarAssetTest {
         return Base64.getMimeDecoder().decode(f.readText(Charsets.UTF_8))
     }
 
-    private fun assertWebp(b: ByteArray, frames: Int, width: Int = 128, height: Int = 144) {
+    private fun assertWebp(b: ByteArray, width: Int, height: Int, frames: Int? = null) {
         assertEquals("RIFF", String(b.copyOfRange(0, 4), Charsets.US_ASCII))
         assertEquals("WEBP", String(b.copyOfRange(8, 12), Charsets.US_ASCII))
         val vp8x = indexOf(b, "VP8X".toByteArray(Charsets.US_ASCII))
         assertTrue("فيه راس VP8X", vp8x > 0)
         assertTrue("قناة ألفا متسجلة", (b[vp8x + 8].toInt() and 0x10) != 0)
-        assertEquals("عدد الفريمات", frames, countOf(b, "ANMF".toByteArray(Charsets.US_ASCII)))
+        if (frames != null) assertEquals("عدد الفريمات", frames, countOf(b, "ANMF".toByteArray(Charsets.US_ASCII)))
         val (w, h) = canvas(b)
         assertEquals("عرض الصورة", width, w)
         assertEquals("ارتفاع الصورة", height, h)
@@ -49,18 +52,34 @@ class AvatarAssetTest {
     }
 
     @Test
-    fun theIdleAssetDecodesToAnAnimatedWebp() = assertWebp(bytes("avatar_idle.webp.b64"), 16)
+    fun theIdleAssetBlinksAndBreathes() = assertWebp(bytes("avatar_idle.webp.b64"), 128, 144, 16)
 
     @Test
-    fun theTalkAssetDecodesToAnAnimatedWebp() = assertWebp(bytes("avatar_talk.webp.b64"), 15)
+    fun theTalkAssetLoopsTheMouth() = assertWebp(bytes("avatar_talk.webp.b64"), 128, 144, 16)
+
+    @Test
+    fun theListeningAssetExists() = assertWebp(bytes("avatar_listen.webp.b64"), 128, 144, 12)
+
+    @Test
+    fun theThinkingAssetExists() = assertWebp(bytes("avatar_think.webp.b64"), 128, 144, 12)
+
+    @Test
+    fun theRigLayersAreTransparentStills() {
+        for (name in listOf("avatar_rig_base.webp.b64", "avatar_rig_jaw.webp.b64", "avatar_rig_cavity.webp.b64")) {
+            assertWebp(bytes(name), 192, 288)
+        }
+    }
 
     @Test
     fun theViewReadsTheBase64Names() {
         val view = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/nativeui/MonsterAvatarView.kt").readText()
-        assertTrue(view.contains("\"avatar/avatar_idle.webp.b64\""))
-        assertTrue(view.contains("\"avatar/avatar_talk.webp.b64\""))
+        for (name in listOf("avatar_idle", "avatar_talk", "avatar_listen", "avatar_think")) {
+            assertTrue("الحالة $name", view.contains("\"avatar/$name.webp.b64\""))
+        }
+        assertTrue("طبقات الريج", view.contains("\"avatar/avatar_rig_base.webp.b64\""))
         assertTrue("بيفك base64", view.contains("android.util.Base64.decode("))
         assertTrue("والمصدر من ByteBuffer", view.contains("ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))"))
+        assertTrue("الفك بينزل بمقدار الصوت", view.contains("DROP_RATIO * base.height * jawLevel"))
     }
 
     private fun indexOf(hay: ByteArray, needle: ByteArray): Int {
@@ -76,7 +95,9 @@ class AvatarAssetTest {
         var n = 0
         var i = 0
         while (i <= hay.size - needle.size) {
-            if (indexOf(hay.copyOfRange(i, hay.size), needle) == 0) { n++; i += needle.size } else i++
+            var ok = true
+            for (j in needle.indices) if (hay[i + j] != needle[j]) { ok = false; break }
+            if (ok) { n++; i += needle.size } else i++
         }
         return n
     }

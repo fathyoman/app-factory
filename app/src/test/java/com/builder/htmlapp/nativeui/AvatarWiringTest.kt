@@ -30,6 +30,9 @@ class AvatarWiringTest {
         assertTrue("وبيقف في الخلفية", chat.contains("avatarCtl?.background()"))
         assertTrue("وبيرجع لما الشاشة تبان", chat.contains("avatarCtl?.foreground()"))
         assertTrue("وبيتنضف مع الشاشة", chat.contains("avatarCtl?.release()"))
+        assertTrue("وبيسمع مع المايك", chat.contains("avatarCtl?.listeningStarted()"))
+        assertTrue("وبيفكر وهو مستني الرد", chat.contains("avatarCtl?.thinkingStarted()"))
+        assertTrue("وبيحرك الفك بالصوت الحقيقي لما الجلسة متاحة", chat.contains("ctl?.attachAudioSession("))
     }
 
     @Test
@@ -42,6 +45,7 @@ class AvatarWiringTest {
         assertTrue("الشريط بيتضاف قبل شريط الكتابة", stripAt in 0 until barAt)
         val view = read(dir + "MonsterAvatarView.kt")
         assertTrue("خلفية شفافة", view.contains("setBackgroundColor(0x00000000)"))
+        assertTrue("الفك بيتحرك بالصوت", view.contains("var jawLevel: Float"))
     }
 
     @Test
