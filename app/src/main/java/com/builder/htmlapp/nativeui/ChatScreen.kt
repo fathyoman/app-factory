@@ -76,6 +76,9 @@ class ChatScreen(
 
     override fun resume() {
         try { refreshCard() } catch (_: Throwable) {}
+        /* اسم المحرك في الهيدر بيتقرا مع كل رجوع: كان بيتكتب مرة واحدة وقت البناء، فلو المحرك
+           اتغيّر من الإعدادات الشات كان لسه بيقول المحرك القديم. */
+        try { refreshStatus() } catch (_: Throwable) {}
         voice.attach(this)
     }
 

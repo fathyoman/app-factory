@@ -153,7 +153,7 @@ class NativeShellActivity : Activity() {
         val shared = if (Intent.ACTION_SEND == intent.action) intent.getStringExtra(Intent.EXTRA_TEXT) else null
         if (!talk && shared.isNullOrBlank()) return
         val s = chat ?: ChatScreen(this, host).also { chat = it }
-        show(s, chatBtn)
+        show(s)
         s.applyIncoming(shared, talk)
     }
 
@@ -203,29 +203,31 @@ class NativeShellActivity : Activity() {
 
     private fun showChat() {
         val s = chat ?: ChatScreen(this, host).also { chat = it }
-        show(s, chatBtn)
+        show(s)
     }
 
     private fun showSettings() {
         val s = settings ?: SettingsScreen(this, host).also { settings = it }
-        show(s, settingsBtn)
+        show(s)
     }
 
     private fun showStatus() {
         val s = status ?: StatusScreen(this, host).also { status = it }
-        show(s, statusBtn)
+        show(s)
     }
 
     private fun showPacks() {
         val s = packs ?: PacksScreen(this).also { packs = it }
-        show(s, packsBtn)
+        show(s)
     }
 
-    private fun show(next: Screen, active: Button) {
-        if (current === next) {
-            active.isEnabled = false
-            return
-        }
+    /**
+     * التحويل بين الشاشات. مفيش زر بيتقفل خالص: قبل كده الدوسة التانية على نفس التاب كانت بتعمل
+     * `active.isEnabled = false` وتخرج، والفرع التاني مكانش بيرجّع `packsBtn` — فزر «الحزم» كان
+     * بيفضل مقفول بعد أول دوسة. دلوقتي كل زر بيتظبط من مكان واحد حسب الشاشة المعروضة.
+     */
+    private fun show(next: Screen) {
+        if (current === next) return
         current?.pause()
         content.removeAllViews()
         current = next
@@ -234,6 +236,7 @@ class NativeShellActivity : Activity() {
         chatBtn.isEnabled = next !== chat
         settingsBtn.isEnabled = next !== settings
         statusBtn.isEnabled = next !== status
+        packsBtn.isEnabled = next !== packs
         if (resumed) next.resume()
     }
 
