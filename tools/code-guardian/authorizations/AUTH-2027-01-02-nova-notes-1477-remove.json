@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2027-01-02-nova-notes-1477-remove",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": { "ai-agent/index.html": "dddc6b92e28d10bd53e98b5e72ad7b677ccc544556d4780852258f05d2c1eab5" },
+  "reason": "شيل بند NOVA_NOTES[1477] بس. النسخة دي عمرها ما اتنشرت (البناء طلع ١٤٧٨)، والمدخل كان بيكتب في الجدول تاريخ مش حقيقي. مفيش أي تغيير تاني في الصفحة. طول الملف 2161180 بايت وsha256 dddc6b92e28d10bd53e98b5e72ad7b677ccc544556d4780852258f05d2c1eab5.",
+  "approval_channel": "main (بيان الوكيل)",
+  "approval_author": "Fa (+201061435100) — عبر main",
+  "approval_message_ts": "2027-01-02T15:05:58+02:00",
+  "owner_authorization": "main في ٢ يناير ٣:٠٥ م: «Yes, remove the NOVA_NOTES[1477] entry — an entry for a version that never shipped is exactly what the ratchet test was meant to prevent».",
+  "verification_note": "بصمة الملف (dddc6b92e28d10bd53e98b5e72ad7b677ccc544556d4780852258f05d2c1eab5) وطوله (2161180 بايت) محسوبين من الملف على الفرع.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "reviewed_by": "الوكيل (main)",
+  "reviewed_at": "2027-01-02T15:00:00+02:00",
+  "approved_at": "2027-01-02T15:00:00+02:00",
+  "expires_at": "2027-02-02T15:00:00+02:00",
+  "guard": false
+}

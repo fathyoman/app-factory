@@ -199,5 +199,19 @@ check(/مش مسجلة/.test(unknown) && !/يجرّبها كده/.test(unknown),
   }
 }
 
+
+/* والاتجاه التاني: مدخل في NOVA_NOTES لنسخة مش في قايمة المنشور بيكسر كمان.
+ * ١٤٧٧ اتكتب في الجدول لنسخة عمرها ما اتنشرت (البناء طلع ١٤٧٨)، والجدول كان بيقول تاريخ مش حقيقي. */
+{
+  const baseline = JSON.parse(readFileSync(join(here, 'nova-notes-versions.json'), 'utf8')).versions.map(Number);
+  const table = sliceVar('NOVA_NOTES');
+  const sandbox = { };
+  vm.createContext(sandbox);
+  vm.runInContext('var NOVA_NOTES=' + table.replace(/^var NOVA_NOTES=/, ''), sandbox);
+  const notes = sandbox.NOVA_NOTES || {};
+  const extra = Object.keys(notes).map(Number).filter((v) => !baseline.includes(v));
+  check(extra.length === 0, 'مفيش مدخل بنود لنسخة لسه ماتنشرتش: ' + (extra.length ? extra.join(', ') : 'تمام'));
+}
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');
