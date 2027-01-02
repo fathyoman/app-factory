@@ -126,13 +126,11 @@ class SkillsHandoff(private val act: Activity) {
         fun reset() {
             last = HandoffWait.Verdict.PENDING
         }
-    }
 
-    private companion object {
         /** نفس المسار اللي التطبيق بيفتحه: أصول التطبيق، مش ملف على الجهاز. */
-        const val PAGE = "file:///android_asset/www/index.html"
-        const val TIMEOUT_MS = 20000L
+        private const val PAGE = "file:///android_asset/www/index.html"
+        private const val TIMEOUT_MS = 20000L
         /** مهلة قصيرة بعد الرد عشان الجافاسكريبت تخلص سطرها قبل ما الـWebView يتقفل. */
-        const val GRACE_MS = 400L
+        private const val GRACE_MS = 400L
     }
 }

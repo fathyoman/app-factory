@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.builder.htmlapp.R
 import com.builder.htmlapp.engine.Persona
 import com.builder.htmlapp.engine.SelfImage
 import com.builder.htmlapp.engine.chat.AnswerSource
