@@ -40,7 +40,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
                         append("\\nماكملتش تلقائيًا حفاظًا على سلامة التنفيذ؛ ابدأها من جديد لو لسه محتاجها.")
                     }
                     lastReport = report
-                    prefs.edit().putString(KEY_LAST, report).remove(KEY_ACTIVE_GOAL).commit()
+                    prefs.edit().putString(KEY_LAST, report).remove(KEY_ACTIVE_GOAL).remove(KEY_ACTIVE_PROGRESS).commit()
                 }
             }
         }
