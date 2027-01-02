@@ -70,7 +70,9 @@ sandbox.NV_VC_OFFSET = 1100;
 sandbox.DG = { add: () => { } };
 
 const ctx = vm.createContext(sandbox);
-vm.runInContext(['fmtVer', 'netWhy', 'nvUpMsg', 'nvUpFind', 'nvUpCheck0'].map(extract).join('\n'), ctx, { filename: 'updater.js' });
+// nvInstalledVc is the page's one answer to "which version am I on" (system first, shell stamp as
+// the fallback); the check asks it, so the fixture has to load it too.
+vm.runInContext(['fmtVer', 'netWhy', 'nvUpMsg', 'nvUpFind', 'nvInstalledVc', 'nvUpCheck0'].map(extract).join('\n'), ctx, { filename: 'updater.js' });
 
 let threw = null;
 try {

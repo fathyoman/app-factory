@@ -56,7 +56,7 @@ async function scenario(installed, releases) {
   sandbox.NV_VC_OFFSET = 1100;
   sandbox.DG = { add: () => { } };
   const ctx = vm.createContext(sandbox);
-  vm.runInContext(['fmtVer', 'netWhy', 'nvUpMsg', 'nvUpFind', 'nvUpCheck0'].map(extract).join('\n'), ctx, { filename: 'updater.js' });
+  vm.runInContext(['fmtVer', 'netWhy', 'nvUpMsg', 'nvUpFind', 'nvInstalledVc', 'nvUpCheck0'].map(extract).join('\n'), ctx, { filename: 'updater.js' });
   let threw = null;
   try {
     await sandbox.nvUpCheck0();

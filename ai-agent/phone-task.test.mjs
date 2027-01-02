@@ -168,19 +168,31 @@ const tests = {
     let asked = 0;
     globalThis.Android = { appVersion() { asked++; return 1189; } };
     window.__nvVC = 0;
+    /* النسخة بقت من دالة واحدة (nvInstalledVc): النظام الأول والختم بديل. السنيبت بقى
+       بلوك البداية + الدالة، والتأكيدات زي ما هي. */
     const L1 = 'if(!window.__nvVC){window.__nvVC=Number((location.search.match(/[?&]vc=(\\\\d+)/)||[])[1])||0;}';
-    const L2 = 'if(!window.__nvVC){try{if(window.Android&&Android.appVersion){window.__nvVC=Android.appVersion()||0;}}catch(e){}}';
-    const i1 = PAGE.indexOf(L1), i2 = PAGE.indexOf(L2);
+    const i1 = PAGE.indexOf(L1), i2 = PAGE.indexOf('function nvInstalledVc');
     if (i1 < 0 || i2 < 0) return fail('the version fallback is not in the page');
-    const SNIP = PAGE.slice(i1, i2 + L2.length);
+    const i3 = PAGE.indexOf('return Number(window.__nvVC)||0;', i2);
+    if (i3 < 0) return fail('the version fallback has no stamp tail');
+    const SNIP = PAGE.slice(i1, PAGE.indexOf('}', i3) + 1);
     (0, eval)(SNIP);
     if (asked !== 1) return fail('appVersion not asked: ' + asked);
     if (window.__nvVC !== 1189) return fail('version not taken from the APK: ' + window.__nvVC);
+    if (nvInstalledVc() !== 1189) return fail('installed version not taken from the APK: ' + nvInstalledVc());
+    /* القاعدة اتغيّرت بقرار فتحي (٢ يناير): رقم أندرويد هو اللي بيحكم، والختم بتاع اللينك بديل
+       لما مفيش جسر. قبل كده كان اللينك بيسبق الجسر، وده اللي كان بيخلي الصفحة تقول «إنت على
+       أحدث نسخة» وهي مش على آخر نسخة. فالتأكيد هنا بقى: الجسر بيكسب لو موجود، والختم بيكسب لو
+       الجسر مش موجود. */
     window.__nvVC = 0;
     location.search = '?vc=1175';
     (0, eval)(SNIP);
-    if (window.__nvVC !== 1175) return fail('the link version must win: ' + window.__nvVC);
-    pass('with no version in the link the APK answers; the link still wins');`,
+    if (window.__nvVC !== 1189) return fail('the APK version must win over the link stamp: ' + window.__nvVC);
+    globalThis.Android = null;
+    window.__nvVC = 0;
+    (0, eval)(SNIP);
+    if (window.__nvVC !== 1175) return fail('with no bridge the link stamp answers: ' + window.__nvVC);
+    pass('the APK answers when there is a bridge; the link stamp answers only without one');`,
 };
 
 let bad = 0;

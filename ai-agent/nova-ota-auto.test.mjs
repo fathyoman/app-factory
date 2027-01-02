@@ -60,7 +60,7 @@ function fnSource(name) {
 }
 /* nvOtaDownload بينده nvVc() — الدالة لازم تكون في نفس السياق، وإلا الاختبار بيقع على
    ReferenceError بدل ما يقيس السلوك. بنستخرجهم من الصفحة نفسها، مش بنعملهم نسخة هنا. */
-const dlSrc = fnSource('nvVcStamp') + '\n' + fnSource('nvVc') + '\n' + fnSource('nvOtaBaseOk') + '\n' + fnSource('nvStampOk') + '\n' + fnSource('nvOtaDownload');
+const dlSrc = fnSource('nvVcStamp') + '\n' + fnSource('nvInstalledVc') + '\n' + fnSource('nvVc') + '\n' + fnSource('nvOtaBaseOk') + '\n' + fnSource('nvStampOk') + '\n' + fnSource('nvOtaDownload');
 
 /* The marker sits at the very end of the bundle, after </html>, exactly as the build writes it. */
 /* الختم اللي الشِل بيقارن بيه: الحزمة الحقيقية بتيجي مختومة بأحدث من التطبيق. */
