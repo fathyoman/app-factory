@@ -1,7 +1,7 @@
 package com.builder.htmlapp.nativeui
 
 /**
- * شكل مخزن بيانات الواجهة الأصلية: ١٨ جدول، بأعمدة محددة بالاسم.
+ * شكل مخزن بيانات الواجهة الأصلية: ٢٤ جدول، بأعمدة محددة بالاسم.
  *
  * القاعدة: مفيش اسم جدول ولا اسم عمود بيوصل SQL من غير ما يعدي من هنا. أي حاجة مش في الجدول ده
  * بترجع فشل قبل ما تلمس القرص — عشان غلطة في اسم عمود تبان كفشل واضح، مش كصف ناقص.
@@ -63,7 +63,8 @@ object NovaStoreSchema {
 
     /** الأعمدة الرقمية: بتتخزن NUMERIC عشان الترتيب والمقارنة يبقوا صح في SQL. */
     val numericColumns: Set<String> = setOf(
-        "ts", "created_ts", "done_ts", "due_ts", "project_id", "person_id", "count", "minutes", "value", "score", "done", "priority", "iv"
+        "ts", "created_ts", "done_ts", "due_ts", "project_id", "person_id", "count", "minutes", "value", "score", "done", "priority", "iv",
+        "agent_id", "run_id", "seq", "attempt", "max_steps", "parent_run_id", "version"
     )
 
     fun table(name: String): StoreTable? = tables.firstOrNull { it.name == name }
