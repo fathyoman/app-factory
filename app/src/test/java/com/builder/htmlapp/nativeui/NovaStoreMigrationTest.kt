@@ -11,7 +11,7 @@ import java.sql.PreparedStatement
 import java.sql.Statement
 
 /**
- * ترقية المخزن من ٢ لـ٣ (الناس والمناسبات) على SQLite حقيقي، من قاعدة قديمة فيها بيانات.
+ * ترقية المخزن من ٢ لـ٥ (الناس والمناسبات ومصنع الوكلاء وذاكرتهم) على SQLite حقيقي، من قاعدة قديمة فيها بيانات.
  *
  * السبب: الترقية اللي بتعدي على قاعدة فاضية مابتقولش حاجة. اللي بيفشل على التليفون هو قاعدة
  * فيها صفوف، والعمود اللي بيتضاف لجدول موجود، والترتيب بين الـALTER والـCREATE.
@@ -89,7 +89,7 @@ class NovaStoreMigrationTest {
         sql.insert("skills", mapOf("name" to "تلخيص", "text" to "لخص", "status" to "pending"))
         sql.insert("tasks", mapOf("title" to "مهمة", "done" to 0L))
 
-        assertEquals(3, NovaStoreSchema.VERSION)
+        assertEquals(5, NovaStoreSchema.VERSION)
         assertEquals(emptyList<String>(), core.upgrades(2))
         upgradeLikeTheApp(2)
 
@@ -99,6 +99,9 @@ class NovaStoreMigrationTest {
         assertEquals("pending", core.readAll("skills").first().text("status"))
         assertEquals("جدول الناس مش موجود", 0, core.count("people"))
         assertEquals("جدول المناسبات مش موجود", 0, core.count("occasions"))
+        assertEquals("جدول الوكلاء مش موجود", 0, core.count("agents"))
+        assertEquals("جدول التشغيلات مش موجود", 0, core.count("agent_runs"))
+        assertEquals("جدول ذاكرة الوكلاء مش موجود", 0, core.count("agent_memory"))
     }
 
     @Test
