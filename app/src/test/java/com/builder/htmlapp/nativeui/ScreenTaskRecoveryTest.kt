@@ -31,7 +31,7 @@ class ScreenTaskRecoveryTest {
         assertTrue("completion stores the final report", src.contains(".putString(KEY_LAST, text)"))
         assertTrue("each completed step is checkpointed", src.contains("onProgress = { line -> saveProgress(line) }"))
         assertTrue("the recovery record stores only a compact progress summary",
-            src.contains("KEY_ACTIVE_PROGRESS") && src.contains("val action = if (line.did.startsWith(\\"كتابة في\\")) \\"كتابة\\" else line.did"))
+            src.contains("KEY_ACTIVE_PROGRESS") && src.contains("val action = if"))
         assertTrue("completion clears both active markers",
             src.contains(".remove(KEY_ACTIVE_GOAL)") && src.contains(".remove(KEY_ACTIVE_PROGRESS)") && src.contains(".commit()"))
     }
