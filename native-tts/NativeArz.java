@@ -513,6 +513,16 @@ public final class NativeArz {
     private static volatile long jawAt = 0L;
 
     /**
+     * بريق المقطع ٠..١ لنفس البلوك: بيقول شكل الفم مش فتحته.
+     *
+     * نسبة طاقة الفرق الأول (الترددات العالية) لطاقة الإشارة نفسها. الأصوات الرقيقة زي «إيه»
+     * طاقتها العالية أعلى، والمدوّرة زي «أو» أغلبه طاقة واطية. الحساب على نفس البلوكات اللي
+     * المستوى بيتحسب منها، فمفيش أي قراءة صوت إضافية.
+     */
+    private static volatile float jawBright = 0.45f;
+    private static volatile long brightAt = 0L;
+
+    /**
      * مستوى فتح الفك ٠..١ من الـPCM اللي بيتنطق فعلًا.
      *
      * الحساب بيتم على البلوك اللي راس التشغيل واقف عليه (getPlaybackHeadPosition)، مش على اللي
@@ -523,6 +533,12 @@ public final class NativeArz {
     public static float jawLevel() {
         if (System.currentTimeMillis() - jawAt > 250L) { return 0f; }
         return jawLevel;
+    }
+
+    /** بريق المقطع ٠..١ (شكل الفم) لنفس البلوك. ٠٫٤٥ = حيادي. */
+    public static float mouthBright() {
+        if (System.currentTimeMillis() - brightAt > 250L) { return 0.45f; }
+        return jawBright;
     }
 
     /** مستوى كل بلوك ٢٠ مللي ثانية (بايت ٠..٢٥٥) — يتقرا مع راس التشغيل. */
@@ -543,6 +559,35 @@ public final class NativeArz {
         return out;
     }
 
+    /**
+     * بريق كل بلوك (بايت ٠..٢٥٥) من نفس الـPCM: نسبة طاقة الفرق الأول لطاقة الإشارة.
+     * مفيش FFT، والحساب خطّي على البلوك، فمفيش كلفة محسوسة في مسار التشغيل.
+     */
+    private static byte[] brightness(short[] pcm, int rate) {
+        int block = Math.max(1, rate / 50);
+        int n = (pcm.length + block - 1) / block;
+        byte[] out = new byte[Math.max(n, 1)];
+        for (int b = 0; b < n; b++) {
+            int from = b * block;
+            int to = Math.min(pcm.length, from + block);
+            double sig = 0.0;
+            double dif = 0.0;
+            for (int i = from; i < to; i++) {
+                double v = pcm[i];
+                sig += v * v;
+                if (i > from) { double d = v - pcm[i - 1]; dif += d * d; }
+            }
+            int len = Math.max(1, to - from);
+            double sr = Math.sqrt(sig / len);
+            double dr = Math.sqrt(dif / len);
+            /* نسبة عالية/كل: الصمت بيتحسب حيادي، والكلام بيتوزّع ٠..١ حواليه. */
+            double hf = sr < 1.0 ? 0.45 : Math.min(1.0, dr / (sr * 1.9));
+            double shaped = 0.10 + hf * 0.85;
+            out[b] = (byte) Math.round(Math.max(0.0, Math.min(1.0, shaped)) * 255.0);
+        }
+        return out;
+    }
+
     /** ذروة متحركة: بتتابع أعلى مستوى في آخر ثانية تقريبًا، فالحساسية بتتظبط على صوت الجملة. */
     private static volatile float jawPeak = 0.30f;
 
@@ -553,7 +598,7 @@ public final class NativeArz {
      * الهادي بيبان (٠.١ بيطلع ٠.٢٣) والعالي مايفتحش الفك لآخره بقفزة (١.٠ بيطلع ٠.٩٣). يعني
      * المستوى بيتحرك مع الكلام مش مع ارتفاع الصوت.
      */
-    private static void publishJaw(byte[] lv, int block, long playedFrames) {
+    private static void publishJaw(byte[] lv, byte[] br, int block, long playedFrames) {
         if (lv == null || lv.length == 0) { return; }
         int idx = (int) Math.min(lv.length - 1, Math.max(0, playedFrames / Math.max(1, block)));
         float raw = (lv[idx] & 0xFF) / 255f;
@@ -564,6 +609,12 @@ public final class NativeArz {
         /* إفلات هادي: الفم يقفل مع السكتة من غير رفة. */
         jawLevel = shaped > jawLevel ? shaped : (jawLevel * 0.55f + shaped * 0.45f);
         jawAt = System.currentTimeMillis();
+        if (br != null && br.length > 0) {
+            float rawBright = (br[Math.min(br.length - 1, idx)] & 0xFF) / 255f;
+            /* تنعيم خفيف: البريق بيتحرك أهدى من الفتحة، فالشكل ما بيرفش مع كل حرف. */
+            jawBright = jawBright * 0.6f + rawBright * 0.4f;
+            brightAt = jawAt;
+        }
     }
 
     private void play(short[] pcm, int rate, long token) throws Exception {
@@ -595,6 +646,7 @@ public final class NativeArz {
         track = at;
         final int jawBlock = Math.max(1, rate / 50);
         final byte[] jawLevels = levels(pcm, rate);
+        final byte[] jawBrightness = brightness(pcm, rate);
         try {
             at.play();
             int off = 0;
@@ -613,7 +665,7 @@ public final class NativeArz {
                 zeroWrites = 0;
                 off += w;
                 /* اللي بيتشغّل دلوقت مش اللي اتكتب: بنقرا راس التشغيل. */
-                try { publishJaw(jawLevels, jawBlock, at.getPlaybackHeadPosition() & 0xFFFFFFFFL); }
+                try { publishJaw(jawLevels, jawBrightness, jawBlock, at.getPlaybackHeadPosition() & 0xFFFFFFFFL); }
                 catch (Throwable ignored) { }
             }
             if (speakGate.isCurrent(token) && off != bytes.length) {
@@ -625,7 +677,7 @@ public final class NativeArz {
                     new PlaybackDrain.Head() {
                         public long playedFrames() {
                             long pos = drain.getPlaybackHeadPosition() & 0xFFFFFFFFL;
-                            try { publishJaw(jawLevels, jawBlock, pos); } catch (Throwable ignored) { }
+                            try { publishJaw(jawLevels, jawBrightness, jawBlock, pos); } catch (Throwable ignored) { }
                             return pos;
                         }
                     },
