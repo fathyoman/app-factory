@@ -63,6 +63,7 @@ class AgentFactoryCore(
         if (n.isEmpty() || n.length > MAX_NAME) return error("bad_name", "اسم الوكيل لازم يكون من 1 إلى 60 حرف.")
         if (r.isEmpty() || r.length > MAX_ROLE) return error("bad_role", "تخصص الوكيل مطلوب وبحد أقصى 500 حرف.")
         if (g.isEmpty() || g.length > MAX_GOAL) return error("bad_goal", "هدف الوكيل مطلوب وبحد أقصى 2000 حرف.")
+        if (tools.isEmpty()) return error("no_tools", "اختار أداة آمنة واحدة على الأقل للوكيل.")
         if (tools.size > 80 || tools.any { !ID.matches(it) }) return error("bad_tools", "قائمة الأدوات فيها معرّف غير صالح.")
         val unknown = tools.distinct().filterNot { it in allowedToolIds }
         if (unknown.isNotEmpty()) return error("tool_not_allowed", "أدوات غير مسموحة: " + unknown.joinToString(", "))
