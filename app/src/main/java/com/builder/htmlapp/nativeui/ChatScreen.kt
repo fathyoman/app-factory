@@ -1132,6 +1132,14 @@ class ChatScreen(
                         }
                     }
                     is NativeBrain.Answer.Failed -> {
+                        if (ChatExtras.engineFailed(answer.kind)) {
+                            /* المحرك مش قادر: بنكمّل على نفس ترتيب الشات بدل ما نقف هنا.
+                               الحلقة بتسيب الجلسة مفتوحة، والمسار اللي بعدها هو اللي بيقفلها. */
+                            tv.text = ChatExtras.engineFellBack()
+                            tv.setTextColor(MUTED)
+                            startTurn(said)
+                            return@runOnUiThread
+                        }
                         val said2 = explain(answer.kind, answer.reason)
                         tv.text = said2
                         tv.setTextColor(BAD)
