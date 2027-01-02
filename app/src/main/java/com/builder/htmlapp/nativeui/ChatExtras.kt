@@ -58,6 +58,25 @@ object ChatExtras {
     fun attached(name: String, chars: Int, study: Boolean): String =
         "اترفق: " + name + " — " + chars + " حرف." + (if (study) " هيتحفظ كمرجع مذاكرة." else "")
 
+    /* ---------- الكاميرا ---------- */
+
+    fun cameraButton(busy: Boolean): String = if (busy) "بقرا الصورة…" else "كاميرا"
+
+    fun cameraDenied(): String = "الكاميرا محتاجة إذنها. من غير إذن مش هقدر أصوّر."
+
+    fun cameraFailed(): String = "مش قادر أفتح الكاميرا."
+
+    fun cameraCancelled(): String = "مفيش صورة."
+
+    /** الصورة اتقريت: بنقول كام سطر وبنرفق النص. */
+    fun cameraRead(lines: Int, ms: Long): String = "قريت الصورة: " + lines + " سطر في " + ms + " مللي."
+
+    /** القارئ مش جاهز: السبب من اللي رفض، مش تخمين. */
+    fun cameraNoOcr(why: String): String =
+        "الصورة اتاخدت، بس قارئ الصور مش جاهز على الجهاز" + (if (why.isBlank()) "." else ": " + why) + ". مفيش نص اترفق."
+
+    fun cameraEmpty(): String = "الصورة اتاخدت، ومفيش فيها نص أقدر أقراه."
+
     fun studyNote(on: Boolean): String =
         if (on) "وضع المذاكرة شغال: الملف اللي هترفقه هيفضل مرجع، وأي سؤال هيتقرا منه."
         else "وضع المذاكرة وقف."

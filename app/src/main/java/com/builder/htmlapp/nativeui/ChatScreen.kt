@@ -72,6 +72,7 @@ class ChatScreen(
     private lateinit var seeBtn: Button
     private lateinit var attachBtn: Button
     private lateinit var studyBtn: Button
+    private lateinit var camBtn: Button
     private lateinit var micBtn: Button
     private lateinit var statusLine: TextView
     private lateinit var cardBar: LinearLayout
@@ -154,11 +155,18 @@ class ChatScreen(
     }
 
     override fun onPermissionResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean {
-        if (requestCode != MIC_PERMISSION) return false
         val granted = grantResults.isNotEmpty() &&
             grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (granted) voice.start() else toast("من غير إذن المايك مفيش كلام.")
-        return true
+        if (requestCode == MIC_PERMISSION) {
+            if (granted) voice.start() else toast("من غير إذن المايك مفيش كلام.")
+            return true
+        }
+        /* الكاميرا ليها إذنها لوحدها: لو اترفض بنقول، ولو اتقبل بنفتحها على طول. */
+        if (requestCode == REQ_CAM_PERM) {
+            if (granted) startCamera() else addBubble(ChatExtras.cameraDenied(), mine = false, failed = true)
+            return true
+        }
+        return false
     }
 
     /**
@@ -308,6 +316,12 @@ class ChatScreen(
         studyBtn.textSize = 11f
         studyBtn.setOnClickListener { toggleStudy() }
         extras.addView(studyBtn)
+
+        camBtn = Button(act)
+        camBtn.text = "كاميرا"
+        camBtn.textSize = 11f
+        camBtn.setOnClickListener { onCamera() }
+        extras.addView(camBtn)
         root.addView(extras, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val bar = LinearLayout(act)
@@ -596,6 +610,15 @@ class ChatScreen(
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?): Boolean {
+        if (requestCode == REQ_CAMERA) {
+            val file = camFile
+            if (resultCode != android.app.Activity.RESULT_OK || file == null || !file.exists()) {
+                addBubble(ChatExtras.cameraCancelled(), mine = false, failed = false)
+                return true
+            }
+            readPhoto(file)
+            return true
+        }
         if (requestCode != REQ_ATTACH) return false
         val uri = data?.data
         if (resultCode != android.app.Activity.RESULT_OK || uri == null) return true
@@ -641,6 +664,101 @@ class ChatScreen(
         studyMode = !studyMode
         refreshExtras()
         addBubble(ChatExtras.studyNote(studyMode), mine = false, failed = false)
+    }
+
+    /* ---------- الكاميرا ---------- */
+
+    private var camFile: java.io.File? = null
+    private var cameraBusy: Boolean = false
+
+    private fun onCamera() {
+        val granted = try {
+            act.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+            false
+        }
+        if (!granted) {
+            try {
+                act.requestPermissions(arrayOf(android.Manifest.permission.CAMERA), REQ_CAM_PERM)
+            } catch (_: Throwable) {
+                addBubble(ChatExtras.cameraDenied(), mine = false, failed = true)
+            }
+            return
+        }
+        startCamera()
+    }
+
+    /** الكاميرا بتكتب في ملف بتاعنا (FileProvider)، فالصورة بترجع لنا مش لمكتبة الصور. */
+    private fun startCamera() {
+        val file = try {
+            val dir = java.io.File(act.cacheDir, "diag").apply { mkdirs() }
+            java.io.File(dir, "nova-cam-" + System.currentTimeMillis() + ".jpg")
+        } catch (_: Throwable) {
+            addBubble(ChatExtras.cameraFailed(), mine = false, failed = true)
+            return
+        }
+        camFile = file
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(act, act.packageName + ".diag", file)
+            val i = android.content.Intent(android.media.MediaStore.ACTION_IMAGE_CAPTURE)
+            i.putExtra(android.media.MediaStore.EXTRA_OUTPUT, uri)
+            i.addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            act.startActivityForResult(i, REQ_CAMERA)
+        } catch (_: Throwable) {
+            addBubble(ChatExtras.cameraFailed(), mine = false, failed = true)
+        }
+    }
+
+    /** قراية الصورة على خيط تاني: القارئ تقيل، والشاشة مش هتستنى. */
+    private fun readPhoto(file: java.io.File) {
+        cameraBusy = true
+        refreshExtras()
+        Thread {
+            var text = ""
+            var lines = 0
+            var ms = 0L
+            var why = ""
+            try {
+                val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(file.absolutePath, opts)
+                val scale = if (opts.outWidth > PHOTO_MAX) opts.outWidth / PHOTO_MAX else 1
+                val real = android.graphics.BitmapFactory.Options().apply { inSampleSize = if (scale > 1) scale else 1 }
+                val bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath, real)
+                if (bmp == null) {
+                    why = "الصورة مش مقروءة"
+                } else {
+                    val ocr = com.builder.htmlapp.ocr.NanoOcr(act.applicationContext)
+                    if (!ocr.ready()) {
+                        why = ocr.why()
+                    } else {
+                        val r = ocr.read(bmp)
+                        if (r == null) {
+                            why = "القارئ رجّع فاضي"
+                        } else {
+                            text = r.text
+                            lines = r.lines
+                            ms = r.ms
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                why = t.javaClass.simpleName
+            }
+            val outText = text
+            act.runOnUiThread {
+                cameraBusy = false
+                when {
+                    outText.isNotBlank() -> {
+                        attachedName = "صورة"
+                        attachedText = if (outText.length > ATTACH_MAX) outText.substring(0, ATTACH_MAX) else outText
+                        addBubble(ChatExtras.cameraRead(lines, ms), mine = false, failed = false)
+                    }
+                    why.isNotBlank() -> addBubble(ChatExtras.cameraNoOcr(why), mine = false, failed = true)
+                    else -> addBubble(ChatExtras.cameraEmpty(), mine = false, failed = true)
+                }
+                refreshExtras()
+            }
+        }.start()
     }
 
     /* ---------- الزراير الزيادة ---------- */
@@ -695,6 +813,7 @@ class ChatScreen(
         val see = try { com.builder.htmlapp.see.SeeWithMeService.isOn(act) } catch (_: Throwable) { false }
         seeBtn.text = ChatExtras.seeButton(see)
         attachBtn.text = ChatExtras.attachButton(attachedText.isNotBlank())
+        camBtn.text = ChatExtras.cameraButton(cameraBusy)
         studyBtn.text = ChatExtras.studyButton(studyMode)
     }
 
@@ -1201,6 +1320,10 @@ class ChatScreen(
         const val ATTACH_MAX = 20000
         /** ٨ ثواني: قد الـWebView المخفي ما يحمّل الصفحة وينادي النسخ، وبعدها الحالة بتتقري. */
         const val HANDOFF_GRACE_MS = 8000L
+        const val REQ_CAMERA = 4202
+        const val REQ_CAM_PERM = 72
+        /** أقصى عرض للصورة قبل القراية: أكبر من كده مش بيزوّد دقة، بيزوّد وقت ورام. */
+        const val PHOTO_MAX = 1600
         val CARD = 0xFF1E1F20.toInt()
         val MINE = 0xFF2A2B2D.toInt()
         val TXT = 0xFFE3E3E3.toInt()
