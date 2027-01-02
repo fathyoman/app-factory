@@ -181,8 +181,9 @@ class SettingsScreen(
             render()
         })
         list.addView(action("محادثة جديدة", false) {
-            host.newChat()
-            note("المحادثة القديمة اتمسحت.")
+            /* النص من نتيجة المسح مش من النية: كان بيقول «اتمسحت» حتى لما المسح يتأجّل أو يقع. */
+            val cleared = host.newChat()
+            note(if (cleared) "المحادثة القديمة اتمسحت." else "المحادثة مامسحتش — بص على الشات، فيه الرد اللي بيقول إيه اللي حصل.")
         })
         /* المفتاح اللي بيخلي الشل هو اللي بيفتح من أيقونة نوفا العادية. مقفول افتراضيًا. */
         val asDefault = try { NativeUiFlag.chatEnabled(act) } catch (_: Throwable) { false }
