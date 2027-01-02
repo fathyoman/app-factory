@@ -1,7 +1,7 @@
 package com.builder.htmlapp.nativeui
 
 /**
- * شكل مخزن بيانات الواجهة الأصلية: ٢٤ جدول، بأعمدة محددة بالاسم.
+ * شكل مخزن بيانات الواجهة الأصلية: ٢٥ جدول، بأعمدة محددة بالاسم.
  *
  * القاعدة: مفيش اسم جدول ولا اسم عمود بيوصل SQL من غير ما يعدي من هنا. أي حاجة مش في الجدول ده
  * بترجع فشل قبل ما تلمس القرص — عشان غلطة في اسم عمود تبان كفشل واضح، مش كصف ناقص.
@@ -13,10 +13,10 @@ object NovaStoreSchema {
     const val DB_NAME = "nova_store.db"
 
     /**
-     * 4 = جداول مصنع الوكلاء وسجل التشغيل. الرقم بيتغيّر مع كل شكل جديد، والترقية بتتعمل في
+     * 5 = جداول مصنع الوكلاء وسجل التشغيل وذاكرة كل وكيل. الرقم بيتغيّر مع كل شكل جديد، والترقية بتتعمل في
      * [NovaStoreCore.upgrades] + [NovaStoreCore.ensureSchema] — مفيش صف بيتمسح في أي ترقية.
      */
-    const val VERSION = 4
+    const val VERSION = 5
 
     /** عمود الصف في كل جدول. الجداول كلها بنفس الشكل عشان البوابة تبقى واحدة. */
     const val ID = "id"
@@ -48,7 +48,8 @@ object NovaStoreSchema {
         StoreTable("agents", listOf(ID, "name", "role", "goal", "tools", "status", "created_ts", "updated_ts", "version")),
         StoreTable("agent_runs", listOf(ID, "agent_id", "request_key", "goal", "status", "created_ts", "started_ts", "finished_ts", "heartbeat_ts", "attempt", "max_steps", "result", "error", "parent_run_id")),
         StoreTable("agent_steps", listOf(ID, "run_id", "seq", "kind", "tool_id", "status", "input_summary", "output_summary", "created_ts")),
-        StoreTable("agent_events", listOf(ID, "run_id", "ts", "level", "code", "message"))
+        StoreTable("agent_events", listOf(ID, "run_id", "ts", "level", "code", "message")),
+        StoreTable("agent_memory", listOf(ID, "agent_id", "memory_key", "memory_value", "source_run_id", "created_ts", "updated_ts"))
     )
 
     /**
@@ -64,7 +65,7 @@ object NovaStoreSchema {
     /** الأعمدة الرقمية: بتتخزن NUMERIC عشان الترتيب والمقارنة يبقوا صح في SQL. */
     val numericColumns: Set<String> = setOf(
         "ts", "created_ts", "done_ts", "due_ts", "project_id", "person_id", "count", "minutes", "value", "score", "done", "priority", "iv",
-        "agent_id", "run_id", "seq", "attempt", "max_steps", "parent_run_id", "version"
+        "agent_id", "run_id", "seq", "attempt", "max_steps", "parent_run_id", "version", "source_run_id"
     )
 
     fun table(name: String): StoreTable? = tables.firstOrNull { it.name == name }
