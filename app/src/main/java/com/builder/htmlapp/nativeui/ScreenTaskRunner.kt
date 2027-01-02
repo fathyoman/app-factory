@@ -17,12 +17,28 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
 
     private const val PREFS = "nova_screen_task"
     private const val KEY_LAST = "last_report"
+    private const val KEY_ACTIVE_GOAL = "active_goal"
 
     /** السياق بيدخل من الشات مرة واحدة عند الفتح. */
     @Volatile private var app: Context? = null
 
     fun attach(ctx: Context) {
         app = ctx.applicationContext
+        /* لو العملية السابقة اتقفلت أثناء مهمة، ما نكمّلاش على شاشة مجهولة بعد إعادة التشغيل.
+           بنسجل انقطاعًا صريحًا بدل ما نسيب تقريرًا قديمًا يوحي إن المهمة الجديدة خلصت. */
+        synchronized(lifecycleLock) {
+            if (!running) {
+                val prefs = app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                val interruptedGoal = prefs?.getString(KEY_ACTIVE_GOAL, null)
+                if (!interruptedGoal.isNullOrBlank()) {
+                    val report = "مهمة: " + interruptedGoal +
+                        "\\nانقطعت: التطبيق اتقفل أو النظام أوقفه قبل ما المهمة تكمّل. " +
+                        "ماكملتش تلقائيًا حفاظًا على سلامة التنفيذ؛ ابدأها من جديد لو لسه محتاجها."
+                    lastReport = report
+                    prefs.edit().putString(KEY_LAST, report).remove(KEY_ACTIVE_GOAL).commit()
+                }
+            }
+        }
     }
 
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
@@ -76,6 +92,22 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
         }
     }
 
+    /** علامة متزامنة قبل تشغيل العامل؛ تُستخدم لاكتشاف الانقطاع بعد قتل العملية. */
+    private fun saveActiveGoal(goal: String): Boolean = try {
+        val ctx = app ?: return false
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_ACTIVE_GOAL, goal).commit()
+    } catch (t: Throwable) {
+        false
+    }
+
+    private fun clearActiveGoal() {
+        try {
+            val ctx = app ?: return
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ACTIVE_GOAL).apply()
+        } catch (t: Throwable) { }
+    }
+
     /**
      * بتبدأ المهمة في الخلفية. [generate] هو نفس مولّد الموديل اللي الشات بيستخدمه.
      * بترجّع اللي فا بيشوفه على طول — مش التقرير.
@@ -90,6 +122,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
             }
         }
         if (!accepted) return "فيه مهمة شغالة بالفعل — استنى لما تخلص."
+        val recoveryMarkerSaved = saveActiveGoal(goal)
         try {
             val host = AndroidHost(screen())
             worker.execute {
@@ -114,6 +147,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
                     val text = try { ScreenTask.report(outcome) } catch (t: Throwable) { "خلصت المهمة، والتقرير ماقدرتش أبنيه." }
                     lastReport = text
                     savePref(text)
+                    clearActiveGoal()
                     try { onReport?.invoke(text) } catch (t: Throwable) { }
                 } finally {
                     synchronized(lifecycleLock) { running = false }
@@ -125,7 +159,8 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
         }
         return "بدأت المهمة على الشاشة: " + goal + "\nهشتغل لحد " + ScreenTask.MAX_STEPS +
             " خطوة أو " + (ScreenTask.MAX_MS / 1000) + " ثانية، وهوقف لو ظهرت أي شاشة خطر. " +
-            "التقرير هيجيلك هنا لما أخلص."
+            "التقرير هيجيلك هنا لما أخلص." +
+            if (recoveryMarkerSaved) "" else "\\nتنبيه: تعذر حفظ علامة استرداد المهمة؛ التقرير سيظل يُحفظ عند اكتمالها."
     }
 
     /** برومبت الخطوة الواحدة: صيغة مغلقة، مفيش كلام حر. */
