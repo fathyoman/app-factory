@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2027-01-02-nova-notes-1476-fix",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": { "ai-agent/index.html": "dddc6b92e28d10bd53e98b5e72ad7b677ccc544556d4780852258f05d2c1eab5" },
+  "reason": "رجوع بنود NOVA_NOTES[1475] الثمانية ومدخل NOVA_NOTES[1476] الصحيح (خمسة بنود بوصف اللي فا حاسس بيه) في أول الجدول. باتش ٠٦ كان شال المدخلين من غير ما حد ياخد باله، والـAPK بتاع ١٤٧٦ طلع بقائمة ١٤٧٥. مفيش أي تغيير تاني في الصفحة. طول الملف 2161180 بايت وsha256 dddc6b92e28d10bd53e98b5e72ad7b677ccc544556d4780852258f05d2c1eab5.",
+  "approval_channel": "main (بيان الوكيل)",
+  "approval_author": "Fa (+201061435100) — عبر main",
+  "approval_message_ts": "2027-01-02T12:54:21+02:00",
+  "owner_authorization": "main في ٢ يناير ١٢:٥٤: «Restore the NOVA_NOTES blocks that 06 deleted... Then put the correct 1476 entry in, worded as the five things he can feel» — إصلاح البنود مسؤوليتي أنا مش وكيل الكوتلن.",
+  "verification_note": "بصمة الملف (dddc6b92e28d10bd53e98b5e72ad7b677ccc544556d4780852258f05d2c1eab5) وطوله (2161180 بايت) محسوبين من الملف على الفرع.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "reviewed_by": "الوكيل (main)",
+  "reviewed_at": "2027-01-02T12:50:00+02:00",
+  "approved_at": "2027-01-02T12:50:00+02:00",
+  "expires_at": "2027-02-02T12:50:00+02:00",
+  "guard": false
+}

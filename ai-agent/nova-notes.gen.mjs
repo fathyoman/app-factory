@@ -40,17 +40,28 @@ const out = arg('out', join(here, 'nova-notes.js'));
  */
 function parse(raw) {
   const items = [];
+  const other = new Map();
   for (const block of raw.split('\u0001')) {
     const body = String(block || '');
     if (!body.trim()) { continue; }
     const notes = [...body.matchAll(/^\s*Note:\s*(.+)$/gim)].map((m) => m[1].trim()).filter(Boolean);
     if (!notes.length) { continue; }
     const tries = [...body.matchAll(/^\s*Try:\s*(.+)$/gim)].map((m) => m[1].trim()).filter(Boolean);
+    /* كوميت بيكتب بنود نسخة قديمة (backfill) لازم يقول كده: Notes-for: 1475.
+     * من غير العلامة دي بنود النسخة القديمة بتتكتب على النسخة الجديدة، وده اللي حصل في ١٤٧٦. */
+    const forMatch = [...body.matchAll(/^\s*Notes-for:\s*(\d+)\s*$/gim)].map((m) => Number(m[1])).filter(Boolean);
+    const target = forMatch.length ? forMatch[0] : 0;
     notes.forEach((t, i) => {
-      items.push({ t, try: tries[i] || tries[0] || 'لسه مفيش خطوة تجربة مكتوبة للبند ده — قول كده بصراحة لو اتسألت' });
+      const item = { t, try: tries[i] || tries[0] || 'لسه مفيش خطوة تجربة مكتوبة للبند ده — قول كده بصراحة لو اتسألت' };
+      if (target) {
+        if (!other.has(target)) { other.set(target, []); }
+        other.get(target).push(item);
+      } else {
+        items.push(item);
+      }
     });
   }
-  return items;
+  return { items, other };
 }
 
 function log() {
@@ -59,7 +70,9 @@ function log() {
   return execFileSync('git', ['log', '--pretty=format:%s%n%b%x01', range], { cwd: join(here, '..'), encoding: 'utf8' });
 }
 
-const items = parse(log());
+const parsed = parse(log());
+const items = parsed.items;
+const other = parsed.other;
 // المراجع (٣٠ ديسمبر): المولّد مابيرميش استثناء لما مفيش بنود — بيكتب NOVA_NOTES_AUTO={} وبيخرج
 // بـ0. فشيل `|| true` من الـworkflow بيوقف البناء لو المولّد كراش بس؛ لو رجع بقايمة فاضية (وده
 // بالظبط «نسخة بلا إيه جديد») البناء بيفضل أخضر والـAPK بيطلع من غير بنود. القاعدة: مفيش بنود =
@@ -69,6 +82,13 @@ const items = parse(log());
 // وده ضرر أكبر من بنود ناقصة، لأن البناء نفسه هو اللي بيتقفل. بقى: مفيش بنود = بند افتراضي
 // صريح بيقول الحقيقة (مفيش بنود مكتوبة للنسخة دي)، والبناء بيكمّل. مش بنخترع تغيير مش موجود.
 if (!items.length) {
+  /* لو كل سطور Note: في المدى بتاعة نسخة قديمة (Notes-for)، النسخة دي هتطلع ببنود مش بتاعتها.
+   * ده مش «مفيش بنود» — ده غلط، والبناء لازم يقف. */
+  if (other.size) {
+    const versions = [...other.keys()].sort().join(', ');
+    console.error('nova-notes: كل البنود في المدى معلّمة لنسخة قديمة (' + versions + ') — النسخة ' + vc + ' هتورّث بنود مش بتاعتها، والبناء بيقف');
+    process.exit(1);
+  }
   console.warn('nova-notes: مفيش بنود للنسخة ' + vc + ' — بند افتراضي والبناء بيكمّل');
   items.push({
     t: 'تحديثات داخلية في النسخة ' + vc + ' — مفيش بنود مكتوبة للنسخة دي',
@@ -76,8 +96,11 @@ if (!items.length) {
   });
 }
 const table = {};
+for (const [v, list] of [...other.entries()].sort((a, b) => a[0] - b[0])) {
+  if (v > 0 && list.length) { table[v] = list; }
+}
 if (vc > 0 && items.length) { table[vc] = items; }
 const body = '/* Generated at build time by ai-agent/nova-notes.gen.mjs — do not edit by hand. */\n'
   + 'window.NOVA_NOTES_AUTO=' + JSON.stringify(table, null, 1) + ';\n';
 writeFileSync(out, body);
-console.log('nova-notes.js: version ' + vc + ', ' + items.length + ' items');
+console.log('nova-notes.js: version ' + vc + ', ' + items.length + ' items' + (other.size ? ', plus ' + other.size + ' older version(s)' : ''));

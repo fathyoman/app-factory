@@ -179,5 +179,25 @@ const unknown = vm.runInContext('notesBlock()', box2);
 check(/مش مسجلة/.test(unknown) && !/يجرّبها كده/.test(unknown),
   'نسخة مش مسجلة → بيقول إنه مش متأكد ومبيخترعش بنود');
 
+
+/* البنود بتكبر بس: أي نسخة اتكتبت في الجدول لازم تفضل موجودة بعد أي باتش.
+ * الباتش اللي شال ١٤٧٥ و١٤٧٦ عدّى من غير ما حد ياخد باله، والتست ده هو اللي يمسكه. */
+{
+  const baselinePath = join(here, 'nova-notes-versions.json');
+  const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')).versions;
+  const table = sliceVar('NOVA_NOTES');
+  const sandbox = { };
+  vm.createContext(sandbox);
+  vm.runInContext('var NOVA_NOTES=' + table.replace(/^var NOVA_NOTES=/, ''), sandbox);
+  const notes = sandbox.NOVA_NOTES || {};
+  for (const v of baseline) {
+    const items = notes[v];
+    check(Array.isArray(items) && items.length > 0, 'النسخة ' + v + ' لسه في جدول البنود (البنود بتكبر بس)');
+    if (Array.isArray(items)) {
+      check(items.every((it) => it && it.t && it.try), 'وكل بند في ' + v + ' لسه معاه عنوان وإزاي يجرّبه');
+    }
+  }
+}
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('ALL OK');
