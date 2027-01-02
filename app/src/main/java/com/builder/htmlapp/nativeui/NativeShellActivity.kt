@@ -29,7 +29,8 @@ class NativeShellActivity : Activity() {
         fun openChat()
         fun openSettings()
         fun openStatus()
-        fun newChat()
+        /** true = الكلام المحفوظ اتمسح فعلًا. الشاشة اللي بتنادي بتقول الحقيقة دي، مش وعد. */
+        fun newChat(): Boolean
         fun leaveToWeb()
     }
 
@@ -64,9 +65,9 @@ class NativeShellActivity : Activity() {
         override fun openChat() = showChat()
         override fun openSettings() = showSettings()
         override fun openStatus() = showStatus()
-        override fun newChat() {
+        override fun newChat(): Boolean {
             val s = chat ?: ChatScreen(this@NativeShellActivity, this).also { chat = it }
-            s.reset()
+            return s.reset()
         }
         override fun leaveToWeb() {
             /* للصفحة القديمة صراحةً: المفتاح مايتغيّرش، والصفحة بتفتح بغض النظر عنه. */

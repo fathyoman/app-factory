@@ -123,16 +123,35 @@ class ChatScreen(
         if (talk) onMic()
     }
 
-    /** محادثة جديدة: الذاكرة المحفوظة بتتمسح، والشاشة بترجع فاضية. */
-    fun reset() {
+    /**
+     * محادثة جديدة: الذاكرة المحفوظة بتتمسح، والشاشة بترجع فاضية.
+     *
+     * بترجّع true بس لما المسح حصل فعلًا. قبل كده كانت بترجّع ولا حاجة وبتقول «اتمسحت» حتى لو
+     * الذاكرة مش متاحة أو المسح وقع — وإعدادات الشات كانت بتقول «المحادثة القديمة اتمسحت» وهي
+     * لسه في المخزن، فالكلام المحفوظ كان بيرجع مع أول فتح للتطبيق.
+     */
+    fun reset(): Boolean {
         if (!session.canReset()) {
             addBubble("استنى الرد اللي شغال يخلص، وبعدها امسح.", mine = false, failed = true)
-            return
+            return false
         }
-        try { store?.clear(CONV) } catch (_: Throwable) {}
+        val store1 = store
+        var cleared = false
+        if (store1 != null) {
+            cleared = try { store1.clear(CONV); true } catch (_: Throwable) { false }
+        }
         session.seed(emptyList())
         list.removeAllViews()
-        addBubble("محادثة جديدة.", mine = false)
+        if (cleared) {
+            addBubble("محادثة جديدة. الكلام المحفوظ اتمسح.", mine = false)
+        } else {
+            addBubble(
+                "محادثة جديدة. الشاشة اتمسحت، بس الذاكرة المحفوظة مش متاحة فمافيش حاجة اتأكد إنها اتمسحت.",
+                mine = false,
+                failed = true
+            )
+        }
+        return cleared
     }
 
     /* ---------- الشكل ---------- */
