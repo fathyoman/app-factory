@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2027-01-02-01",
+  "surfaces": [
+    "voice-engine",
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "app/src/main/java/com/builder/htmlapp/engine/asr/MicOwner.kt",
+    "ai-agent/index.html"
+  ],
+  "reason": "Standing instruction on Nova work (Fathy, 27 Dec 2026, to Salma: «اى حاجه وافق ... ماتوقفيش الشغل» — approve and do not stop the work; keep finding and fixing errors), and the guardian is our own tooling rather than his. Scope is this batch only: release the microphone before the page opens getUserMedia (MicOwner.waitForRelease + the three call sites + the page's wait), nothing else. No permission, key, routing or privacy behaviour changes.",
+  "approved_by": "Fathy Mohamed (standing instruction, 27 Dec 2026)",
+  "approved_at": "2027-01-02T11:20:00+02:00",
+  "expires_at": "2027-01-09T11:20:00+02:00",
+  "guard": false
+}

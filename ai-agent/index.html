@@ -19859,6 +19859,14 @@ async function glGetMic(){
   if(window.Android&&Android.stopVoiceInput){try{Android.stopVoiceInput();}catch(e){}}
   try{setMic(false);}catch(e){}
   clearTimeout(livePT);
+  /* استنى لحد ما التطبيق يقول إن الميك فاضي فعلًا، بدل ٢٥٠ مللي ثابتة. glMicStop بقى بيرجع بعد ما
+     المسجل يتقفل، والحلقة دي بتغطي أي مسار تاني لسه ماسك (مسجل التطبيق القديم أو مستمع الشاشة):
+     الفحص بوليان، ومابيلمسش الميك. */
+  for(var mw=0;mw<20;mw++){
+    var blocked=false;try{blocked=!!(window.Android&&Android.micBlocked&&Android.micBlocked());}catch(e){blocked=false;}
+    if(!blocked){break;}
+    await glSleep(100);
+  }
   var last=null;
   for(var k=0;k<3;k++){
     /* A quarter second lets a recogniser that is closing let go; 1.3s was dead time before every

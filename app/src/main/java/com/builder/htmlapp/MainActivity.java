@@ -2283,6 +2283,9 @@ public class MainActivity extends Activity {
                 com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.moveTo("live",
                         com.builder.htmlapp.engine.asr.MicOwner.State.STOPPING);
                 glRun = false;
+                /* والجسر مابيرجعش غير لما المسجل يتقفل فعلًا: الصفحة بتفتح getUserMedia بعد النداء
+                   ده على طول، و«اتطلب منه يقف» كانت كفاية إنها تفشل بـNotReadableError. */
+                try { com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.waitForRelease("live", 1500); } catch (Throwable ignored) {}
             }
             /** هل فيه مانع حقيقي للميك؟ بوليان، مش نص.
              *  micWhy() بترجّع وصف حالة في التلات مسارات (حتى «مفيش مانع»)، فأي حارس بيقرا النص
@@ -3244,10 +3247,20 @@ public class MainActivity extends Activity {
     /** Which of this app's own recorders hold the microphone, by name. */
     private String micHolders() {
         StringBuilder b = new StringBuilder();
-        /* Only a recorder that is actually capturing counts: a non-null recorder that never started
-           is not holding the input, and saying it does would be a claim without evidence. */
-        if (glRun) { b.append("app-recorder "); }
-        try { if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) { b.append("recogniser "); } } catch (Throwable ignored) {}
+        /* The single owner is the record, not the flag. glRun is a *request* to stop: it goes false
+           before the reader thread has closed the recorder, so reading it here reported "free" while
+           our own AudioRecord was still open. That is what the page's getUserMedia then failed on
+           (NotReadableError) while the panel said nothing of ours was holding the mic. MicOwner keeps
+           the token until the thread that owns the recorder has ended. */
+        String owner = "";
+        try { owner = com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.snapshot(); } catch (Throwable ignored) {}
+        if (owner != null && !owner.isEmpty() && !owner.startsWith("free")) { b.append(owner); }
+        try {
+            if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) {
+                if (b.length() > 0) { b.append(" "); }
+                b.append("recogniser");
+            }
+        } catch (Throwable ignored) {}
         return b.toString().trim();
     }
 
@@ -3258,27 +3271,34 @@ public class MainActivity extends Activity {
      */
     private void releaseMicForWebView() {
         String held = micHolders();
+        /* مفيش حاجة عندنا ماسكة = مفيش حاجة نعملها. اللي بنقيسه هنا ملكية المسجّل الحقيقية، مش glRun. */
         if (held.isEmpty()) { return; }
         com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.moveTo("live",
                 com.builder.htmlapp.engine.asr.MicOwner.State.STOPPING);
         glRun = false;
+        /* «اتطلب منه يقف» مش «اتقفل». بنستنى خيط القراءة بالاسم (هو اللي بيملك المسجّل)، وبعدها
+           بنستنى الملكية نفسها — اللي بتغطي كمان الحالة اللي الخيط مات فيها من غير ما يحرّر.
+           قبل كده الجسر كان بيرجع على طول، والصفحة تفتح getUserMedia والمسجل لسه مفتوح. */
         Thread reader = glRecThread;
-        boolean waited = false;
+        boolean readerDone = true;
         if (reader != null && reader != Thread.currentThread()) {
-            waited = true;
             try { reader.join(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-            if (reader.isAlive()) {
+            readerDone = !reader.isAlive();
+            if (!readerDone) {
                 android.util.Log.w("NOVA_MIC", "MIC_STOP_REQUEST path=live state=STOPPING timeout 1500 ms");
             }
         }
-        try { if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) { com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.cancel(); } } catch (Throwable ignored) {}
-        /* moveTo(STOPPING) لوحدها بتسيب الملكية ماسكة، فsnapshot() يفضل يقول «live:STOPPING» والتطبيق
-           فاضي. بنحرّر بس لما نتأكد إن اللي كان بيقرا خلص؛ لو لسه حي، الملكية هي اللي بتمنع فتحين. */
-        boolean readerDone = !waited || (reader != null && !reader.isAlive());
-        if (readerDone) {
-            try { com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.release("live", "released-for-webview"); } catch (Throwable ignored) { }
+        boolean closed = readerDone;
+        if (closed) {
+            try { closed = com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.waitForRelease("live", 1500); } catch (Throwable ignored) {}
         }
-        android.util.Log.i("NOVA_MIC", "released before getUserMedia: " + held + (readerDone ? " (ownership released)" : " (reader still running)"));
+        try { if (com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.isRecording()) { com.builder.htmlapp.engine.asr.AsrBridge.INSTANCE.cancel(); } } catch (Throwable ignored) {}
+        if (closed) {
+            try { com.builder.htmlapp.engine.asr.MicOwner.INSTANCE.release("live", "released-for-webview"); } catch (Throwable ignored) { }
+            android.util.Log.i("NOVA_MIC", "released before getUserMedia: " + held + " (recorder closed)");
+        } else {
+            android.util.Log.w("NOVA_MIC", "MIC_STILL_OPEN before getUserMedia: " + held + " (not closed after 1500 ms)");
+        }
     }
 
     private void postNotification(String title, String body) {
@@ -5281,7 +5301,16 @@ public class MainActivity extends Activity {
         if (requestCode == WEB_PERMISSION_REQUEST && pendingPermissionRequest != null) {
             boolean all = grantResults.length > 0;
             for (int r : grantResults) { if (r != android.content.pm.PackageManager.PERMISSION_GRANTED) { all = false; } }
-            if (all) { pendingPermissionRequest.grant(pendingPermissionRequest.getResources()); }
+            if (all) {
+                /* نفس اللي بيعمله onPermissionRequest قبل المنح: الصفحة هتفتح الميك دلوقتي، فأي حاجة
+                   التطبيق ماسكها لازم تتحرّر الأول. المسار المؤجل كان بينحّي المنح من غير تحرير. */
+                boolean wantsMic = false;
+                for (String r : pendingPermissionRequest.getResources()) {
+                    if (r.equals(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE)) { wantsMic = true; }
+                }
+                if (wantsMic) { releaseMicForWebView(); }
+                pendingPermissionRequest.grant(pendingPermissionRequest.getResources());
+            }
             else { pendingPermissionRequest.deny(); }
             pendingPermissionRequest = null;
             showToast(all ? "Camera/mic allowed" : "Camera/mic denied - the page cannot use them");
