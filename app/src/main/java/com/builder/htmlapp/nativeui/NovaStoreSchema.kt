@@ -13,10 +13,10 @@ object NovaStoreSchema {
     const val DB_NAME = "nova_store.db"
 
     /**
-     * 3 = جدولَي الناس والمناسبات. الرقم بيتغيّر مع كل شكل جديد، والترقية بتتعمل في
+     * 4 = جداول مصنع الوكلاء وسجل التشغيل. الرقم بيتغيّر مع كل شكل جديد، والترقية بتتعمل في
      * [NovaStoreCore.upgrades] + [NovaStoreCore.ensureSchema] — مفيش صف بيتمسح في أي ترقية.
      */
-    const val VERSION = 3
+    const val VERSION = 4
 
     /** عمود الصف في كل جدول. الجداول كلها بنفس الشكل عشان البوابة تبقى واحدة. */
     const val ID = "id"
@@ -43,7 +43,12 @@ object NovaStoreSchema {
         /* الناس: الاسم والقرابة والتليفون وملاحظة. المناسبات في جدول لوحده عشان الشخص الواحد
            يبقى ليه أكتر من مناسبة (ميلاد وجواز وذكرى)، وكل واحدة ليها تاريخها. */
         StoreTable("people", listOf(ID, "name", "relation", "phone", "note", "created_ts")),
-        StoreTable("occasions", listOf(ID, "person_id", "kind", "day", "note", "created_ts"))
+        StoreTable("occasions", listOf(ID, "person_id", "kind", "day", "note", "created_ts")),
+        /* مصنع الوكلاء: تعريفات دائمة، تشغيلات قابلة للتتبع، خطوات وسجل أحداث. */
+        StoreTable("agents", listOf(ID, "name", "role", "goal", "tools", "status", "created_ts", "updated_ts", "version")),
+        StoreTable("agent_runs", listOf(ID, "agent_id", "request_key", "goal", "status", "created_ts", "started_ts", "finished_ts", "heartbeat_ts", "attempt", "max_steps", "result", "error", "parent_run_id")),
+        StoreTable("agent_steps", listOf(ID, "run_id", "seq", "kind", "tool_id", "status", "input_summary", "output_summary", "created_ts")),
+        StoreTable("agent_events", listOf(ID, "run_id", "ts", "level", "code", "message"))
     )
 
     /**
