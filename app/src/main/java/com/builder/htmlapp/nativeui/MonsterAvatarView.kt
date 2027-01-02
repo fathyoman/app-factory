@@ -4,133 +4,126 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.view.View
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 
 /**
  * الوحش بتاع نوفا فوق شريط الكتابة.
  *
- * أربع حالات: idle (بيرمش وبيتنفس)، listening (بيهزّ رأسه)، thinking (عيّن نص مقفولة وحركة هادية)،
- * و talking. كلها WebP متحرك شفاف، إلا الكلام: لو فيه صوت حقيقي بيتقاس ([setJawDriven] + [jawLevel])
- * بيرسم ريج طبقات على Canvas والفك بينزل بمقدار الصوت نفسه، فحركة البق تطلع على المقاطع مش على لوب.
+ * بيت رسم من طبقات (rig) على Canvas: الأساس، الفك، تجويف الفم، الودان، البؤبؤ، والجفون.
+ * كل حاجة بتتحرك من الكود بمعدل الفريمات بتاع الشاشة، مش من صور متحركة، فالحالات بتتلاقى
+ * ببعضها بدل ما تقطع، والتعبيرات (فرحان/متفاجئ/زعلان/جاد) بتتضاف على نفس الحالة.
  *
- * الأنيميشن الحقيقي (AnimatedImageDrawable) محتاج أندرويد ٩ (API 28)؛ على الأقدم بتظهر أول صورة
- * ثابتة والكود ما بيقعش. الريج شغال على كل الإصدارات لأنه Canvas عادي.
+ * الطبقات ثلاث نسخ: ١٢٨×١٤٤ للحجم الصغير، ٢٥٦×٢٨٨ للشاشات الكثيفة، و٥١٢×٥٧٦ للحجم الكبير.
+ * الاختيار بعرض الـView، والنسخة الكبيرة اختيارية.
  *
- * ليه من `assets` مش `res/drawable`: من غير R، فالملف بيتقرا ويتقاس في الهارنس زي أي كلاس عادي.
- * وليه base64: المستودع بياخد نص بس، فالصورة بتتخزن نص وتتفكّ لبايتات وقت القراءة.
+ * الأصل نص base64 لأن المستودع بياخد نص بس، وبيتفكّ لبايتات وقت القراءة.
  */
 class MonsterAvatarView(context: Context) : View(context) {
 
     companion object {
-        /* الصور نص base64 لأن المستودع بياخد نص بس (محرر GitHub) والرفع الثنائي بيفشل.
-           نفس بايتات الـwebp بالظبط بعد فك الترميز. */
-        const val ASSET_IDLE = "avatar/avatar_idle.webp.b64"
-        const val ASSET_TALK = "avatar/avatar_talk.webp.b64"
-        const val ASSET_LISTEN = "avatar/avatar_listen.webp.b64"
-        const val ASSET_THINK = "avatar/avatar_think.webp.b64"
-        const val ASSET_GREET = "avatar/avatar_greet.webp.b64"
-
-        /** نسخة أكبر لنفس الحالة: بتتستخدم لو الشل راسم الوحش أعرض من ١٦٠ بكسل. */
-        const val HD_SUFFIX = "_hd"
-        const val HD_MIN_WIDTH = 160
-
-        /* طبقات الريج: الأساس (فيه فتحة الفم)، الفك، تجويف الفم، والجفون المقفولة. */
-        const val RIG_BASE = "avatar/avatar_rig_base.webp.b64"
-        const val RIG_JAW = "avatar/avatar_rig_jaw.webp.b64"
-        const val RIG_CAVITY = "avatar/avatar_rig_cavity.webp.b64"
-
-        /** الديل طبقة لوحده بتلف حوالين أصلها، زي الفك بالظبط. */
-        const val ASSET_TAIL = "avatar/avatar_tail.webp.b64"
-
-        /* الودان والعيون طبقات لوحدها: الودان بتتحرك مع الحالة والصوت، والعين بتزح شوية. */
-        const val RIG_EAR_L = "avatar/avatar_rig_ear_l.webp.b64"
-        const val RIG_EAR_R = "avatar/avatar_rig_ear_r.webp.b64"
-        const val RIG_PUPIL_L = "avatar/avatar_rig_pupil_l.webp.b64"
-        const val RIG_PUPIL_R = "avatar/avatar_rig_pupil_r.webp.b64"
-
         /** المقاس اللي طلبه فا: ٨٤×٩٤dp فوق شريط الكتابة، خلفية شفافة. */
         const val WIDTH_DP = 84
         const val HEIGHT_DP = 94
 
-        /** من صورة الوحش الأصلية (١٠٢٤×١٥٣٦): خط مفصل الفك ونزوله في أوسع فتحة. */
-        private const val HINGE_RATIO = 642f / 1536f
-        private const val DROP_RATIO = 58f / 1536f
+        /** عتبات اختيار النسخة: بالبكسل مش بالـdp، لأن الكثافة هي اللي بتحدد الوضوح. */
+        const val TIER_FULL_MIN_WIDTH = 360
+        const val TIER_HD_MIN_WIDTH = 150
+
+        const val TIER_FULL = "_full"
+        const val TIER_HD = "_hd"
+        const val TIER_SMALL = ""
+
+        /** أسماء الطبقات زي ما هي في assets/avatar. */
+        val LAYERS = listOf("base", "jaw", "cavity", "ear_l", "ear_r", "pupil_l", "pupil_r", "lid_l", "lid_r")
+
+        fun assetName(layer: String, tier: String): String = "avatar/avatar_rig_$layer$tier.webp.b64"
+
+        /* كل النسب دي في مساحة تصميم ١٠٢٤×١١٥٢ (نفس كادر الحالات المتحركة). */
+        private const val DESIGN_W = 1024f
+        private const val DESIGN_H = 1152f
+        private const val HINGE_Y = 658f
+        private const val DROP = 58f
         private const val JAW_TILT_DEG = 5.7f
+        private const val JAW_WIDTH = 0.07f
+        private const val EAR_L_X = 300f
+        private const val EAR_R_X = 724f
+        private const val EAR_Y = 536f
+        private const val GAZE_MAX = 10f
+        private const val LID_TRAVEL = 124f
+        private const val PUPIL_L_X = 414f
+        private const val PUPIL_L_Y = 524f
+        private const val PUPIL_R_X = 644f
+        private const val PUPIL_R_Y = 537f
 
-        /** أصل الديل في صورة الطبقة (١٩٢×٢٨٨): نفس نقطة اتصاله بالجسم في الأصل. */
-        private const val TAIL_PIVOT_X = 46.9f
-        private const val TAIL_PIVOT_Y = 237.8f
+        /** سرعة اللحاق بالوضع الهدف: كل ما أعلى، الانتقال بين الحالات أسرع. */
+        private const val EASE = 9f
 
-        /** مفصلات الودان في طبقة الريج (١٩٢×٢٨٨): نفس نقط اتصالها في الأصل ١٠٢٤×١٥٣٦. */
-        private const val EAR_PIVOT_X_L = 56.25f
-        private const val EAR_PIVOT_X_R = 135.75f
-        private const val EAR_PIVOT_Y = 97.5f
-
-        /** أقصى زحزحة للعين في طبقة ١٩٢ عرض (يعني ~١٠ بكسل في الأصل). */
-        private const val GAZE_PX = 2f
-
-        /** الفك بيعرض شوية مع الفتح، مش ينزل وبس. */
-        private const val JAW_WIDTH = 0.06f
+        /** طول حركة الترحيب وحركة الخطأ. */
+        private const val GREET_MS = 1250L
+        private const val ERROR_MS = 850L
     }
+
+    /** كل أرقام الوضع في مساحة التصميم. الافتراضي = ساكت ساكن. */
+    private data class Pose(
+        val jaw: Float = 0f,
+        val wide: Float = 0f,
+        val lidL: Float = 0f,
+        val lidR: Float = 0f,
+        val gazeX: Float = 0f,
+        val gazeY: Float = 0f,
+        val pupilScale: Float = 1f,
+        val earL: Float = 0f,
+        val earR: Float = 0f,
+        val tilt: Float = 0f,
+        val bob: Float = 0f
+    )
 
     private val decoder = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-avatar-decode").apply { isDaemon = true }
     }
 
-    /** الصور المفكوكة، مرة واحدة لكل حالة. */
-    private val cache = HashMap<String, Drawable>()
-    private var frame: Drawable? = null
-    private var animated: AnimatedImageDrawable? = null
+    private val layers = HashMap<String, Bitmap>()
+    private var tier = TIER_SMALL
+    private var askedTier: String? = null
+
     private var state = AvatarState.State.IDLE
     private var running = false
+    private var stateSince = System.currentTimeMillis()
+    private var lastFrameAt = 0L
 
-    private var rigBase: Bitmap? = null
-    private var rigJaw: Bitmap? = null
-    private var rigCavity: Bitmap? = null
-    private var rigEarL: Bitmap? = null
-    private var rigEarR: Bitmap? = null
-    private var rigPupilL: Bitmap? = null
-    private var rigPupilR: Bitmap? = null
-    private var rigAsked = false
-    private var tail: Bitmap? = null
-    private var tailAsked = false
-    private val tailHandler = Handler(Looper.getMainLooper())
-    private val tailTicker = object : Runnable {
-        override fun run() {
-            if (!running) return
-            invalidate()
-            tailHandler.postDelayed(this, 33L)
-        }
-    }
-    private var lastHd = false
-
-    /** الفك بيتحرك بالصوت الحقيقي؟ (الكونترولر بيقول أيوه لما يقدر يفتح جلسة الصوت). */
     private var jawDriven = false
+    private var expression = AvatarExpression.NONE
+    private var reaction = AvatarReaction.NONE
+    private var reactionSince = 0L
+
+    private var pose = Pose()
+    private var current = Pose()
+
+    /**
+     * متوافق مع اللي كان قبل كده: الفك بيتحرك بالصوت الحقيقي لما الكونترولر يوصّل مصدر المستوى.
+     * الريج بقى شغال في كل الأحوال، فالفлаг ده بس بيصفّر المستوى لما المصدر يتفصل.
+     */
+    fun setJawDriven(on: Boolean) {
+        jawDriven = on
+        if (!on) jawLevel = 0f
+    }
 
     /** مستوى فتح الفك ٠..١، جاي من الصوت الحقيقي. */
     var jawLevel: Float = 0f
         set(value) {
             val v = if (value < 0f) 0f else if (value > 1f) 1f else value
-            if (v != field) {
-                field = v
-                if (rigActive()) invalidate()
-            }
+            field = v
         }
 
     init {
         setBackgroundColor(0x00000000)
-        loadTail()
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        load(assetFor(state))
+        loadTier()
     }
 
     fun isTalking(): Boolean = state == AvatarState.State.TALKING
@@ -145,262 +138,344 @@ class MonsterAvatarView(context: Context) : View(context) {
     fun setState(next: AvatarState.State) {
         if (state == next) return
         state = next
-        load(assetFor(next))
-        if (next == AvatarState.State.TALKING) loadRig()
+        stateSince = System.currentTimeMillis()
+        if (next != AvatarState.State.TALKING) jawLevel = 0f
         invalidate()
     }
 
-    /** الكونترولر بينادي هنا لما جلسة الصوت تتفتح. */
-    fun setJawDriven(on: Boolean) {
-        if (jawDriven == on) return
-        jawDriven = on
-        if (on) loadRig() else jawLevel = 0f
+    /**
+     * التعبير المرتبط بالرد: الشات بيقول الوحش يبان فرحان ولا زعلان، ويفضل كده لحد ما يتغيّر
+     * أو الحالة تتغيّر. [AvatarExpression.NONE] بيرجّعه لشكل الحالة.
+     */
+    fun setExpression(next: AvatarExpression) {
+        if (expression == next) return
+        expression = next
+        invalidate()
+    }
+
+    fun currentExpression(): AvatarExpression = expression
+
+    /**
+     * حركة قصيرة مرة واحدة: [AvatarReaction.WAITING] بتفضل ماسكة طول ما الشات مستني رد
+     * (بتتقفل بـ [clearReaction])، و[AvatarReaction.ERROR] بتخلص لوحدها.
+     */
+    fun playReaction(next: AvatarReaction) {
+        reaction = next
+        reactionSince = System.currentTimeMillis()
+        invalidate()
+    }
+
+    fun currentReaction(): AvatarReaction = reaction
+
+    fun clearReaction() {
+        if (reaction == AvatarReaction.NONE) return
+        reaction = AvatarReaction.NONE
         invalidate()
     }
 
     fun start() {
+        if (running) return
         running = true
-        if (tail != null) tailHandler.post(tailTicker)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val d = animated ?: return
-            if (!d.isRunning) d.start()
-        }
+        lastFrameAt = 0L
+        invalidate()
     }
 
     fun stop() {
         running = false
-        tailHandler.removeCallbacks(tailTicker)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            try { animated?.stop() } catch (_: Throwable) { }
-        }
     }
 
     fun release() {
         stop()
-        tailHandler.removeCallbacks(tailTicker)
-        tail = null
-        animated = null
-        frame = null
-        setImageDrawable(null)
-        cache.clear()
-        rigBase = null
-        rigJaw = null
-        rigCavity = null
-        rigEarL = null
-        rigEarR = null
-        rigPupilL = null
-        rigPupilR = null
+        layers.clear()
         try { decoder.shutdownNow() } catch (_: Throwable) { }
     }
 
-    private fun setImageDrawable(d: Drawable?) {
-        frame = d
-        invalidate()
-    }
-
-    /** صورة الحالة بالمقاس المناسب لعرض الـView: ١٢٨×١٤٤ للصغير و١٩٢×٢١٦ للكبير. */
-    private fun assetFor(s: AvatarState.State): String {
-        val base = when (s) {
-            AvatarState.State.TALKING -> "avatar_talk"
-            AvatarState.State.LISTENING -> "avatar_listen"
-            AvatarState.State.THINKING -> "avatar_think"
-            AvatarState.State.GREETING -> "avatar_greet"
-            AvatarState.State.IDLE -> "avatar_idle"
-        }
-        return "avatar/" + base + (if (hd()) HD_SUFFIX else "") + ".webp.b64"
-    }
-
-    private fun hd(): Boolean = width >= HD_MIN_WIDTH
-
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (hd() != lastHd) {
-            lastHd = hd()
-            load(assetFor(state))
-        }
+        if (tierFor(w) != tier) loadTier()
     }
 
-    private fun load(asset: String) {
-        cache[asset]?.let { apply(it); return }
+    private fun tierFor(w: Int): String = when {
+        w >= TIER_FULL_MIN_WIDTH -> TIER_FULL
+        w >= TIER_HD_MIN_WIDTH -> TIER_HD
+        else -> TIER_SMALL
+    }
+
+    /** بتقرا نسخة واحدة بس: اللي تناسب عرض الـView، وبتتبدل لو المقاس اتغير. */
+    private fun loadTier() {
+        val want = tierFor(width)
+        if (askedTier == want && layers.isNotEmpty()) return
+        askedTier = want
         decoder.execute {
-            val d = try { decode(asset) } catch (_: Throwable) { null }
-            if (d == null) return@execute
-            post {
-                cache[asset] = d
-                /* ممكن الحالة اتغيّرت وهو بيفك: بنعرض بس لو الحالة الحالية لسه هي دي. */
-                if (asset == assetFor(state)) apply(d)
+            val loaded = HashMap<String, Bitmap>()
+            for (name in LAYERS) {
+                val b = try { decodeBitmap(assetName(name, want)) } catch (_: Throwable) { null }
+                if (b != null) loaded[name] = b
             }
-        }
-    }
-
-    private fun apply(d: Drawable) {
-        /* من غير الـcallback ده الأنيميشن مايتحركش: الـdrawable بيطلب إعادة رسم من الـView. */
-        d.callback = this
-        frame = d
-        animated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) d as? AnimatedImageDrawable else null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            /* الترحيب حركة مرة واحدة، والباقي بيلف. */
-            val repeat = if (state == AvatarState.State.GREETING) 0 else AnimatedImageDrawable.REPEAT_INFINITE
-            try { animated?.repeatCount = repeat } catch (_: Throwable) { }
-        }
-        if (running) start()
-        invalidate()
-    }
-
-    /** طبقات الريج بتتفك مرة واحدة، وبس لما نحتاجها. */
-    private fun loadTail() {
-        if (tailAsked) return
-        tailAsked = true
-        decoder.execute {
-            val b = try { decodeBitmap(ASSET_TAIL) } catch (_: Throwable) { null }
-            post { tail = b; invalidate() }
-        }
-    }
-
-    private fun loadRig() {
-        if (rigAsked) return
-        rigAsked = true
-        decoder.execute {
-            val b = try { decodeBitmap(RIG_BASE) } catch (_: Throwable) { null }
-            val j = try { decodeBitmap(RIG_JAW) } catch (_: Throwable) { null }
-            val c = try { decodeBitmap(RIG_CAVITY) } catch (_: Throwable) { null }
-            val el = try { decodeBitmap(RIG_EAR_L) } catch (_: Throwable) { null }
-            val er = try { decodeBitmap(RIG_EAR_R) } catch (_: Throwable) { null }
-            val pl = try { decodeBitmap(RIG_PUPIL_L) } catch (_: Throwable) { null }
-            val pr = try { decodeBitmap(RIG_PUPIL_R) } catch (_: Throwable) { null }
             post {
-                rigBase = b
-                rigJaw = j
-                rigCavity = c
-                rigEarL = el
-                rigEarR = er
-                rigPupilL = pl
-                rigPupilR = pr
+                if (askedTier != want) return@post
+                layers.clear()
+                layers.putAll(loaded)
+                tier = want
                 invalidate()
             }
         }
     }
 
-    /** الريج للكلام بس، ولما الصوت الحقيقي متاح. */
-    private fun rigActive(): Boolean =
-        jawDriven && state == AvatarState.State.TALKING && rigBase != null && rigJaw != null
-
-    override fun onDraw(canvas: Canvas) {
-        val base = rigBase
-        val jaw = rigJaw
-        if (rigActive() && base != null && jaw != null) {
-            drawRig(canvas, base, jaw)
-            drawTail(canvas)
-            return
-        }
-        val d = frame ?: return
-        d.setBounds(0, 0, width, height)
-        d.draw(canvas)
-        drawTail(canvas)
-    }
-
-    /**
-     * الريج: تجويف الفم، الأساس (فيه فتحة)، والفك فوقهم — الفك بينزل بمقدار [jawLevel] وبيلف حوالين
-     * مفصله بنفس نسبة الصورة الأصلية. فوقهم تنفس خفيف عشان مايبقاش مجمّد.
-     */
-    private fun drawRig(canvas: Canvas, base: Bitmap, jaw: Bitmap) {
-        if (base.width <= 0 || base.height <= 0) return
-        val sc = min(width.toFloat() / base.width, height.toFloat() / base.height)
-        val ox = (width - base.width * sc) / 2f
-        val t = System.currentTimeMillis() / 1000f
-        val breath = sin(t * 1.6f) * 1.4f
-        /* الصوت بيزوّد ميل الراس وهزتها، فالكلام بيبان له وزن. */
-        val bob = breath - jawLevel * 1.6f
-        val tilt = sin(t * 0.9f) * 1.1f + jawLevel * 2.2f
-        val oy = (height - base.height * sc) / 2f + bob
-
-        canvas.save()
-        canvas.rotate(tilt, width / 2f, height / 2f)
-        canvas.translate(ox, oy)
-        canvas.scale(sc, sc)
-
-        val ear = 3.2f * jawLevel
-        rigEarL?.let {
-            canvas.save()
-            canvas.rotate(-ear, EAR_PIVOT_X_L, EAR_PIVOT_Y)
-            canvas.drawBitmap(it, 0f, 0f, null)
-            canvas.restore()
-        }
-        rigEarR?.let {
-            canvas.save()
-            canvas.rotate(ear, EAR_PIVOT_X_R, EAR_PIVOT_Y)
-            canvas.drawBitmap(it, 0f, 0f, null)
-            canvas.restore()
-        }
-
-        rigCavity?.let { canvas.drawBitmap(it, 0f, 0f, null) }
-        canvas.drawBitmap(base, 0f, 0f, null)
-
-        val hingeY = HINGE_RATIO * base.height
-        canvas.save()
-        canvas.translate(0f, DROP_RATIO * base.height * jawLevel)
-        canvas.rotate(-JAW_TILT_DEG * jawLevel, base.width / 2f, hingeY)
-        canvas.scale(1f + JAW_WIDTH * jawLevel, 1f, base.width / 2f, hingeY)
-        canvas.drawBitmap(jaw, 0f, 0f, null)
-        canvas.restore()
-
-        val gaze = sin(t * 0.7f) * GAZE_PX
-        rigPupilL?.let { canvas.drawBitmap(it, gaze, 0f, null) }
-        rigPupilR?.let { canvas.drawBitmap(it, gaze, 0f, null) }
-
-        canvas.restore()
-    }
-
-    /**
-     * الديل: بيتلف حوالين أصله بزاوية حسب الحالة — هدوء في السماع والتفكير، رجة أسرع في الترحيب،
-     * ميل خفيف مع الكلام، وتمايل بطيء في السكون. الحركة من الكود مش متحركة في الفريمات.
-     */
-    private fun drawTail(canvas: Canvas) {
-        val t = tail ?: return
-        if (t.width <= 0 || t.height <= 0) return
-        val sc = min(width.toFloat() / t.width, height.toFloat() / t.height)
-        val ox = (width - t.width * sc) / 2f
-        val oy = (height - t.height * sc) / 2f
-        canvas.save()
-        canvas.translate(ox, oy)
-        canvas.scale(sc, sc)
-        canvas.rotate(tailAngle(), TAIL_PIVOT_X, TAIL_PIVOT_Y)
-        canvas.drawBitmap(t, 0f, 0f, null)
-        canvas.restore()
-    }
-
-    private fun tailAngle(): Float {
-        val t = System.currentTimeMillis() / 1000f
-        return when (state) {
-            AvatarState.State.GREETING -> 9f * sin(t * 14f)
-            AvatarState.State.TALKING -> 4f * sin(t * 4.4f)
-            AvatarState.State.LISTENING, AvatarState.State.THINKING -> 1.5f * sin(t * 1.2f)
-            AvatarState.State.IDLE -> 3.5f * sin(t * 1.8f)
-        }
-    }
-
-    /** API 28+: أنيميشن حقيقي. الأقدم: أول إطار بس — صورة ثابتة، مفيش استثناء. */
-    private fun decode(asset: String): Drawable? {
-        val bytes = readBytes(asset) ?: return null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            /* المصدر من ByteBuffer: نفس اللي بيقرا الملف، بس من الذاكرة بعد فك base64. */
-            val src = android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
-            return android.graphics.ImageDecoder.decodeDrawable(src)
-        }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { BitmapDrawable(resources, it) }
-    }
-
     private fun decodeBitmap(asset: String): Bitmap? {
-        val bytes = readBytes(asset) ?: return null
+        val text = context.assets.open(asset).use { it.readBytes().toString(Charsets.UTF_8) }
+        val bytes = android.util.Base64.decode(text, android.util.Base64.DEFAULT)
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }
 
-    /** الأصل نص base64 — بيتفكّ هنا لبايتات الصورة. */
-    private fun readBytes(asset: String): ByteArray? = try {
-        val text = context.assets.open(asset).use { it.readBytes().toString(Charsets.UTF_8) }
-        android.util.Base64.decode(text, android.util.Base64.DEFAULT)
-    } catch (_: Throwable) {
-        null
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val base = layers["base"] ?: return
+        if (base.width <= 0 || base.height <= 0) return
+
+        val now = System.currentTimeMillis()
+        val dt = if (lastFrameAt == 0L) 0.016f else ((now - lastFrameAt).coerceIn(1L, 120L) / 1000f)
+        lastFrameAt = now
+
+        val t = now / 1000f
+        pose = targetPose(t, now)
+        val k = 1f - exp(-EASE * dt)
+        current = lerp(current, pose, k)
+
+        val bw = base.width.toFloat()
+        val bh = base.height.toFloat()
+        val kk = bw / DESIGN_W
+        val sc = min(width / bw, height / bh)
+        val ox = (width - bw * sc) / 2f
+        val oy = (height - bh * sc) / 2f
+
+        canvas.save()
+        /* الميل حوالين نص الرسم، والهزة على المحور الرأسي، عشان الراس ما تخرجش من الكادر. */
+        canvas.translate(width / 2f, height / 2f)
+        canvas.rotate(current.tilt)
+        canvas.translate(-width / 2f, -height / 2f)
+        canvas.translate(ox, oy + current.bob * kk)
+        canvas.scale(sc, sc)
+
+        /* الودان ورا الراس. */
+        layers["ear_l"]?.let {
+            canvas.save()
+            canvas.rotate(current.earL, EAR_L_X * kk, EAR_Y * kk)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
+        layers["ear_r"]?.let {
+            canvas.save()
+            canvas.rotate(current.earR, EAR_R_X * kk, EAR_Y * kk)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
+
+        layers["cavity"]?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        canvas.drawBitmap(base, 0f, 0f, null)
+
+        /* الفك: بينزل بمقدار الصوت، بيلف حوالين مفصله، وبيعرض شوية مع الفتح. */
+        layers["jaw"]?.let { jaw ->
+            val hingeY = HINGE_Y * kk
+            canvas.save()
+            canvas.translate(0f, DROP * kk * current.jaw)
+            canvas.rotate(-JAW_TILT_DEG * current.jaw, bw / 2f, hingeY)
+            canvas.scale(1f + current.wide, 1f, bw / 2f, hingeY)
+            canvas.drawBitmap(jaw, 0f, 0f, null)
+            canvas.restore()
+        }
+
+        /* البؤبؤ: بيزح مع النظرة وبيصغر في الاندهاش. */
+        val gx = current.gazeX.coerceIn(-GAZE_MAX, GAZE_MAX) * kk
+        val gy = current.gazeY.coerceIn(-GAZE_MAX, GAZE_MAX) * kk
+        layers["pupil_l"]?.let {
+            canvas.save()
+            canvas.translate(gx, gy)
+            canvas.scale(current.pupilScale, current.pupilScale, PUPIL_L_X * kk, PUPIL_L_Y * kk)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
+        layers["pupil_r"]?.let {
+            canvas.save()
+            canvas.translate(gx, gy)
+            canvas.scale(current.pupilScale, current.pupilScale, PUPIL_R_X * kk, PUPIL_R_Y * kk)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
+
+        /* الجفون فوق العين: lid=١ مقفول، و٠ مفتوح (بتطلع لفوق بره العين). */
+        layers["lid_l"]?.let {
+            canvas.save()
+            canvas.translate(0f, -LID_TRAVEL * (1f - current.lidL) * kk)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
+        layers["lid_r"]?.let {
+            canvas.save()
+            canvas.translate(0f, -LID_TRAVEL * (1f - current.lidR) * kk)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
+
+        canvas.restore()
+
+        if (running) postInvalidateOnAnimation()
+    }
+
+    private fun lerp(a: Pose, b: Pose, k: Float) = Pose(
+        jaw = a.jaw + (b.jaw - a.jaw) * k,
+        wide = a.wide + (b.wide - a.wide) * k,
+        lidL = a.lidL + (b.lidL - a.lidL) * k,
+        lidR = a.lidR + (b.lidR - a.lidR) * k,
+        gazeX = a.gazeX + (b.gazeX - a.gazeX) * k,
+        gazeY = a.gazeY + (b.gazeY - a.gazeY) * k,
+        pupilScale = a.pupilScale + (b.pupilScale - a.pupilScale) * k,
+        earL = a.earL + (b.earL - a.earL) * k,
+        earR = a.earR + (b.earR - a.earR) * k,
+        tilt = a.tilt + (b.tilt - a.tilt) * k,
+        bob = a.bob + (b.bob - a.bob) * k
+    )
+
+    /** وضع الحالة الأساسي، وبعده التعبير، وبعده الحركة القصيرة. */
+    private fun targetPose(t: Float, now: Long): Pose {
+        var p = statePose(t, now)
+        p = applyExpression(p)
+        p = applyReaction(p, t, now)
+        return p
+    }
+
+    private fun statePose(t: Float, now: Long): Pose {
+        val blink = blinkLid(t)
+        return when (state) {
+            AvatarState.State.TALKING -> {
+                /* لو مفيش صوت حقيقي موصول، الفم بيتحرك بلوب كلام مصطنع بدل ما يقفل. */
+                val level = if (jawDriven) jawLevel else synthTalk(t)
+                Pose(
+                jaw = level,
+                wide = JAW_WIDTH * level,
+                bob = -level * 4f,
+                tilt = sin(t * 0.9f) * 1.1f + level * 2.2f,
+                earL = -3.4f * level + sin(t * 1.3f) * 0.8f,
+                earR = 3.4f * level - sin(t * 1.3f) * 0.8f,
+                gazeX = sin(t * 0.6f) * 3f,
+                gazeY = 1f
+                )
+            }
+            AvatarState.State.LISTENING -> Pose(
+                lidL = blink * 0.9f + 0.10f,
+                lidR = blink * 0.9f + 0.10f,
+                tilt = sin(t * 1.5f) * 1.6f,
+                bob = -abs(sin(t * 1.5f)) * 3f,
+                gazeY = 2f,
+                earL = -3f,
+                earR = 3f
+            )
+            AvatarState.State.THINKING -> Pose(
+                lidL = 0.34f + blink * 0.6f,
+                lidR = 0.34f + blink * 0.6f,
+                tilt = sin(t * 0.62f) * 3.4f,
+                gazeX = sin(t * 1.05f) * 8f + sin(t * 2.2f) * 2.5f,
+                gazeY = -5f + sin(t * 1.6f) * 2f,
+                earL = sin(t * 0.9f) * 2.5f,
+                earR = -sin(t * 0.9f) * 2.5f,
+                jaw = 0.04f
+            )
+            AvatarState.State.GREETING -> {
+                val p = ((now - stateSince).toFloat() / GREET_MS).coerceIn(0f, 1f)
+                val hop = sin(min(1f, p / 0.35f) * Math.PI.toFloat()) * 8f
+                val wag = sin(p * Math.PI.toFloat() * 9f) * (1f - p) * 22f
+                Pose(
+                    jaw = 0.30f * sin(min(1f, p / 0.5f) * Math.PI.toFloat()),
+                    wide = 0.06f,
+                    bob = -hop,
+                    tilt = sin(p * Math.PI.toFloat() * 6f) * (1f - p * 2.2f).coerceAtLeast(0f) * 3f,
+                    earL = wag,
+                    earR = -wag,
+                    lidL = 0.25f,
+                    lidR = 0.25f,
+                    gazeX = sin(p * Math.PI.toFloat() * 2f) * 4f
+                )
+            }
+            AvatarState.State.IDLE -> Pose(
+                lidL = blink,
+                lidR = blink,
+                bob = sin(t * 1.5f) * 4f,
+                tilt = sin(t * 0.55f) * 0.9f,
+                gazeX = sin(t * 0.31f) * 5f,
+                gazeY = sin(t * 0.23f) * 1.5f,
+                earL = sin(t * 0.8f) * 2f,
+                earR = -sin(t * 0.8f) * 2f
+            )
+        }
+    }
+
+    /** لوب كلام مصطنع لما مفيش مستوى صوت حقيقي: مقاطع متفاوتة مش فتح وقفل منتظم. */
+    private fun synthTalk(t: Float): Float {
+        val a = abs(sin(t * 6.3f)) * 0.45f
+        val b = abs(sin(t * 11.7f)) * 0.22f
+        val env = 0.62f + 0.38f * sin(t * 0.8f)
+        return ((0.18f + a + b) * env).coerceIn(0f, 1f)
+    }
+
+    /** رمشة كل ~٣.٢ ثانية، طولها ٠.٢٢ ثانية، وسيبها زي ما هي. */
+    private fun blinkLid(t: Float): Float {
+        if (state == AvatarState.State.TALKING) return 0f
+        val cycle = 3.2f
+        val at = t % cycle
+        val len = 0.22f
+        if (at > len) return 0f
+        return sin((at / len) * Math.PI.toFloat())
+    }
+
+    private fun applyExpression(p: Pose): Pose = when (expression) {
+        AvatarExpression.NONE -> p
+        AvatarExpression.HAPPY -> p.copy(
+            lidL = 0.85f, lidR = 0.85f,
+            jaw = maxOf(p.jaw, 0.34f), wide = 0.10f,
+            earL = -7f, earR = 7f, tilt = p.tilt - 2f
+        )
+        AvatarExpression.SURPRISED -> p.copy(
+            lidL = 0f, lidR = 0f, pupilScale = 0.68f,
+            jaw = maxOf(p.jaw, 0.5f), wide = -0.04f,
+            earL = -12f, earR = 12f, tilt = p.tilt + 3f, bob = p.bob - 3f
+        )
+        AvatarExpression.SAD -> p.copy(
+            lidL = 0.5f, lidR = 0.5f,
+            gazeY = -4f, jaw = 0.06f, wide = -0.10f,
+            earL = 8f, earR = -8f, tilt = p.tilt + 6f, bob = p.bob + 2f
+        )
+        AvatarExpression.SERIOUS -> p.copy(
+            lidL = 0.28f, lidR = 0.72f,
+            gazeX = -6f, jaw = 0f, wide = -0.05f,
+            earL = 2f, earR = -2f, tilt = p.tilt - 4f
+        )
+    }
+
+    private fun applyReaction(p: Pose, t: Float, now: Long): Pose = when (reaction) {
+        AvatarReaction.NONE -> p
+        AvatarReaction.WAITING -> p.copy(
+            lidL = 0.45f, lidR = 0.45f,
+            gazeX = 6f, gazeY = -6f,
+            tilt = p.tilt - 3f, jaw = 0.05f,
+            earL = -4f, earR = 4f,
+            bob = p.bob + sin(t * 2.4f) * 2f
+        )
+        AvatarReaction.ERROR -> {
+            val q = ((now - reactionSince).toFloat() / ERROR_MS).coerceIn(0f, 1f)
+            if (q >= 1f) {
+                reaction = AvatarReaction.NONE
+                p
+            } else {
+                val env = sin(q * Math.PI.toFloat())
+                p.copy(
+                    lidL = 0.85f * env, lidR = 0.85f * env,
+                    tilt = p.tilt + sin(q * Math.PI.toFloat() * 5f) * 4f * env,
+                    earL = 10f * env, earR = -10f * env,
+                    wide = -0.08f * env,
+                    jaw = maxOf(p.jaw, 0.10f * env)
+                )
+            }
+        }
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {

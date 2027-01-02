@@ -435,7 +435,10 @@ class ChatScreen(
             seeded.add(ChatLine(role, r.content, r.ts))
         }
         session.seed(seeded)
+        /* المحادثة المحفوظة بتترسم من غير ما تحرّك تعبير الوحش: دي رسايل قديمة مش رد جديد. */
+        seeding = true
         for (l in seeded) addBubble(l.text, mine = l.role == NativeChatSession.USER)
+        seeding = false
         scrollBottom()
     }
 
@@ -935,13 +938,20 @@ class ChatScreen(
         input.isEnabled = !on
         /* الوحش بيفكر طول ما الشات مستني رد. */
         if (on) avatarCtl?.thinkingStarted() else avatarCtl?.thinkingStopped()
+        /* وش الانتظار ماسك طول ما الشات مستني رد. */
+        avatarCtl?.waiting(on)
         /* الكارت بيتحدّث بعد كل دور: لو أداة حطّت طلب، بيظهر فورًا. */
         if (!on) refreshCard()
     }
 
     /* ---------- الرسم والحفظ ---------- */
 
+    /** بنحفظ رسايل المحادثة القديمة: مفيش تعبير ولا حركة، دي مش رد جديد. */
+    private var seeding = false
+
     private fun addBubble(text: String, mine: Boolean, failed: Boolean = false): TextView {
+        /* الرد نفسه هو اللي بيحدد تعبير الوحش، والفشل له حركة قصيرة. */
+        if (!mine && !seeding) avatarCtl?.replyArrived(text, failed)
         val tv = TextView(act)
         tv.text = text
         tv.setTextColor(if (failed) BAD else TXT)
