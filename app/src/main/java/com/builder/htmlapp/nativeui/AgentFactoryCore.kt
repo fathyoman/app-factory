@@ -5,7 +5,7 @@ package com.builder.htmlapp.nativeui
  *
  * Agent definitions are data, never executable code. A definition can only name tool IDs
  * supplied by the host's allow-list. Runs have explicit states, idempotency keys, heartbeats,
- * append-only step records and a final verified result.
+ * append-only step records and a persisted final result.
  *
  * This class deliberately does not execute tools. A worker must obtain a definition through
  * [agent], enforce its tool allow-list and call [startRun]/[recordStep]/[completeRun] around
