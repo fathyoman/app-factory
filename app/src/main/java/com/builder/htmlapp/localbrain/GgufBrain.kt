@@ -350,6 +350,14 @@ object GgufBrain {
      */
     fun current(): LocalBrainManager? = manager
 
+    /**
+     * التير اللي المحرك المحمّل اتبنى عليه، أو "" لو مفيش محرك محمّل.
+     *
+     * [pinForJob] و[pin] بيرجّعوا **خطة** (الرام الفاضية والملف المطلوب للتنزيل)، مش اللي شغال.
+     * الشاشة كانت بتكتب «شغال دلوقتي» من الخطة، فكانت بتقول تير مش محمّل. الرقم ده من المدير نفسه.
+     */
+    fun liveTier(): String = LiveTier.of(manager != null, managerTier)
+
     fun manager(ctx: Context): LocalBrainManager {
         val app = ctx.applicationContext
         /* ٣١ ديسمبر (فا: المحرك رجع LOADING في نفس الجلسة بعد ما كان شغال): التير بيتثبت للجلسة.
