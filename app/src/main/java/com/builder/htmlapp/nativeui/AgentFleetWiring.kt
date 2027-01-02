@@ -12,7 +12,7 @@ object AgentFleetWiring {
     fun build(ctx: Context, store: NovaStore, allTools: List<ToolSkill>): List<ToolSkill> {
         val app = ctx.applicationContext
         val safeTools = allTools.filter { it.id in AgentToolPolicy.SAFE_TOOL_IDS }
-        val factory = AgentFactoryCore(store, safeTools.map { it.id }.toSet())
+        val factory = AgentFactoryCore(store, safeTools.map { it.id }.toSet() + AgentMemorySkills.IDS)
         val runtime = AgentFleetRuntimeRegistry.getOrCreate(app.filesDir.absolutePath) {
             val worker = AgentFleetRuntime(factory, object : AgentFleetRuntime.AgentExecutor {
                 override fun execute(
@@ -20,7 +20,8 @@ object AgentFleetWiring {
                     run: AgentFactoryCore.Run,
                     checkpoint: (AgentFleetRuntime.Checkpoint) -> Boolean
                 ): String {
-                    val selected = safeTools.filter { it.id in agent.tools }.map { skill ->
+                    val agentTools = safeTools.filter { it.id in agent.tools } + AgentMemorySkills.build(factory, agent.id, run.id)
+                    val selected = agentTools.map { skill ->
                         object : com.builder.htmlapp.localbrain.QwenSkill {
                             override val id: String get() = skill.id
                             override val description: String get() = skill.description
