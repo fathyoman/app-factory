@@ -75,6 +75,26 @@ class AgentFactoryCoreTest {
         assertTrue(c.completeRun(run.id, "تم") is AgentFactoryCore.Result.Error)
     }
 
+    @Test fun registryHasNoSmallHardCodedAgentCount() {
+        val c = core()
+        repeat(250) { i ->
+            val made = c.createAgent("وكيل " + i, "متخصص", "هدف " + i, listOf("list_tasks"))
+            assertTrue(made is AgentFactoryCore.Result.Ok)
+        }
+        assertEquals(250, c.agents().size)
+    }
+
+    @Test fun processRestartMarksRunningRunInterruptedInsteadOfReplayingIt() {
+        val c = core()
+        val agent = (c.createAgent("عامل", "مراجع", "راجع", listOf("list_tasks")) as AgentFactoryCore.Result.Ok).value
+        val run = (c.enqueue(agent.id, "interrupted", "راجع") as AgentFactoryCore.Result.Ok).value
+        c.startRun(run.id)
+        assertEquals(1, c.recoverInterruptedRuns())
+        val recovered = c.run(run.id)
+        assertEquals(AgentFactoryCore.FAILED, recovered?.status)
+        assertTrue(recovered?.error?.contains("process_restarted") == true)
+    }
+
     @Test fun schemaContainsAgentRegistryAndLedgerTables() {
         assertNotNull(NovaStoreSchema.table("agents"))
         assertNotNull(NovaStoreSchema.table("agent_runs"))
