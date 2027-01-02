@@ -86,6 +86,21 @@ class AvatarLifeTest {
     }
 
     @Test
+    fun theTailIsItsOwnMovingLayer() {
+        val v = view()
+        assertTrue("الديل طبقة في الريج", v.contains("\"tail\", \"base\""))
+        assertTrue("بيتلف حوالين مفصله", v.contains("TAIL_PIVOT_X"))
+        assertTrue("مش سويتش", v.contains("private fun tailAngle("))
+        assertTrue("أسرع وأوسع في الترحيب", v.contains("GREETING -> 13f * sin(t * 9f)"))
+        assertTrue("وبطيء في السكون", v.contains("IDLE -> 5f * sin(t * 0.55f)"))
+        assertTrue("وساكن في الجاد", v.contains("expression == AvatarExpression.SERIOUS"))
+        assertTrue("والفرح بيزوّد الرجة", v.contains("HAPPY -> 6f * sin(t * 4.2f)"))
+        assertTrue("والانتظار بيهدّيه", v.contains("AvatarReaction.WAITING) 0.55f"))
+        val assets = read("app/src/main/assets/avatar/avatar_rig_tail.webp.b64")
+        assertTrue("الأصل موجود", assets.isNotEmpty())
+    }
+
+    @Test
     fun theBlinkIsNotOnAFixedBeat() {
         val v = view()
         assertTrue("عشوائي", v.contains("Random()"))

@@ -45,7 +45,9 @@ class MonsterAvatarView(context: Context) : View(context) {
         const val TIER_SMALL = ""
 
         /** أسماء الطبقات زي ما هي في assets/avatar. */
-        val LAYERS = listOf("base", "jaw", "cavity", "ear_l", "ear_r", "pupil_l", "pupil_r", "lid_l", "lid_r")
+        val LAYERS = listOf(
+            "tail", "base", "jaw", "cavity", "ear_l", "ear_r", "pupil_l", "pupil_r", "lid_l", "lid_r"
+        )
 
         fun assetName(layer: String, tier: String): String = "avatar/avatar_rig_$layer$tier.webp.b64"
 
@@ -56,6 +58,9 @@ class MonsterAvatarView(context: Context) : View(context) {
         private const val DROP = 58f
         private const val JAW_TILT_DEG = 5.7f
         private const val JAW_WIDTH = 0.07f
+        /* الديل مفصلها عند اتصالها بالجسم، وبتلف حواليه زي الفك. */
+        private const val TAIL_PIVOT_X = 205f
+        private const val TAIL_PIVOT_Y = 1000f
         private const val EAR_L_X = 300f
         private const val EAR_R_X = 724f
         private const val EAR_Y = 536f
@@ -313,6 +318,14 @@ class MonsterAvatarView(context: Context) : View(context) {
         canvas.translate(ox, oy + current.bob * kk)
         canvas.scale(sc, sc)
 
+        /* الديل ورا كل حاجة: بيتلف حوالين مفصله، والحركة من الحالة والتعبير. */
+        layers["tail"]?.let {
+            canvas.save()
+            canvas.rotate(tailAngle(t), TAIL_PIVOT_X * kk, TAIL_PIVOT_Y * kk)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
+
         /* الودان ورا الراس. */
         layers["ear_l"]?.let {
             canvas.save()
@@ -471,6 +484,32 @@ class MonsterAvatarView(context: Context) : View(context) {
                 earR = -sin(t * 0.8f) * 2f
             )
         }
+    }
+
+    /**
+     * زاوية الديل بالدرجات. الحركة من الحالة: رجة سريعة وواسعة في الترحيب، أهدى في الكلام،
+     * تمايل بطيء في السكون، أبطأ في الانتظار، وساكنة خالص في الوجه الجاد.
+     */
+    private fun tailAngle(t: Float): Float {
+        val stateAngle = when (state) {
+            AvatarState.State.GREETING -> 13f * sin(t * 9f)
+            AvatarState.State.TALKING -> 5f * sin(t * 3.2f) + 3f * current.jaw
+            AvatarState.State.LISTENING -> 3.5f * sin(t * 1.1f)
+            AvatarState.State.THINKING -> 3f * sin(t * 0.9f)
+            AvatarState.State.IDLE -> 5f * sin(t * 0.55f)
+        }
+        val expr = when (expression) {
+            AvatarExpression.HAPPY -> 6f * sin(t * 4.2f)
+            AvatarExpression.SURPRISED -> 2f * sin(t * 6f)
+            AvatarExpression.SAD -> 1.5f * sin(t * 0.8f)
+            AvatarExpression.SERIOUS -> 0f
+            AvatarExpression.NONE -> 0f
+        }
+        /* الجاد بيسكّت الديل، والانتظار بيهدّيه. */
+        val still = expression == AvatarExpression.SERIOUS
+        val damp = if (reaction == AvatarReaction.WAITING) 0.55f else 1f
+        if (still) return 0f
+        return (stateAngle + expr) * damp
     }
 
     /** لوب كلام مصطنع لما مفيش مستوى صوت حقيقي: مقاطع متفاوتة مش فتح وقفل منتظم. */
