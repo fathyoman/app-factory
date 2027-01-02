@@ -67,7 +67,7 @@ class AgentFactoryCoreTest {
 
     @Test fun pausedAgentCannotQueueAndRunCannotFinishBeforeStart() {
         val c = core()
-        val agent = (c.createAgent("مساعد", "مساعد", "هدف", emptyList()) as AgentFactoryCore.Result.Ok).value
+        val agent = (c.createAgent("مساعد", "مساعد", "هدف", listOf("list_tasks")) as AgentFactoryCore.Result.Ok).value
         assertTrue(c.setAgentPaused(agent.id, true) is AgentFactoryCore.Result.Ok)
         assertTrue(c.enqueue(agent.id, "request-3", "نفذ") is AgentFactoryCore.Result.Error)
         assertTrue(c.setAgentPaused(agent.id, false) is AgentFactoryCore.Result.Ok)
