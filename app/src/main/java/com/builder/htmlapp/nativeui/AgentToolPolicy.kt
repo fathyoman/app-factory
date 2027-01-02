@@ -1,7 +1,5 @@
 package com.builder.htmlapp.nativeui
 
-import java.util.concurrent.ConcurrentHashMap
-
 /**
  * First rollout is deliberately read-only: agents can inspect and reason, but cannot send,
  * delete, purchase, change settings or write user data without a separate approval workflow.
