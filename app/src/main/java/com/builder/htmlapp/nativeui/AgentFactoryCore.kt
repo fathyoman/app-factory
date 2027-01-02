@@ -14,8 +14,8 @@ package com.builder.htmlapp.nativeui
 class AgentFactoryCore(
     private val store: NovaStore,
     private val allowedToolIds: Set<String>,
-    private val now: () -> Long = System::currentTimeMillis,
-    private val toolDescriptions: Map<String, String> = emptyMap()
+    private val toolDescriptions: Map<String, String> = emptyMap(),
+    private val now: () -> Long = System::currentTimeMillis
 ) {
     data class Agent(
         val id: Long, val name: String, val role: String, val goal: String,
