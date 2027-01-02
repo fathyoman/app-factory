@@ -68,16 +68,35 @@ class MemoryScreen(
 
         val kinds = LinearLayout(act)
         kinds.orientation = LinearLayout.HORIZONTAL
-        for (k in PersonalMemory.Kind.values()) {
-            val b = Button(act)
-            b.text = if (k == kind) "✓ " + MemoryText.kind(k) else MemoryText.kind(k)
-            b.textSize = 11f
-            b.setOnClickListener {
-                kind = k
-                render()
-            }
-            kinds.addView(b)
+        val pref = Button(act)
+        pref.text = "تفضيل"
+        if (kind == PersonalMemory.Kind.PREFERENCE) pref.text = "✓ تفضيل"
+        pref.textSize = 11f
+        pref.setOnClickListener {
+            kind = PersonalMemory.Kind.PREFERENCE
+            render()
         }
+        kinds.addView(pref)
+
+        val task = Button(act)
+        task.text = "مهمة"
+        if (kind == PersonalMemory.Kind.TASK) task.text = "✓ مهمة"
+        task.textSize = 11f
+        task.setOnClickListener {
+            kind = PersonalMemory.Kind.TASK
+            render()
+        }
+        kinds.addView(task)
+
+        val lesson = Button(act)
+        lesson.text = "درس"
+        if (kind == PersonalMemory.Kind.LESSON) lesson.text = "✓ درس"
+        lesson.textSize = 11f
+        lesson.setOnClickListener {
+            kind = PersonalMemory.Kind.LESSON
+            render()
+        }
+        kinds.addView(lesson)
         add.addView(kinds)
 
         input = EditText(act)
@@ -90,13 +109,14 @@ class MemoryScreen(
         val bar = LinearLayout(act)
         bar.orientation = LinearLayout.HORIZONTAL
         val addBtn = Button(act)
-        addBtn.text = MemoryText.addButton()
+        addBtn.text = "أضف"
         addBtn.textSize = 12f
         addBtn.setOnClickListener { addFact() }
         bar.addView(addBtn)
 
         val clearBtn = Button(act)
-        clearBtn.text = if (clearConfirm.armed("all", now())) MemoryText.clearArmedLabel() else MemoryText.clearLabel()
+        clearBtn.text = "امسح كل الذاكرة"
+        if (clearConfirm.armed("all", now())) clearBtn.text = MemoryText.clearArmedLabel()
         clearBtn.textSize = 12f
         clearBtn.setOnClickListener { clearAll() }
         bar.addView(clearBtn)
@@ -151,14 +171,15 @@ class MemoryScreen(
         bar.orientation = LinearLayout.HORIZONTAL
         if (!e.confirmed) {
             val ok = Button(act)
-            ok.text = MemoryText.confirmLabel()
+            ok.text = "أكّد"
             ok.textSize = 11f
             ok.setOnClickListener { apply(MemoryText.confirmCommand(e.id)) }
             bar.addView(ok)
         }
         val del = Button(act)
         val key = "m" + e.id
-        del.text = if (confirm.armed(key, now())) MemoryText.clearArmedLabel() else MemoryText.deleteLabel()
+        del.text = "امسح"
+        if (confirm.armed(key, now())) del.text = MemoryText.clearArmedLabel()
         del.textSize = 11f
         del.setOnClickListener {
             if (!confirm.armed(key, now())) {

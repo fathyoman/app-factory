@@ -105,14 +105,21 @@ class BrainScreen(
         val engineRow = LinearLayout(act)
         engineRow.orientation = LinearLayout.HORIZONTAL
         engineRow.setPadding(0, dp(6), 0, dp(2))
-        for (kind in EngineKind.values()) {
-            val b = Button(act)
-            b.text = if (kind == snap.engine) "✓ " + BrainActions.engineLine(kind.name) else BrainActions.engineLine(kind.name)
-            b.textSize = 11f
-            b.isEnabled = kind != snap.engine
-            b.setOnClickListener { say(NativeModels.setEngine(act, kind)) }
-            engineRow.addView(b)
-        }
+        val gguf = Button(act)
+        gguf.text = "llama.cpp"
+        if (snap.engine == EngineKind.GGUF) gguf.text = "✓ llama.cpp"
+        gguf.textSize = 11f
+        gguf.isEnabled = snap.engine != EngineKind.GGUF
+        gguf.setOnClickListener { say(NativeModels.setEngine(act, EngineKind.GGUF)) }
+        engineRow.addView(gguf)
+
+        val litert = Button(act)
+        litert.text = "LiteRT-LM"
+        if (snap.engine == EngineKind.LITERTLM) litert.text = "✓ LiteRT-LM"
+        litert.textSize = 11f
+        litert.isEnabled = snap.engine != EngineKind.LITERTLM
+        litert.setOnClickListener { say(NativeModels.setEngine(act, EngineKind.LITERTLM)) }
+        engineRow.addView(litert)
         head.addView(engineRow)
 
         for (row in snap.rows) addRow(row)
@@ -137,13 +144,34 @@ class BrainScreen(
         if (actions.isNotEmpty()) {
             val bar = LinearLayout(act)
             bar.orientation = LinearLayout.HORIZONTAL
-            for (a in actions) {
-                val b = Button(act)
-                val armed = a == BrainAction.DELETE && confirm.armed(row.tier, now())
-                b.text = if (armed) "متأكد؟ دوس تاني" else BrainActions.label(a)
-                b.textSize = 11f
-                b.setOnClickListener { run(a, row) }
-                bar.addView(b)
+            if (actions.contains(BrainAction.DOWNLOAD)) {
+                val download = Button(act)
+                download.text = "نزّل"
+                download.textSize = 11f
+                download.setOnClickListener { run(BrainAction.DOWNLOAD, row) }
+                bar.addView(download)
+            }
+            if (actions.contains(BrainAction.CANCEL)) {
+                val cancel = Button(act)
+                cancel.text = "إلغاء"
+                cancel.textSize = 11f
+                cancel.setOnClickListener { run(BrainAction.CANCEL, row) }
+                bar.addView(cancel)
+            }
+            if (actions.contains(BrainAction.CHOOSE)) {
+                val choose = Button(act)
+                choose.text = "اختار"
+                choose.textSize = 11f
+                choose.setOnClickListener { run(BrainAction.CHOOSE, row) }
+                bar.addView(choose)
+            }
+            if (actions.contains(BrainAction.DELETE)) {
+                val delete = Button(act)
+                delete.text = "امسح"
+                if (confirm.armed(row.tier, now())) delete.text = "متأكد؟ دوس تاني"
+                delete.textSize = 11f
+                delete.setOnClickListener { run(BrainAction.DELETE, row) }
+                bar.addView(delete)
             }
             box.addView(bar)
         }

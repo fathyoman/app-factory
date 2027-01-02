@@ -62,7 +62,8 @@ class LibraryScreen(
     private val source: BookSource = AndroidBookSource(act),
 ) : NativeShellActivity.Screen {
 
-    override val title: String get() = if (cur == null) LIST_TITLE else (cur?.title?.ifBlank { "كتاب" } ?: LIST_TITLE)
+    /** عنوان ثابت للسجل: العنوان اللي بيتغيّر وانت جوه كتاب بيتبعت للشل بـ[Host.setTitle]. */
+    override val title: String get() = "المكتبة"
     override val view: View
 
     private lateinit var search: EditText
@@ -207,7 +208,7 @@ class LibraryScreen(
         column.removeAllViews()
         search.hint = SEARCH_BOOK
         if (search.text?.toString().isNullOrEmpty()) search.text = ""
-        host.setTitle(title)
+        host.setTitle(page.book?.title?.ifBlank { "كتاب" } ?: "كتاب")
         addPassages(page.items)
         addPageFooter()
         if (!search.text.isNullOrBlank()) find()
@@ -251,7 +252,7 @@ class LibraryScreen(
             return
         }
         val more = Button(act)
-        more.text = MORE
+        more.text = "كمّل القراءة"
         more.textSize = 13f
         more.setOnClickListener { more() }
         column.addView(more, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -372,7 +373,7 @@ class LibraryScreen(
         lastHeading = null
         note.text = ""
         search.text = ""
-        host.setTitle(LIST_TITLE)
+        host.setTitle("المكتبة")
         refresh()
         return true
     }
@@ -390,10 +391,8 @@ class LibraryScreen(
     private fun dp(v: Int): Int = Math.round(v * act.resources.displayMetrics.density)
 
     private companion object {
-        const val LIST_TITLE = "المكتبة"
         const val SEARCH_LIST = "دوّر باسم الكتاب أو المؤلف"
         const val SEARCH_BOOK = "دوّر جوه الكتاب"
-        const val MORE = "كمّل القراءة"
         /** نفس حجم الصفحة: ١٢ مقطع، و٤٠ نتيجة بحث. */
         const val PAGE = 12
         const val FIND = 40
