@@ -58,6 +58,18 @@ class NativeVoice(private val ctx: Context) {
 
     fun isRecording(): Boolean = try { AsrBridge.isRecording() } catch (_: Throwable) { false }
 
+    /**
+     * جلسة الصوت اللي بيتنطق عليها دلوقت، أو -١ لو مش متاحة (المحرك المصري مش بيعلن جلسته).
+     * الوحش بيستخدمها عشان يحرك الفك بالصوت الحقيقي؛ من غيرها بيكمل بلوب الـWebP.
+     */
+    fun audioSessionId(): Int = try { speaker?.audioSessionId() ?: -1 } catch (_: Throwable) { -1 }
+
+    /** الجملة الحالية بالصوت المصري؟ (بيتقرا بعد [speak] على طول — القرار بياخده speak نفسه). */
+    fun egyptianSpeaking(): Boolean = try { speaker?.egyptianSpeaking() ?: false } catch (_: Throwable) { false }
+
+    /** مستوى فتح الفك من الـPCM المصري، ٠..١. */
+    fun egyptianJawLevel(): Float = try { speaker?.egyptianJawLevel() ?: 0f } catch (_: Throwable) { 0f }
+
     /** الرد بيتنطق بمحرك أندرويد؛ لو المحرك ما قامش، الشات بيكمّل من غير صوت. */
     fun speak(text: String, onDone: () -> Unit = {}) {
         if (text.isBlank()) {

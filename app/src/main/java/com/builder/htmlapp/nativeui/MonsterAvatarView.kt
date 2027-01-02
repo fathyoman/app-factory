@@ -1,36 +1,54 @@
 package com.builder.htmlapp.nativeui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
-import android.widget.ImageView
 import java.util.concurrent.Executors
+import kotlin.math.min
+import kotlin.math.sin
 
 /**
- * الوحش بتاع نوفا: صورة WebP متحركة فوق شريط الكتابة.
+ * الوحش بتاع نوفا فوق شريط الكتابة.
  *
- * حالتين بس: idle (الفم مقفول) و talking (الفم بيتحرك مع الكلام). الأنيميشن الحقيقي محتاج أندرويد ٩
- * (API 28)؛ على الأقدم بتظهر أول صورة ثابتة والكود ما بيقعش.
+ * أربع حالات: idle (بيرمش وبيتنفس)، listening (بيهزّ رأسه)، thinking (عيّن نص مقفولة وحركة هادية)،
+ * و talking. كلها WebP متحرك شفاف، إلا الكلام: لو فيه صوت حقيقي بيتقاس ([setJawDriven] + [jawLevel])
+ * بيرسم ريج طبقات على Canvas والفك بينزل بمقدار الصوت نفسه، فحركة البق تطلع على المقاطع مش على لوب.
+ *
+ * الأنيميشن الحقيقي (AnimatedImageDrawable) محتاج أندرويد ٩ (API 28)؛ على الأقدم بتظهر أول صورة
+ * ثابتة والكود ما بيقعش. الريج شغال على كل الإصدارات لأنه Canvas عادي.
  *
  * ليه من `assets` مش `res/drawable`: من غير R، فالملف بيتقرا ويتقاس في الهارنس زي أي كلاس عادي.
  * وليه base64: المستودع بياخد نص بس، فالصورة بتتخزن نص وتتفكّ لبايتات وقت القراءة.
- * وفك الفريمات بيتعمل مرة واحدة على خيط خلفي وبيتكاش — مفيش فك على خيط الواجهة مع كل كلمة.
  */
-class MonsterAvatarView(context: Context) : ImageView(context) {
+class MonsterAvatarView(context: Context) : View(context) {
 
     companion object {
         /* الصور نص base64 لأن المستودع بياخد نص بس (محرر GitHub) والرفع الثنائي بيفشل.
            نفس بايتات الـwebp بالظبط بعد فك الترميز. */
         const val ASSET_IDLE = "avatar/avatar_idle.webp.b64"
         const val ASSET_TALK = "avatar/avatar_talk.webp.b64"
+        const val ASSET_LISTEN = "avatar/avatar_listen.webp.b64"
+        const val ASSET_THINK = "avatar/avatar_think.webp.b64"
+
+        /* طبقات الريج: الأساس (فيه فتحة الفم)، الفك، تجويف الفم، والجفون المقفولة. */
+        const val RIG_BASE = "avatar/avatar_rig_base.webp.b64"
+        const val RIG_JAW = "avatar/avatar_rig_jaw.webp.b64"
+        const val RIG_CAVITY = "avatar/avatar_rig_cavity.webp.b64"
 
         /** المقاس اللي طلبه فا: ٨٤×٩٤dp فوق شريط الكتابة، خلفية شفافة. */
         const val WIDTH_DP = 84
         const val HEIGHT_DP = 94
+
+        /** من صورة الوحش الأصلية (١٠٢٤×١٥٣٦): خط مفصل الفك ونزوله في أوسع فتحة. */
+        private const val HINGE_RATIO = 642f / 1536f
+        private const val DROP_RATIO = 58f / 1536f
+        private const val JAW_TILT_DEG = 5.7f
     }
 
     private val decoder = Executors.newSingleThreadExecutor { r ->
@@ -39,27 +57,60 @@ class MonsterAvatarView(context: Context) : ImageView(context) {
 
     /** الصور المفكوكة، مرة واحدة لكل حالة. */
     private val cache = HashMap<String, Drawable>()
+    private var frame: Drawable? = null
     private var animated: AnimatedImageDrawable? = null
-    private var talking = false
+    private var state = AvatarState.State.IDLE
     private var running = false
 
+    private var rigBase: Bitmap? = null
+    private var rigJaw: Bitmap? = null
+    private var rigCavity: Bitmap? = null
+    private var rigAsked = false
+
+    /** الفك بيتحرك بالصوت الحقيقي؟ (الكونترولر بيقول أيوه لما يقدر يفتح جلسة الصوت). */
+    private var jawDriven = false
+
+    /** مستوى فتح الفك ٠..١، جاي من الصوت الحقيقي. */
+    var jawLevel: Float = 0f
+        set(value) {
+            val v = if (value < 0f) 0f else if (value > 1f) 1f else value
+            if (v != field) {
+                field = v
+                if (rigActive()) invalidate()
+            }
+        }
+
     init {
-        scaleType = ScaleType.FIT_CENTER
         setBackgroundColor(0x00000000)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        load(if (talking) ASSET_TALK else ASSET_IDLE)
+        load(assetFor(state))
     }
 
-    fun isTalking(): Boolean = talking
+    fun isTalking(): Boolean = state == AvatarState.State.TALKING
 
-    /** بدّل بين idle و talking. آمن تتنده كل ما الكلام يبدأ/يخلص. */
+    fun currentState(): AvatarState.State = state
+
+    /** متوافق مع اللي كان قبل كده. */
     fun setTalking(value: Boolean) {
-        if (talking == value) return
-        talking = value
-        load(if (value) ASSET_TALK else ASSET_IDLE)
+        setState(if (value) AvatarState.State.TALKING else AvatarState.State.IDLE)
     }
 
-    /** شغّل الأنيميشن (لما الشاشة تبان). */
+    fun setState(next: AvatarState.State) {
+        if (state == next) return
+        state = next
+        load(assetFor(next))
+        if (next == AvatarState.State.TALKING) loadRig()
+        invalidate()
+    }
+
+    /** الكونترولر بينادي هنا لما جلسة الصوت تتفتح. */
+    fun setJawDriven(on: Boolean) {
+        if (jawDriven == on) return
+        jawDriven = on
+        if (on) loadRig() else jawLevel = 0f
+        invalidate()
+    }
+
     fun start() {
         running = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -68,7 +119,6 @@ class MonsterAvatarView(context: Context) : ImageView(context) {
         }
     }
 
-    /** وقّف الأنيميشن (الخلفية، أو لما الوحش يتطفي). */
     fun stop() {
         running = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -76,13 +126,28 @@ class MonsterAvatarView(context: Context) : ImageView(context) {
         }
     }
 
-    /** نضّف لما الشاشة تتمسح. */
     fun release() {
         stop()
         animated = null
+        frame = null
         setImageDrawable(null)
         cache.clear()
+        rigBase = null
+        rigJaw = null
+        rigCavity = null
         try { decoder.shutdownNow() } catch (_: Throwable) { }
+    }
+
+    private fun setImageDrawable(d: Drawable?) {
+        frame = d
+        invalidate()
+    }
+
+    private fun assetFor(s: AvatarState.State): String = when (s) {
+        AvatarState.State.TALKING -> ASSET_TALK
+        AvatarState.State.LISTENING -> ASSET_LISTEN
+        AvatarState.State.THINKING -> ASSET_THINK
+        AvatarState.State.IDLE -> ASSET_IDLE
     }
 
     private fun load(asset: String) {
@@ -92,19 +157,83 @@ class MonsterAvatarView(context: Context) : ImageView(context) {
             if (d == null) return@execute
             post {
                 cache[asset] = d
-                /* ممكن الكلام يكون اتغيّر وهو بيفك: بنعرض بس لو الحالة الحالية لسه هي دي. */
-                if (asset == (if (talking) ASSET_TALK else ASSET_IDLE)) apply(d)
+                /* ممكن الحالة اتغيّرت وهو بيفك: بنعرض بس لو الحالة الحالية لسه هي دي. */
+                if (asset == assetFor(state)) apply(d)
             }
         }
     }
 
     private fun apply(d: Drawable) {
-        setImageDrawable(d)
+        /* من غير الـcallback ده الأنيميشن مايتحركش: الـdrawable بيطلب إعادة رسم من الـView. */
+        d.callback = this
+        frame = d
         animated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) d as? AnimatedImageDrawable else null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try { animated?.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE } catch (_: Throwable) { }
         }
         if (running) start()
+        invalidate()
+    }
+
+    /** طبقات الريج بتتفك مرة واحدة، وبس لما نحتاجها. */
+    private fun loadRig() {
+        if (rigAsked) return
+        rigAsked = true
+        decoder.execute {
+            val b = try { decodeBitmap(RIG_BASE) } catch (_: Throwable) { null }
+            val j = try { decodeBitmap(RIG_JAW) } catch (_: Throwable) { null }
+            val c = try { decodeBitmap(RIG_CAVITY) } catch (_: Throwable) { null }
+            post {
+                rigBase = b
+                rigJaw = j
+                rigCavity = c
+                invalidate()
+            }
+        }
+    }
+
+    /** الريج للكلام بس، ولما الصوت الحقيقي متاح. */
+    private fun rigActive(): Boolean =
+        jawDriven && state == AvatarState.State.TALKING && rigBase != null && rigJaw != null
+
+    override fun onDraw(canvas: Canvas) {
+        val base = rigBase
+        val jaw = rigJaw
+        if (rigActive() && base != null && jaw != null) {
+            drawRig(canvas, base, jaw)
+            return
+        }
+        val d = frame ?: return
+        d.setBounds(0, 0, width, height)
+        d.draw(canvas)
+    }
+
+    /**
+     * الريج: تجويف الفم، الأساس (فيه فتحة)، والفك فوقهم — الفك بينزل بمقدار [jawLevel] وبيلف حوالين
+     * مفصله بنفس نسبة الصورة الأصلية. فوقهم تنفس خفيف عشان مايبقاش مجمّد.
+     */
+    private fun drawRig(canvas: Canvas, base: Bitmap, jaw: Bitmap) {
+        if (base.width <= 0 || base.height <= 0) return
+        val sc = min(width.toFloat() / base.width, height.toFloat() / base.height)
+        val ox = (width - base.width * sc) / 2f
+        val breath = sin(System.currentTimeMillis() / 1000f * 1.6f) * 1.4f
+        val oy = (height - base.height * sc) / 2f + breath
+
+        canvas.save()
+        canvas.translate(ox, oy)
+        canvas.scale(sc, sc)
+
+        rigCavity?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        canvas.drawBitmap(base, 0f, 0f, null)
+
+        val hingeY = HINGE_RATIO * base.height
+        canvas.save()
+        canvas.translate(0f, DROP_RATIO * base.height * jawLevel)
+        canvas.rotate(-JAW_TILT_DEG * jawLevel, base.width / 2f, hingeY)
+        canvas.drawBitmap(jaw, 0f, 0f, null)
+        canvas.restore()
+
+        canvas.restore()
     }
 
     /** API 28+: أنيميشن حقيقي. الأقدم: أول إطار بس — صورة ثابتة، مفيش استثناء. */
@@ -116,6 +245,11 @@ class MonsterAvatarView(context: Context) : ImageView(context) {
             return android.graphics.ImageDecoder.decodeDrawable(src)
         }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { BitmapDrawable(resources, it) }
+    }
+
+    private fun decodeBitmap(asset: String): Bitmap? {
+        val bytes = readBytes(asset) ?: return null
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }
 
     /** الأصل نص base64 — بيتفكّ هنا لبايتات الصورة. */

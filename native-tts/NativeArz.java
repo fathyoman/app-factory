@@ -506,6 +506,53 @@ public final class NativeArz {
         if (at != null) { try { at.pause(); at.flush(); } catch (Throwable ignored) { } }
     }
 
+    /* ---------- مستوى فتح الفك من الصوت اللي بيتنطق ---------- */
+
+    /** مستوى الفك ٠..١ لآخر بلوك بيتشغّل دلوقت. صفر لما مفيش صوت. */
+    private static volatile float jawLevel = 0f;
+    private static volatile long jawAt = 0L;
+
+    /**
+     * مستوى فتح الفك ٠..١ من الـPCM اللي بيتنطق فعلًا.
+     *
+     * الحساب بيتم على البلوك اللي راس التشغيل واقف عليه (getPlaybackHeadPosition)، مش على اللي
+     * بيتكتب، فالحركة بتيجي مع الصوت اللي واصل الودان مش متقدمة عليه بحجم البافر.
+     *
+     * الوحش بينادي الدالة دي وهو بيتكلم؛ ولما الصوت يخلص بترجع صفر فالفم يقفل.
+     */
+    public static float jawLevel() {
+        if (System.currentTimeMillis() - jawAt > 250L) { return 0f; }
+        return jawLevel;
+    }
+
+    /** مستوى كل بلوك ٢٠ مللي ثانية (بايت ٠..٢٥٥) — يتقرا مع راس التشغيل. */
+    private static byte[] levels(short[] pcm, int rate) {
+        int block = Math.max(1, rate / 50);
+        int n = (pcm.length + block - 1) / block;
+        byte[] out = new byte[Math.max(n, 1)];
+        for (int b = 0; b < n; b++) {
+            int from = b * block;
+            int to = Math.min(pcm.length, from + block);
+            double sum = 0.0;
+            for (int i = from; i < to; i++) { double v = pcm[i]; sum += v * v; }
+            double rms = Math.sqrt(sum / Math.max(1, to - from)) / 32768.0;
+            /* الجذر التربيعي بيوسّع الفروق الصغيرة: الكلام العادي بيبقى نص الفتحة تقريبًا. */
+            double shaped = Math.min(1.0, Math.sqrt(Math.min(1.0, rms * 3.0)));
+            out[b] = (byte) Math.round(shaped * 255.0);
+        }
+        return out;
+    }
+
+    /** ينشر مستوى البلوك اللي راس التشغيل واقف عليه. */
+    private static void publishJaw(byte[] lv, int block, long playedFrames) {
+        if (lv == null || lv.length == 0) { return; }
+        int idx = (int) Math.min(lv.length - 1, Math.max(0, playedFrames / Math.max(1, block)));
+        float target = (lv[idx] & 0xFF) / 255f;
+        /* إفلات هادي: الفم يقفل بسرعة مع السكتة من غير رفة. */
+        jawLevel = target > jawLevel ? target : (jawLevel * 0.55f + target * 0.45f);
+        jawAt = System.currentTimeMillis();
+    }
+
     private void play(short[] pcm, int rate, long token) throws Exception {
         if (pcm.length == 0) { return; }
         byte[] bytes = new byte[pcm.length * 2];
@@ -533,6 +580,8 @@ public final class NativeArz {
             throw new IllegalStateException("AudioTrack initialization failed");
         }
         track = at;
+        final int jawBlock = Math.max(1, rate / 50);
+        final byte[] jawLevels = levels(pcm, rate);
         try {
             at.play();
             int off = 0;
@@ -550,6 +599,9 @@ public final class NativeArz {
                 }
                 zeroWrites = 0;
                 off += w;
+                /* اللي بيتشغّل دلوقت مش اللي اتكتب: بنقرا راس التشغيل. */
+                try { publishJaw(jawLevels, jawBlock, at.getPlaybackHeadPosition() & 0xFFFFFFFFL); }
+                catch (Throwable ignored) { }
             }
             if (speakGate.isCurrent(token) && off != bytes.length) {
                 throw new IllegalStateException("AudioTrack accepted only " + off + " of " + bytes.length + " bytes");
@@ -558,7 +610,11 @@ public final class NativeArz {
             long writtenFrames = off / 2L;
             long playedFrames = PlaybackDrain.wait(writtenFrames, rate,
                     new PlaybackDrain.Head() {
-                        public long playedFrames() { return drain.getPlaybackHeadPosition() & 0xFFFFFFFFL; }
+                        public long playedFrames() {
+                            long pos = drain.getPlaybackHeadPosition() & 0xFFFFFFFFL;
+                            try { publishJaw(jawLevels, jawBlock, pos); } catch (Throwable ignored) { }
+                            return pos;
+                        }
                     },
                     new PlaybackDrain.Waiter() {
                         public void sleepMs(long ms) {
@@ -575,6 +631,8 @@ public final class NativeArz {
         } finally {
             try { at.stop(); } catch (Throwable ignored) { }
             at.release();
+            jawLevel = 0f;
+            jawAt = 0L;
             /* Only the track this thread owns is cleared: an older thread used to null the newer
                one's handle, and then the stop button had nothing to stop. */
             if (track == at) { track = null; }

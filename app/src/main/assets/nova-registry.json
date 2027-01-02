@@ -9374,9 +9374,9 @@
       "state": "on",
       "version": 1,
       "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/AvatarJawWiringTest.kt",
         "app/src/test/java/com/builder/htmlapp/nativeui/AvatarWiringTest.kt",
-        "app/src/test/java/com/builder/htmlapp/nativeui/CardThreadTest.kt",
-        "app/src/test/java/com/builder/htmlapp/nativeui/NativeChatWiringTest.kt"
+        "app/src/test/java/com/builder/htmlapp/nativeui/CardThreadTest.kt"
       ]
     },
     {

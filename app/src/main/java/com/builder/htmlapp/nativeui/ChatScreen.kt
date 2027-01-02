@@ -464,7 +464,11 @@ class ChatScreen(
     }
 
     override fun onListening(on: Boolean) {
-        act.runOnUiThread { micBtn.text = if (on) "⏹" else "🎤" }
+        act.runOnUiThread {
+            micBtn.text = if (on) "⏹" else "🎤"
+            /* الوحش بيسمع طول ما المايك شغال. */
+            if (on) avatarCtl?.listeningStarted() else avatarCtl?.listeningStopped()
+        }
     }
 
     /**
@@ -912,11 +916,19 @@ class ChatScreen(
         voice.speak(text) {
             try { ctl?.speechDone() } catch (_: Throwable) {}
         }
+        /* الفك من الصوت اللي بيتنطق فعلًا: الصوت المصري بيدّي مستواه من الـPCM (محركه مش بيعلن
+           جلسة)، ومحرك أندرويد بيتقرا من جلسته. ولو الاتنين مش متاحين، الوحش بيكمل بلوب الـWebP. */
+        try {
+            if (voice.egyptianSpeaking()) ctl?.attachPcmJaw { voice.egyptianJawLevel() }
+            else ctl?.attachAudioSession(voice.audioSessionId())
+        } catch (_: Throwable) { }
     }
 
     private fun setBusy(on: Boolean) {
         sendBtn.text = if (on) "وقّف" else "ابعت"
         input.isEnabled = !on
+        /* الوحش بيفكر طول ما الشات مستني رد. */
+        if (on) avatarCtl?.thinkingStarted() else avatarCtl?.thinkingStopped()
         /* الكارت بيتحدّث بعد كل دور: لو أداة حطّت طلب، بيظهر فورًا. */
         if (!on) refreshCard()
     }
