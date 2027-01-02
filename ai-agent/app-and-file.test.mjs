@@ -251,7 +251,8 @@ if (INTENT('افتح يوتيوب', '') === 'list') { bad('«افتح يوتيو
     const e = PAGE.indexOf('\n}\n', at);
     return PAGE.slice(at, e + 2);
   };
-  const src = fnSrc('nvVcStamp') + '\n' + fnSrc('nvVc') + '\n'
+  /* nvVc() بتنادي nvInstalledVc() (النظام الأول والختم بديل)، فمصدرها بينضم زي nvVcStamp. */
+  const src = fnSrc('nvVcStamp') + '\n' + fnSrc('nvInstalledVc') + '\n' + fnSrc('nvVc') + '\n'
     + PAGE.slice(start, end).replace(/try\{\s*setTimeout[\s\S]*$/, '');
   const make = (remoteVer, installed) => {
     const store = { nvOtaArt: installed ? String(installed) : null };
