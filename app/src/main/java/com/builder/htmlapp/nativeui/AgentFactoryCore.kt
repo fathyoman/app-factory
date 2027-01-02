@@ -190,6 +190,22 @@ class AgentFactoryCore(
 
     fun run(id: Long): Run? = if (id <= 0L) null else store.read("agent_runs", id)?.toRun()
 
+    /** A process restart cannot safely resume an unknown in-flight tool call. Mark it interrupted. */
+    @Synchronized
+    fun recoverInterruptedRuns(): Int {
+        var recovered = 0
+        for (row in store.readAll("agent_runs").filter { it.text("status") == RUNNING }) {
+            if (store.update("agent_runs", row.id, mapOf(
+                    "status" to FAILED, "error" to "process_restarted: انقطع التشغيل مع إغلاق التطبيق؛ لم يُعاد تنفيذ أدواته تلقائيًا.",
+                    "finished_ts" to now(), "heartbeat_ts" to now()
+                )) == 1) {
+                recovered++
+                event(row.id, "warning", "run_interrupted", "Process restarted; execution was not replayed")
+            }
+        }
+        return recovered
+    }
+
     fun queuedRuns(limit: Int = 100): List<Run> =
         store.readAll("agent_runs").filter { it.text("status") == QUEUED }
             .take(limit.coerceIn(1, 500)).map { it.toRun() }
