@@ -11915,6 +11915,7 @@
       "version": 1,
       "test_refs": [
         "app/src/test/java/com/builder/htmlapp/engine/skills/SkillCatalogTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/BotTurnTest.kt",
         "app/src/test/java/com/builder/htmlapp/nativeui/SkillPickTest.kt"
       ]
     },
