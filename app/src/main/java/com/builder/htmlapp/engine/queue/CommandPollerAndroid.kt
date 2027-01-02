@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import com.builder.htmlapp.engine.chat.ChatClient
+import com.builder.htmlapp.engine.chat.QueueReply
 import com.builder.htmlapp.engine.keys.KeystoreSecretBox
 import com.builder.htmlapp.engine.keys.SharedPrefsRawPrefs
 import com.builder.htmlapp.nativeui.NativeBookSkills
@@ -166,15 +167,10 @@ object CommandPollerAndroid {
             return CommandRunner.NativeBookQueueAnswer(false, "الوضع بدون نت شغال، والرد من البوت محتاج نت.")
         }
         val r = ChatClient(p.baseUrl(), token, QueueHttp.transport()).chat(raw)
-        return when (r) {
-            is ChatClient.Reply.Ok -> CommandRunner.NativeBookQueueAnswer(true, r.text)
-            is ChatClient.Reply.Unauthorized ->
-                CommandRunner.NativeBookQueueAnswer(false, "التوكن مرفوض — اقترن تاني من الإعدادات.")
-            is ChatClient.Reply.NoProvider ->
-                CommandRunner.NativeBookQueueAnswer(false, "البوت مالقاش موديل يرد بيه (" + r.error + ").")
-            is ChatClient.Reply.Failed ->
-                CommandRunner.NativeBookQueueAnswer(false, "البوت ماردّش: " + r.reason)
-        }
+        /* الترجمة في [QueueReply] عشان تتقاس لوحدها، وعشان أي حالة جديدة في رد /chat تتحسب هنا
+           مرة واحدة بدل ما `when` هنا تفشل في الكومپايل بعد ما تتنسى. */
+        val a = QueueReply.of(r)
+        return CommandRunner.NativeBookQueueAnswer(a.ok, a.text)
     }
 
     /**
