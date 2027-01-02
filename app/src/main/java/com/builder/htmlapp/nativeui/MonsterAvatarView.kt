@@ -105,6 +105,7 @@ class MonsterAvatarView(context: Context) : View(context) {
     private val layers = HashMap<String, Bitmap>()
     private var tier = TIER_SMALL
     private var askedTier: String? = null
+    @Volatile private var released = false
 
     private var state = AvatarState.State.IDLE
     private var running = false
@@ -219,7 +220,10 @@ class MonsterAvatarView(context: Context) : View(context) {
     }
 
     fun release() {
+        if (released) return
+        released = true
         stop()
+        layers.values.forEach { try { it.recycle() } catch (_: Throwable) { } }
         layers.clear()
         try { decoder.shutdownNow() } catch (_: Throwable) { }
     }
@@ -252,24 +256,53 @@ class MonsterAvatarView(context: Context) : View(context) {
         else -> TIER_SMALL
     }
 
-    /** بتقرا نسخة واحدة بس: اللي تناسب عرض الـView، وبتتبدل لو المقاس اتغير. */
+    /**
+     * يحمل أعلى جودة متاحة كاملة. لو ملف واحد في النسخة المطلوبة ناقص أو تالف، ينزل تلقائيًا
+     * للنسخة الأقل بدل ما يعرض وحش ناقص (رأس من غير عين أو فك مثلًا).
+     */
     private fun loadTier() {
+        if (released) return
         val want = tierFor(width)
         if (askedTier == want && layers.isNotEmpty()) return
         askedTier = want
-        decoder.execute {
-            val loaded = HashMap<String, Bitmap>()
-            for (name in LAYERS) {
-                val b = try { decodeBitmap(assetName(name, want)) } catch (_: Throwable) { null }
-                if (b != null) loaded[name] = b
+        val candidates = when (want) {
+            TIER_FULL -> listOf(TIER_FULL, TIER_HD, TIER_SMALL)
+            TIER_HD -> listOf(TIER_HD, TIER_SMALL)
+            else -> listOf(TIER_SMALL)
+        }
+        try {
+            decoder.execute {
+                var loaded: HashMap<String, Bitmap>? = null
+                var loadedTier = want
+                for (candidate in candidates) {
+                    if (released) break
+                    val attempt = HashMap<String, Bitmap>()
+                    for (name in LAYERS) {
+                        val bitmap = try { decodeBitmap(assetName(name, candidate)) } catch (_: Throwable) { null }
+                        if (bitmap != null) attempt[name] = bitmap
+                    }
+                    if (LAYERS.all { attempt.containsKey(it) }) {
+                        loaded = attempt
+                        loadedTier = candidate
+                        break
+                    }
+                    attempt.values.forEach { try { it.recycle() } catch (_: Throwable) { } }
+                }
+                post {
+                    val ready = loaded
+                    if (released || askedTier != want || ready == null) {
+                        ready?.values?.forEach { try { it.recycle() } catch (_: Throwable) { } }
+                        return@post
+                    }
+                    layers.values.forEach { try { it.recycle() } catch (_: Throwable) { } }
+                    layers.clear()
+                    layers.putAll(ready)
+                    tier = loadedTier
+                    invalidate()
+                }
             }
-            post {
-                if (askedTier != want) return@post
-                layers.clear()
-                layers.putAll(loaded)
-                tier = want
-                invalidate()
-            }
+        } catch (_: Throwable) {
+            // ممكن الـView يكون اتعمله release بالفعل؛ ممنوع فشل التحميل يوقع الشات.
         }
     }
 
@@ -476,12 +509,14 @@ class MonsterAvatarView(context: Context) : View(context) {
             AvatarState.State.IDLE -> Pose(
                 lidL = blink,
                 lidR = blink,
-                bob = sin(t * 1.5f) * 4f,
-                tilt = sin(t * 0.55f) * 0.9f,
-                gazeX = sin(t * 0.31f) * 5f,
-                gazeY = sin(t * 0.23f) * 1.5f,
-                earL = sin(t * 0.8f) * 2f,
-                earR = -sin(t * 0.8f) * 2f
+                // تنفّس هادي بدل نطة دورية واضحة، مع حركة دقيقة غير متزامنة للأذنين.
+                bob = sin(t * 0.72f) * 1.25f + sin(t * 0.19f) * 0.55f,
+                tilt = sin(t * 0.31f) * 0.55f + sin(t * 0.13f) * 0.25f,
+                // نظرات صغيرة متداخلة تمنع إحساس حركة البندول الآلية.
+                gazeX = idleGazeX(t),
+                gazeY = idleGazeY(t),
+                earL = sin(t * 0.53f) * 0.8f,
+                earR = -sin(t * 0.47f + 0.8f) * 0.8f
             )
         }
     }
@@ -512,12 +547,30 @@ class MonsterAvatarView(context: Context) : View(context) {
         return (stateAngle + expr) * damp
     }
 
-    /** لوب كلام مصطنع لما مفيش مستوى صوت حقيقي: مقاطع متفاوتة مش فتح وقفل منتظم. */
+    /** نظرات سكون مركّبة وبطيئة؛ amplitudes صغيرة حتى لا تبدو العينان كأنهما بندول. */
+    private fun idleGazeX(t: Float): Float =
+        (sin(t * 0.17f) * 2.0f + sin(t * 0.071f + 1.7f) * 1.5f +
+            sin(t * 0.43f + 0.4f) * 0.65f).coerceIn(-4.5f, 4.5f)
+
+    private fun idleGazeY(t: Float): Float =
+        (sin(t * 0.11f + 0.8f) * 0.9f + sin(t * 0.29f) * 0.35f).coerceIn(-1.8f, 1.8f)
+
+    /**
+     * حركة احتياطية للفم فقط عند غياب مصدر الصوت الحقيقي.
+     * نبضات مقطعية مع فترات إغلاق قصيرة أقرب للكلام من موجة جيبية مستمرة.
+     * عند وجود PCM/AudioSession لا تُستخدم هذه الدالة إطلاقًا.
+     */
     private fun synthTalk(t: Float): Float {
-        val a = abs(sin(t * 6.3f)) * 0.45f
-        val b = abs(sin(t * 11.7f)) * 0.22f
-        val env = 0.62f + 0.38f * sin(t * 0.8f)
-        return ((0.18f + a + b) * env).coerceIn(0f, 1f)
+        val phase = (t * 2.15f) % 1f
+        val syllable = when {
+            phase < 0.12f -> 0.10f
+            phase < 0.36f -> 0.30f + 0.58f * abs(sin((phase - 0.12f) / 0.24f * Math.PI.toFloat()))
+            phase < 0.49f -> 0.06f
+            phase < 0.78f -> 0.22f + 0.48f * abs(sin((phase - 0.49f) / 0.29f * Math.PI.toFloat()))
+            else -> 0.035f
+        }
+        val variation = 0.88f + 0.12f * sin(t * 0.73f + 0.6f)
+        return (syllable * variation).coerceIn(0f, 0.82f)
     }
 
     /**
@@ -546,9 +599,11 @@ class MonsterAvatarView(context: Context) : View(context) {
     private fun applyExpression(p: Pose): Pose = when (expression) {
         AvatarExpression.NONE -> p
         AvatarExpression.HAPPY -> p.copy(
-            lidL = 0.85f, lidR = 0.85f,
-            jaw = maxOf(p.jaw, 0.34f), wide = 0.10f,
-            earL = -7f, earR = 7f, tilt = p.tilt - 2f
+            lidL = maxOf(p.lidL, 0.38f), lidR = maxOf(p.lidR, 0.38f),
+            // لا نفتح الفم لمجرد انتهاء الرد؛ الفك يتبع الصوت فقط أثناء الكلام.
+            jaw = if (state == AvatarState.State.TALKING) p.jaw else 0f,
+            wide = if (state == AvatarState.State.TALKING) 0.10f else 0f,
+            earL = -4f, earR = 4f, tilt = p.tilt - 1.2f
         )
         AvatarExpression.SURPRISED -> p.copy(
             lidL = 0f, lidR = 0f, pupilScale = 0.68f,
