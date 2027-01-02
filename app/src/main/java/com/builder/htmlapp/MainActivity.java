@@ -1895,24 +1895,12 @@ public class MainActivity extends Activity {
                     agentDone(task, false, "فيه مهمة شغالة دلوقتي. استنى تخلص، أو أوقفها الأول.", false);
                     return;
                 }
-                final android.content.SharedPreferences mp = getSharedPreferences("nova_model", 0);
-                final com.builder.htmlapp.engine.ModelSettings ms = com.builder.htmlapp.engine.ModelSettings.fromValues(
-                        mp.getString("provider", null), mp.getString("baseUrl", null),
-                        mp.getString("profileModel", null) != null ? mp.getString("profileModel", null) : mp.getString("model", null),
-                        mp.getString("apiKey", null));
-                /* The agent shares the same process-wide GGUF manager as local chat; never open a second JNI context. */
-                final com.builder.htmlapp.engine.ModelClient llamaClient =
+                /* الوكيل المحلي طلب مستقل عن دردشة السحابة: يستخدم المحرك الذي اختاره المالك
+                   (GGUF أو LiteRT-LM) مباشرة، ولا يمر عبر ModelRouter الذي قد يوجّه المهام الطويلة إلى Gemini. */
+                final com.builder.htmlapp.engine.ModelClient localAgentClient =
                         com.builder.htmlapp.engine.GgufBrainModelClient.forContext(MainActivity.this);
                 final com.builder.htmlapp.engine.AgentLoop loop = new com.builder.htmlapp.engine.AgentLoop(
-                        com.builder.htmlapp.engine.ModelRouter.clientFor(task, ms,
-                                mp.getBoolean("allowGemini", true) ? mp.getString("geminiKey", null) : null,
-                                mp.getString("geminiModel", null),
-                                new kotlin.jvm.functions.Function0<String>() {
-                                    public String invoke() {
-                                        com.builder.htmlapp.NovaAccessibilityService svc = com.builder.htmlapp.NovaAccessibilityService.instance;
-                                        return svc == null ? null : svc.foregroundPackage();
-                                    }
-                                }, llamaClient, com.builder.htmlapp.net.NovaNet.isOffline(MainActivity.this)),
+                        localAgentClient,
                         new NovaUiController(MainActivity.this), 24);
                 /* نفس سجل الأفعال اللي الأدوات بتكتب فيه، مش ملف تاني: كاتبين على نفس الملف
                    بيلغوا قص بعض. */

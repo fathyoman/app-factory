@@ -1,5 +1,7 @@
 package com.builder.htmlapp.engine
 
+import com.builder.htmlapp.localbrain.EngineKind
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -105,5 +107,15 @@ class ModelRouterTest {
         val d = ModelRouter.FallbackClient(Fake("remote ok"), Fake("local ok"))
         assertEquals("remote ok", d.decide("s", "u"))
         assertTrue(ModelRouter.GEMINI_URL.startsWith("https://"))
+    }
+
+    @Test fun localAgentDispatchUsesTheSelectedGgufEngine() {
+        val selected = selectedLocalManager(EngineKind.GGUF, { "gguf" }, { "litertlm" })
+        assertEquals("gguf", selected)
+    }
+
+    @Test fun localAgentDispatchUsesTheSelectedLiteRtEngine() {
+        val selected = selectedLocalManager(EngineKind.LITERTLM, { "gguf" }, { "litertlm" })
+        assertEquals("litertlm", selected)
     }
 }
