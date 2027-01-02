@@ -60,7 +60,7 @@ object AgentFactorySkills {
             val id = a["agent_id"]?.toLongOrNull() ?: return@tool false to "رقم الوكيل غير صحيح."
             val rows = factory.runs(id)
             if (rows.isEmpty()) true to "الوكيل ده لسه ما اتشغّلوش."
-            else true to rows.joinToString("\\n") { r -> "#" + r.id + " [" + r.status + "] " + r.goal }
+            else true to rows.joinToString("\n") { r -> "#" + r.id + " [" + r.status + "] " + r.goal }
         },
         tool("agent_events", "اعرض سجل الأحداث والتغييرات لتشغيل وكيل. الوسيط: run_id.", mapOf("run_id" to "رقم التشغيل")) { a ->
             val id = a["run_id"]?.toLongOrNull() ?: return@tool false to "رقم التشغيل غير صحيح."
