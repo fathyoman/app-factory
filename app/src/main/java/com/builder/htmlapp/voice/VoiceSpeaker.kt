@@ -45,6 +45,9 @@ class VoiceSpeaker(context: Context) {
     @Volatile var voiceNote: String = ""
         private set
 
+    /** آخر جملة طلعت بالصوت المصري (NativeArz) ولا بمحرك أندرويد؟ الوحش بيحتاج يعرف عشان الفك. */
+    @Volatile private var egyptian = false
+
     fun init() {
         /* الصوت المصري بيتحمّل من دلوقتي، فأول رد يطلع بيه. */
         arz("warm", app)
@@ -157,6 +160,7 @@ class VoiceSpeaker(context: Context) {
         }
         speaking = true
         val ok = arz("speakText", app, t, finished) == true
+        egyptian = ok
         if (ok) voiceNote = "" else speaking = false
         return ok
     }
@@ -172,6 +176,7 @@ class VoiceSpeaker(context: Context) {
     }
 
     private fun speakSystem(t: String, onDone: (() -> Unit)?): Boolean {
+        egyptian = false
         voiceNote = FALLBACK_NOTE
         val engine = tts
         if (engine == null || !ready) {
@@ -207,6 +212,28 @@ class VoiceSpeaker(context: Context) {
         pendingText = null
         pendingDone = null
         cb?.let { main.post(it) }
+    }
+
+    /**
+     * جلسة صوت محرك أندرويد، أو -١ لو المحرك لسه ما قامش أو بيستخدم محرك مخصص.
+     * بتتقرا بعد أول نطق، فالجملة اللي بعدها بتاخد الفك المتحرك بالصوت الحقيقي.
+     */
+    fun audioSessionId(): Int = try { tts?.audioSessionId ?: -1 } catch (_: Throwable) { -1 }
+
+    /** الجملة الحالية بالصوت المصري؟ */
+    fun egyptianSpeaking(): Boolean = egyptian
+
+    /**
+     * مستوى فتح الفك ٠..١ من الـPCM اللي الصوت المصري بيشغّله دلوقت.
+     *
+     * المحرك المصري بيرسم الـAudioTrack بنفسه ومش بيعلن جلسته، فمفيش Visualizer يتعلّق بيها.
+     * بدل كده NativeArz بيحسب المستوى من البلوك اللي راس التشغيل واقف عليه — أدق من الفيزر لأنه
+     * نفس الصوت اللي بيتشغّل مش تسجيل له.
+     */
+    fun egyptianJawLevel(): Float = try {
+        (arz("jawLevel") as? Float) ?: 0f
+    } catch (_: Throwable) {
+        0f
     }
 
     fun stop() {
