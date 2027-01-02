@@ -92,9 +92,46 @@ class ChatClientTest {
     }
 
     @Test
-    fun anEmptyReplyIsAFailureNotABlankBubble() {
+    fun anEmptyReplyIsItsOwnStateNotAFailure() {
         val http = Http(200 to "{\"ok\":true,\"reply\":\"  \",\"model\":\"m1\"}")
-        assertTrue(client(http).chat("إزيك") is ChatClient.Reply.Failed)
+        val r = client(http).chat("إزيك")
+        /* البوت رد، والرد فاضي. «ماردّاش» كلام غلط هنا، والكلام اللي بيتقال للفا بيفرق. */
+        assertTrue(r is ChatClient.Reply.Empty)
+        assertTrue((r as ChatClient.Reply.Empty).why.contains("فاضي"))
+    }
+
+    @Test
+    fun noSkillMeansNoSystemBlockField() {
+        val http = Http()
+        client(http).chat("إزيك", systemBlock = "   ")
+        assertTrue("مفيش حقل خالص", !http.body().has("system_block"))
+    }
+
+    @Test
+    fun theChosenSkillGoesOutAsSystemBlock() {
+        val http = Http()
+        client(http).chat("لخّصلي", systemBlock = "  المهارة: ٣ نقط.  ")
+        assertEquals("المهارة: ٣ نقط.", http.body().getString("system_block"))
+    }
+
+    @Test
+    fun theSystemBlockIsCappedBeforeItGoesOut() {
+        val http = Http()
+        client(http).chat("لخّصلي", systemBlock = "ا".repeat(BotPrompt.MAX_BLOCK + 200))
+        assertEquals(BotPrompt.MAX_BLOCK, http.body().getString("system_block").length)
+    }
+
+    @Test
+    fun theResponseSaysWhichPromptTheBotUsed() {
+        val http = Http(200 to "{\"ok\":true,\"reply\":\"أهلا\",\"model\":\"m1\",\"prompt_source\":\"client_system_block\"}")
+        val r = client(http).chat("إزيك", systemBlock = "المهارة")
+        assertEquals(BotPrompt.CLIENT_BLOCK, (r as ChatClient.Reply.Ok).promptSource)
+    }
+
+    @Test
+    fun anOldBotWithoutTheFieldStillWorks() {
+        val r = client(Http()).chat("إزيك")
+        assertEquals("", (r as ChatClient.Reply.Ok).promptSource)
     }
 
     @Test

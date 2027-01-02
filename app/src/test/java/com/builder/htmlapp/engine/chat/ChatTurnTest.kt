@@ -95,6 +95,36 @@ class ChatTurnTest {
     }
 
     @Test
+    fun anEmptyBotReplyComesBackAsEmptyNotAsAFailure() {
+        val http = Http(200 to "{\"ok\":true,\"reply\":\"\",\"model\":\"m1\"}")
+        val r = turn(http, Shared(count = 5)).reply("إزيك", emptyList())
+        assertTrue(r is ChatTurn.Result.Empty)
+        assertTrue((r as ChatTurn.Result.Empty).why.contains("فاضي"))
+    }
+
+    @Test
+    fun theSkillBlockGoesOutWithTheBotTurn() {
+        val http = Http()
+        turn(http, Shared(count = 10)).reply(
+            "لخّصلي",
+            emptyList(),
+            emptyList(),
+            AnswerSource.BOT,
+            "المهارة: ٣ نقط."
+        )
+        val body = http.bodies("/chat").last()
+        assertTrue("البلوك وصل للبوت", body.contains("system_block"))
+        assertTrue(body.contains("المهارة: ٣ نقط."))
+    }
+
+    @Test
+    fun withoutASkillTheBotTurnCarriesNoBlock() {
+        val http = Http()
+        turn(http, Shared(count = 10)).reply("إزيك", emptyList())
+        assertTrue("مفيش حقل فاضي", !http.bodies("/chat").last().contains("system_block"))
+    }
+
+    @Test
     fun aRefusedTokenInBotModeIsAFailure() {
         val http = Http(403 to "{\"ok\":false,\"error\":\"unauthorized\"}")
         val r = turn(http, Shared(count = 5)).reply("إزيك", emptyList())

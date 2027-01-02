@@ -580,18 +580,23 @@ class ChatScreen(
     }
 
     /**
+     * المهارة المختارة للسؤال ده، من **مفاتيحه الشغالة**. مكان واحد للاختيار: المحلي بياخد
+     * برومبت كامل، والبوت بياخد بلوك المهارة بس.
+     */
+    private fun skillPick(question: String): com.builder.htmlapp.engine.skills.SkillCatalog.Pick {
+        val catalog = skillCatalog ?: return com.builder.htmlapp.engine.skills.SkillCatalog.Pick.None
+        val enabled = try { SkillsStore(act).enabled() } catch (_: Throwable) { emptySet() }
+        return try { catalog.pick(question, SkillPick.allowed(enabled)) } catch (_: Throwable) {
+            com.builder.htmlapp.engine.skills.SkillCatalog.Pick.None
+        }
+    }
+
+    /**
      * البرومبت اللي بيتبعت للموديل: الشخصية، ومعه المهارة اللي الكتالوج اختارها من **مفاتيحه
      * الشغالة**. من غير المفاتيح دي، المفتاح في شاشة المهارات كان شكله بس.
      */
-    private fun systemPrompt(question: String): String {
-        val base = session.system()
-        val catalog = skillCatalog ?: return base
-        val enabled = try { SkillsStore(act).enabled() } catch (_: Throwable) { emptySet() }
-        val pick = try { catalog.pick(question, SkillPick.allowed(enabled)) } catch (_: Throwable) {
-            com.builder.htmlapp.engine.skills.SkillCatalog.Pick.None
-        }
-        return SkillPick.prompt(base, SkillPick.block(pick))
-    }
+    private fun systemPrompt(question: String): String =
+        BotTurn.localPrompt(session.system(), skillPick(question))
 
     /* ---------- المرفق والمذاكرة ---------- */
 
@@ -872,6 +877,8 @@ class ChatScreen(
         /* أمر واضح لفعل («افتح واتساب» · «شغّل الفلاشة» · «فكرني بعد نص ساعة») بيروح للأداة
            مباشرة — مش للموديل. لو الأداة عملت كارت، الكارت بيظهر وتحته «مستني موافقتك». */
         val cmd = if (tool == null) NativeCommands.parse(line.text) else null
+        /* كل دور بيبدأ من غير حكم على البوت: الحالة دي بتتكتب في الدور ده بس. */
+        botEmpty = false
         /* القرار كله في [ChatRoute]: الحلقة مش بتاخد السؤال إلا لو فيه موديل جاهز فعلًا. */
         when (ChatRoute.choose(tool != null, cmd != null, NativeUiFlag.toolLoopEnabled(act), NativeAgent.available(act))) {
             ChatRoute.Kind.TOOL -> startTool(tool!!, line.text)
@@ -999,15 +1006,28 @@ class ChatScreen(
     /** جملة التبديل اللي بتتحط مع رد الموبايل. */
     private var deviceNote: String = ""
 
-    /** نص البوت من /chat، أو null لو ماردّش. */
+    /** البوت رد في الدور ده، والرد كان فاضي (مش «ماردّاش»). بيتكتب من ثريد وبيتقرا على الواجهة. */
+    @Volatile private var botEmpty: Boolean = false
+
+    /**
+     * نص البوت من /chat، أو null لو ماردّش.
+     *
+     * المهارة اللي الكتالوج اختارها بتروح مع الطلب في `system_block` — البلوك ده هو اللي بيخلّي
+     * مفتاح المهارات شغال على رد البوت كمان، مش على المحلي بس. و`prompt_source` اللي بيرجع
+     * بيتكتب في اللوج، عشان البيلد الجاي يثبت إن البوت استخدمه فعلًا.
+     */
     private fun botText(question: String, passages: List<NativeBookSkills.Passage>): String? {
         val turn = chatTurn() ?: return null
+        val block = BotTurn.block(skillPick(question))
         val r = turn.reply(
             question,
             historyLines(question),
             passages.map { BookPassage(it.book, it.heading, it.text) },
-            AnswerSource.BOT
+            AnswerSource.BOT,
+            block ?: ""
         )
+        BotTurn.log(r, sent = block != null)?.let { android.util.Log.i("NOVA_CHAT", it) }
+        if (BotTurn.empty(r)) botEmpty = true
         return when (r) {
             is ChatTurn.Result.Remote -> r.text
             else -> null
@@ -1041,7 +1061,7 @@ class ChatScreen(
 
     /** رد من واحد من الاتنين، ومعه — لو حصل تبديل — مين ماردّش. */
     private fun showRouted(question: String, a: ReplyRoute.Answer) {
-        val note = ReplyPlan.switchNote(a.failed, a.answered)
+        val note = BotTurn.note(a.failed, a.answered, botEmpty)
         val text = if (note.isEmpty()) a.text else a.text + "\n" + note
         val tv = addBubble(text, mine = false)
         setBusy(false)
@@ -1224,7 +1244,7 @@ class ChatScreen(
         when (answer) {
             is NativeBrain.Answer.Ok -> {
                 if (answer.text.isBlank()) {
-                    tv.text = "الرد رجع فاضي."
+                    tv.text = BotTurn.lastLine(botEmpty, "الرد رجع فاضي.")
                     tv.setTextColor(BAD)
                 } else {
                     tv.text = answer.text
@@ -1234,6 +1254,9 @@ class ChatScreen(
                 }
             }
             is NativeBrain.Answer.Failed -> {
+                /* السبب هنا فعل حقيقي (مفيش موديل منزّل · ذاكرة مش كفاية) وفيه خطوة يعملها،
+                   فبيتفضل زي ما هو. حكاية البوت الفاضي بتتقال في سطر التبديل، وفي الحالة اللي
+                   مفيش فيها أي كلام تاني. */
                 val said = explain(answer.kind, answer.reason)
                 tv.text = said
                 tv.setTextColor(BAD)

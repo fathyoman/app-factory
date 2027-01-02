@@ -21,7 +21,11 @@ data class BookPassage(val book: String, val heading: String, val text: String)
  *    لجهاز جديد لسه مفيش عنده ذاكرة. اللي بيقرر ده [ChatTurn].
  *  - `passages` بيتبعت لما الموبايل يلاقي مقاطع في الكتب، عشان الرد يتبني على الكتب مش على معرفة
  *    الموديل. لو السيرفر مابيقراهوش، الطلب بيفضل سليم (حقل زيادة) والرد بييجي من الموديل.
- *  - الرد الفاضي فشل مش نجاح: شات بيبيّن فقاعة فاضية أسوأ من رسالة بتقول إن مفيش رد.
+ *  - الرد الفاضي فشل مش نجاح: شات بيبيّن فقاعة فاضية أسوأ من رسالة بتقول إن مفيش رد. وده
+ *    ليه حالته لوحده ([Reply.Empty]): البوت رد، والرد فاضي — أشهر سبب إن الموديل طلب بحث
+ *    والبحث فشل عنده. «ماردّاش» كلام تاني، ومينفعش يتقال وهو رد.
+ *  - `system_block` بيتبعت بس لما التطبيق يكون مختار مهارة ([BotPrompt.payload]): غياب الحقل
+ *    معناه «البوت يختار بنفسه»، والفاضي مش بيتبعت خالص.
  */
 class ChatClient(
     private val baseUrl: String,
@@ -30,16 +34,20 @@ class ChatClient(
 ) {
 
     sealed class Reply {
-        data class Ok(val text: String, val model: String) : Reply()
+        data class Ok(val text: String, val model: String, val promptSource: String = "") : Reply()
         data class Unauthorized(val error: String) : Reply()
         data class NoProvider(val error: String) : Reply()
+
+        /** البوت رد ٢٠٠ و`ok`، والرد نفسه فاضي. ده مش فشل اتصال — ده رد موجود وفاضي. */
+        data class Empty(val why: String) : Reply()
         data class Failed(val reason: String) : Reply()
     }
 
     fun chat(
         text: String,
         history: List<ChatTurnLine> = emptyList(),
-        passages: List<BookPassage> = emptyList()
+        passages: List<BookPassage> = emptyList(),
+        systemBlock: String = ""
     ): Reply {
         val said = text.trim()
         if (said.isEmpty()) return Reply.Failed("مفيش نص أبعته")
@@ -64,6 +72,9 @@ class ChatClient(
             )
         }
         if (p.length() > 0) body.put("passages", p)
+        /* المهارة اللي التطبيق اختارها. البوت بيحطها على برومبته وبيبطّل اختياره هو، فالحقل ده
+           هو الفرق بين مفتاح المهارات إنه يشتغل أو يبقى شكله بس. */
+        BotPrompt.payload(systemBlock)?.let { body.put("system_block", it) }
 
         val (code, raw) = http("POST", baseUrl.trimEnd('/') + "/chat", body.toString())
         val o = parse(raw)
@@ -72,8 +83,8 @@ class ChatClient(
             200 -> {
                 if (o == null || !o.optBoolean("ok", false)) return Reply.Failed("رد /chat مش مفهوم")
                 val reply = o.optString("reply", "").trim()
-                if (reply.isEmpty()) return Reply.Failed("الرد رجع فاضي")
-                Reply.Ok(reply, o.optString("model", ""))
+                if (reply.isEmpty()) return Reply.Empty("البوت رجّع رد فاضي")
+                Reply.Ok(reply, o.optString("model", ""), o.optString("prompt_source", ""))
             }
             400 -> Reply.Failed(if (err.isEmpty()) "نص فاضي" else err)
             403 -> Reply.Unauthorized(if (err.isEmpty()) "unauthorized" else err)

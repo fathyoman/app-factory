@@ -34,7 +34,9 @@ class NativeChatWiringTest {
             main.contains("com.builder.htmlapp.nativeui.NativeShellActivity.class")
         )
         val flag = read("app/src/main/java/com/builder/htmlapp/nativeui/NativeUiFlag.kt")
-        assertTrue("the flag must default to off", flag.contains("getBoolean(KEY_CHAT, false)"))
+        /* الافتراضي اتقلب في ٢ يناير: الشل بقى الواجهة اللي بتفتح، والصفحة بقت هي البديل اللي
+           بيتفتح من جواه. التست بيثبّت الافتراضي الحالي — مش إنه مقفول للأبد. */
+        assertTrue("the flag must default to on", flag.contains("getBoolean(KEY_CHAT, true)"))
     }
 
     /** الرجوع من الإعدادات/الحالة لازم يرجّع للشات، مش يقفل التطبيق. */
@@ -149,7 +151,15 @@ class NativeChatWiringTest {
     }
 
     /**
-     * الصفحة بتفضل المصدر الوحيد للواجهة لحد ما تتشال: الشاشات الأصلية مابتعدّلش عليها.
+     * الصفحة بتفضل المصدر الوحيد للواجهة القديمة: الشاشات الأصلية مابتعدّلش عليها ومابتفتحهاش.
+     *
+     * فيه استثناء واحد، ومكتوب بالاسم هنا: [PAGE_EXCEPTION]. `SkillsHandoff` بيفتح الصفحة مرة
+     * واحدة في WebView بحجم ١×١ مش باين، عشان ينقل مفاتيح المهارات اللي عايشة جواها قبل ما فا
+     * يشوف أي حاجة — ده تحميل للأصل في WebView، مش الشل بيرجع للصفحة.
+     *
+     * الاستثناء ملف واحد وثابت واحد بالحرف، مش تصريح عام للصفحة: أي إشارة تانية في أي ملف
+     * (وكمان إشارة تانية في نفس الملف) بتوقّع التست، و[theExceptionListHasExactlyOneEntry]
+     * بيمنع إن حد يزوّد استثناء تاني بهدوء.
      */
     @Test
     fun theNativeScreensNeverWriteThePage() {
@@ -158,11 +168,41 @@ class NativeChatWiringTest {
         assertTrue("the nativeui package has no sources", files.isNotEmpty())
         for (f in files) {
             if (!f.isFile) continue
-            val text = f.readText()
+            var text = f.readText()
+            val allowed = pageExceptions().firstOrNull { it.file == f.name }
+            if (allowed != null) {
+                assertTrue(
+                    f.name + " must still load the page through its one allowed constant",
+                    text.contains(allowed.constant)
+                )
+                /* الاستثناء بيتشال من النص وبعدها نفس المنع بيتطبّق: إشارة تانية في نفس الملف بتقع. */
+                text = text.replace(allowed.constant, "")
+            }
             assertTrue(
                 f.name + " must not touch the web page",
                 !text.contains("index.html") && !text.contains("app.html")
             )
         }
+    }
+
+    @Test
+    fun theExceptionListHasExactlyOneEntry() {
+        val list = pageExceptions()
+        assertEquals("استثناء واحد بالظبط، ومش أي حاجة تانية", 1, list.size)
+        assertEquals("SkillsHandoff.kt", list[0].file)
+        assertEquals(PAGE_EXCEPTION.constant, list[0].constant)
+    }
+
+    /** استثناء بالاسم: ملف واحد، وثابت واحد. مش «الصفحة مسموحة» بشكل عام. */
+    private data class PageException(val file: String, val constant: String)
+
+    private fun pageExceptions(): List<PageException> = listOf(PAGE_EXCEPTION)
+
+    private companion object {
+        /** الأصل اللي بيتحمّل في الـWebView المخفي: نفس المسار اللي التطبيق بيفتحه. */
+        val PAGE_EXCEPTION = PageException(
+            file = "SkillsHandoff.kt",
+            constant = "const val PAGE = \"file:///android_asset/www/index.html\""
+        )
     }
 }

@@ -46,11 +46,30 @@ object ReplyPlan {
     }
 
     /** جملة الفقاعة لما حصل تبديل: بتقول مين ماردّش ومين رد. */
-    fun switchNote(failed: List<Brain>, answered: Brain): String {
+    fun switchNote(failed: List<Brain>, answered: Brain): String =
+        switchNote(failed, answered, emptySet())
+
+    /**
+     * نفس الجملة، ومعاها الفرق اللي كان بيضيع: دماغ ردّت **رد فاضي** مش «ماردّتش».
+     *
+     * البوت لما الموديل بتاعه يطلب بحث والبحث يفشل بيرجع ٢٠٠ ورد فاضي. القول وقتها إنه «ماردّاش»
+     * كلام مش صح، وصاحب الجهاز بيفتكر البوت وقع وهو رد.
+     */
+    fun switchNote(failed: List<Brain>, answered: Brain, empty: Set<Brain>): String {
         if (failed.isEmpty()) return ""
-        val who = failed.joinToString(" و") { it.label }
-        return "(" + who + " ماردّاش، والرد ده من " + answered.label + ")"
+        val who = failed.joinToString(" و") {
+            if (empty.contains(it)) it.label + " رجّع رد فاضي" else it.label + " ماردّاش"
+        }
+        return "(" + who + "، والرد ده من " + answered.label + ")"
     }
+
+    /**
+     * الجملة الوحيدة لما مفيش رد خالص والبوت كان منهم رد فاضي.
+     *
+     * فقاعة فاضية أسوأ من اعتذار: السطر ده صادق (البوت رد فاضي، ومفيش بديل رد) وبيقول الخطوة
+     * اللي بعده.
+     */
+    const val EMPTY_TURN_LINE = "البوت رجّع رد فاضي، ومفيش رد من الباقي. جرّب تسأل تاني."
 }
 
 /**

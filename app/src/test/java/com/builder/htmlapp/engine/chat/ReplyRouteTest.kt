@@ -38,6 +38,23 @@ class ReplyRouteTest {
     }
 
     @Test
+    fun anEmptyBotReplyIsSaidAsEmptyNotAsNoAnswer() {
+        val c = Calls()
+        val a = c.route("", "من المزوّد").network("إزيك", AnswerSource.BOT)!!
+        assertEquals(ReplyPlan.Brain.CLOUD, a.answered)
+        val note = ReplyPlan.switchNote(a.failed, a.answered, setOf(ReplyPlan.Brain.BOT))
+        assertTrue("الرد الفاضي بيتقال", note.contains("البوت رجّع رد فاضي"))
+        assertTrue("ومش «ماردّاش»", !note.contains("ماردّاش"))
+        assertTrue(note.contains("موديل التطبيق"))
+    }
+
+    @Test
+    fun theSameNoteKeepsItsOldWordingWhenNothingWasEmpty() {
+        val note = ReplyPlan.switchNote(listOf(ReplyPlan.Brain.BOT), ReplyPlan.Brain.CLOUD)
+        assertEquals("(البوت ماردّاش، والرد ده من موديل التطبيق)", note)
+    }
+
+    @Test
     fun inModelModeTheProviderIsFirstAndTheBotIsTheFallback() {
         val c = Calls()
         val a = c.route("من البوت", null).network("إزيك", AnswerSource.MODEL)!!
