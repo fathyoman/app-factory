@@ -118,6 +118,7 @@ public class NovaAliveService extends Service {
     }
 
     @Override public void onDestroy() {
+        try { com.builder.htmlapp.engine.queue.CommandPollerAndroid.INSTANCE.stop(); } catch (Throwable ignored) {}
         getSharedPreferences(PREFS, 0).edit().putBoolean("on", false).apply();
         super.onDestroy();
     }
@@ -130,6 +131,12 @@ public class NovaAliveService extends Service {
         try {
             if (tgWanted(this) && isOn(this)) { NovaTelegram.get(this).startPolling(); }
             else { NovaTelegram.get(this).stopPolling(); }
+        } catch (Throwable ignored) {}
+        /* طابور أوامر تليجرام: بيبدأ بس لما الجهاز يكون مقرون (توكن مشفّر في الـprefs)، وبيموت
+           مع الخدمة. مش مقرون = مفيش اتصال بالسوكت ولا بالبولينج خالص. */
+        try {
+            if (isOn(this)) { com.builder.htmlapp.engine.queue.CommandPollerAndroid.INSTANCE.start(this); }
+            else { com.builder.htmlapp.engine.queue.CommandPollerAndroid.INSTANCE.stop(); }
         } catch (Throwable ignored) {}
     }
 
