@@ -17,7 +17,4 @@ object BrainAsk {
 
     /** المهلة: بتلغي التوليد فعلًا، والكلام بيقول إن ده اللي حصل. */
     fun timeoutText(): String = "الرد خد وقت أطول من المتوقع، ووقفت التوليد. جرّب تاني، ولو حصل كل مرة جرّب موديل أصغر."
-
-    /** true = الطلب الجديد بيتقبل. */
-    fun canStart(inFlight: Boolean): Boolean = !inFlight
 }

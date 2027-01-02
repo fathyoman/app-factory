@@ -36,15 +36,37 @@ object NativeBrain {
     /** مهلة قصيرة بعد الإلغاء قبل ما القفل يتفك لو المحرك ما رجعش. */
     const val RELEASE_GRACE_MS = 5_000L
 
-    /** رد شغال بالفعل؟ واحد بس في المرة: الخيط واحد، والطابور معناه سؤال مستني من غير ما يدري. */
-    @Volatile private var inFlight = false
+    /** الخيط بيتغيّر لو علّق: [worker] مش final بقصد. */
+    @Volatile private var worker: java.util.concurrent.ExecutorService = newWorker()
 
-    private val worker = Executors.newSingleThreadExecutor { r ->
+    private fun newWorker(): java.util.concurrent.ExecutorService = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-native-chat").apply { isDaemon = true }
+    }
+
+    /** وقّف الخيط المعلّق وافتح واحد جديد: أي نتيجة جاية من القديم بترمى. */
+    private fun retireWorker() {
+        val old = worker
+        worker = newWorker()
+        try { old.shutdownNow() } catch (_: Throwable) {}
     }
     private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "nova-native-watchdog").apply { isDaemon = true }
     }
+
+    /**
+     * الحالة اللي بتقرر: الإلغاء، والخيط اللي بيتوقّف. الجدولة متحقنة عشان المسار ده يتجرّب
+     * بالتشغيل في التست، مش بالبحث عن اسم ثابت في الملف.
+     */
+    /** آخر سياق استخدمه [ask]، عشان الإلغاء من المهلة يلاقي المحرك الصح. */
+    @Volatile private var lastApp: Context? = null
+
+    private val runner = BrainRunner(
+        schedule = { ms, action -> watchdog.schedule({ action() }, ms, TimeUnit.MILLISECONDS); Unit },
+        cancelEngine = { lastApp?.let { stop(it) } },
+        retireWorker = { retireWorker() },
+        watchdogMs = WATCHDOG_MS,
+        graceMs = RELEASE_GRACE_MS,
+    )
 
     fun ask(
         ctx: Context,
@@ -54,35 +76,25 @@ object NativeBrain {
         done: (Answer) -> Unit
     ) {
         val app = ctx.applicationContext
+        val gate = AnswerGate()
+        val deliver: (Answer) -> Unit = { a -> gate.deliver { done(a) } }
+        lastApp = app
         /* طلب والتاني شغال: بنقولها له بدل ما الطلب يصطف بصمت ورا توليد ممكن يكون علّق. */
-        if (!BrainAsk.canStart(inFlight)) {
+        if (!runner.begin {
+                deliver(Answer.Failed(BrainAsk.timeoutText(), BrainAsk.KIND_TIMEOUT))
+            }
+        ) {
             done(Answer.Failed(BrainAsk.busyText(), BrainAsk.KIND_BUSY))
             return
         }
-        inFlight = true
-        val gate = AnswerGate()
-        val deliver: (Answer) -> Unit = { a -> gate.deliver { done(a) } }
-        watchdog.schedule({
-            /* المهلة بتلغي التوليد فعلًا قبل ما تقول إنه طال: قبل كده كانت بتسيب المحرك بيكمّل
-               وشغله بيترمي، والشغل اللي بعده بيصطف على نفس الخيط. */
-            try { stop(app) } catch (_: Throwable) {}
-            deliver(Answer.Failed(BrainAsk.timeoutText(), BrainAsk.KIND_TIMEOUT))
-            /* لو الإلغاء ما رجعش بالخيط بسرعة، بنفكّ القفل بعد مهلة قصيرة — تطبيق «مشغول»
-               للأبد أسوأ من محاولة جديدة، واللوج بيقول إن ده اللي حصل. */
-            watchdog.schedule({
-                if (inFlight) {
-                    inFlight = false
-                    android.util.Log.i("NOVA_CHAT", "watchdog: المحرك ما رجعش بعد الإلغاء — فكيت القفل")
-                }
-            }, RELEASE_GRACE_MS, TimeUnit.MILLISECONDS)
-        }, WATCHDOG_MS, TimeUnit.MILLISECONDS)
+        val gen = runner.generation
         worker.execute {
             val answer = try {
                 run(app, system, prompt, onChunk)
             } catch (t: Throwable) {
                 Answer.Failed(t.javaClass.simpleName + ": " + (t.message ?: ""), "ENGINE")
             }
-            inFlight = false
+            runner.finish(gen)
             deliver(answer)
         }
     }
