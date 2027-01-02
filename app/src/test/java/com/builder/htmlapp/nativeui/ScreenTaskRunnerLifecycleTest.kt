@@ -30,6 +30,6 @@ class ScreenTaskRunnerLifecycleTest {
         assertTrue("worker completion always clears busy state",
             src.contains("finally {\n                    synchronized(lifecycleLock) { running = false }"))
         assertTrue("executor submission failures clear busy state",
-            src.contains("catch (t: Throwable) {\n            synchronized(lifecycleLock) { running = false }"))
+            src.contains("clearActiveGoal()\n            synchronized(lifecycleLock) { running = false }"))
     }
 }
