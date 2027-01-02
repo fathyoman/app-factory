@@ -30,6 +30,8 @@ class NativeShellActivity : Activity() {
         fun openSettings()
         fun openStatus()
         fun openLibrary()
+        fun openBrain()
+        fun openMemory()
         /** عنوان الهيدر: الشاشة اللي بتغيّر عنوانها (المكتبة وانت جوه كتاب) بتقوله للشل. */
         fun setTitle(title: String)
         /** true = الكلام المحفوظ اتمسح فعلًا. الشاشة اللي بتنادي بتقول الحقيقة دي، مش وعد. */
@@ -63,11 +65,15 @@ class NativeShellActivity : Activity() {
     private lateinit var statusBtn: Button
     private lateinit var packsBtn: Button
     private lateinit var libraryBtn: Button
+    private lateinit var brainBtn: Button
+    private lateinit var memoryBtn: Button
     private var chat: ChatScreen? = null
     private var settings: SettingsScreen? = null
     private var status: StatusScreen? = null
     private var packs: PacksScreen? = null
     private var library: LibraryScreen? = null
+    private var brain: BrainScreen? = null
+    private var memory: MemoryScreen? = null
     private var current: Screen? = null
     private var resumed = false
 
@@ -76,6 +82,8 @@ class NativeShellActivity : Activity() {
         override fun openSettings() = showSettings()
         override fun openStatus() = showStatus()
         override fun openLibrary() = showLibrary()
+        override fun openBrain() = showBrain()
+        override fun openMemory() = showMemory()
         override fun setTitle(title: String) {
             titleView.text = title
         }
@@ -103,6 +111,8 @@ class NativeShellActivity : Activity() {
         root.setBackgroundColor(BG)
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
+        /* التابات بقت أكتر من اللي ياخدهم سطر على تليفون: بقت شريط بيتزحلق بدل ما تتقص.
+           الشات/الإعدادات/الحالة/الحزم/المكتبة/المخ/الذاكرة/الواجهة القديمة — كلهم موجودين. */
         val header = LinearLayout(this)
         header.orientation = LinearLayout.HORIZONTAL
         header.gravity = Gravity.CENTER_VERTICAL
@@ -114,42 +124,61 @@ class NativeShellActivity : Activity() {
         titleView.setTypeface(titleView.typeface, Typeface.BOLD)
         header.addView(titleView)
 
+        val tabs = LinearLayout(this)
+        tabs.orientation = LinearLayout.HORIZONTAL
+        val tabScroll = android.widget.HorizontalScrollView(this)
+        tabScroll.isHorizontalScrollBarEnabled = false
+        tabScroll.addView(tabs, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         chatBtn = Button(this)
         chatBtn.text = "الشات"
         chatBtn.textSize = 12f
         chatBtn.setOnClickListener { showChat() }
-        header.addView(chatBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        tabs.addView(chatBtn)
 
         settingsBtn = Button(this)
         settingsBtn.text = "الإعدادات"
         settingsBtn.textSize = 12f
         settingsBtn.setOnClickListener { showSettings() }
-        header.addView(settingsBtn)
+        tabs.addView(settingsBtn)
 
         statusBtn = Button(this)
         statusBtn.text = "الحالة"
         statusBtn.textSize = 12f
         statusBtn.setOnClickListener { showStatus() }
-        header.addView(statusBtn)
+        tabs.addView(statusBtn)
 
         packsBtn = Button(this)
         packsBtn.text = "الحزم"
         packsBtn.textSize = 12f
         packsBtn.setOnClickListener { showPacks() }
-        header.addView(packsBtn)
+        tabs.addView(packsBtn)
 
         libraryBtn = Button(this)
         libraryBtn.text = "المكتبة"
         libraryBtn.textSize = 12f
         libraryBtn.setOnClickListener { showLibrary() }
-        header.addView(libraryBtn)
+        tabs.addView(libraryBtn)
+
+        brainBtn = Button(this)
+        brainBtn.text = "المخ"
+        brainBtn.textSize = 12f
+        brainBtn.setOnClickListener { showBrain() }
+        tabs.addView(brainBtn)
+
+        memoryBtn = Button(this)
+        memoryBtn.text = "الذاكرة"
+        memoryBtn.textSize = 12f
+        memoryBtn.setOnClickListener { showMemory() }
+        tabs.addView(memoryBtn)
 
         val old = Button(this)
         old.text = "الواجهة القديمة"
         old.textSize = 11f
         old.setOnClickListener { host.leaveToWeb() }
-        header.addView(old)
+        tabs.addView(old)
         root.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(tabScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -196,11 +225,15 @@ class NativeShellActivity : Activity() {
         status?.destroy()
         packs?.destroy()
         library?.destroy()
+        brain?.destroy()
+        memory?.destroy()
         chat = null
         settings = null
         status = null
         packs = null
         library = null
+        brain = null
+        memory = null
         current = null
         super.onDestroy()
     }
@@ -245,6 +278,16 @@ class NativeShellActivity : Activity() {
         show(s)
     }
 
+    private fun showBrain() {
+        val s = brain ?: BrainScreen(this, host).also { brain = it }
+        show(s)
+    }
+
+    private fun showMemory() {
+        val s = memory ?: MemoryScreen(this, host).also { memory = it }
+        show(s)
+    }
+
     private fun showPacks() {
         val s = packs ?: PacksScreen(this).also { packs = it }
         show(s)
@@ -267,6 +310,8 @@ class NativeShellActivity : Activity() {
         statusBtn.isEnabled = next !== status
         packsBtn.isEnabled = next !== packs
         libraryBtn.isEnabled = next !== library
+        brainBtn.isEnabled = next !== brain
+        memoryBtn.isEnabled = next !== memory
         if (resumed) next.resume()
     }
 
