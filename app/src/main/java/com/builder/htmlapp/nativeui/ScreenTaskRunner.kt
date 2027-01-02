@@ -115,7 +115,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val old = prefs.getString(KEY_ACTIVE_PROGRESS, "").orEmpty()
             val next = (old.lineSequence().filter { it.isNotBlank() } + entry).toList().takeLast(ScreenTask.MAX_STEPS).joinToString("\n")
-            prefs.edit().putString(KEY_ACTIVE_PROGRESS, next).apply()
+            prefs.edit().putString(KEY_ACTIVE_PROGRESS, next).commit()
         } catch (t: Throwable) { }
     }
 
