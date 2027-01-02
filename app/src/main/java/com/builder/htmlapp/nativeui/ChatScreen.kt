@@ -66,14 +66,14 @@ class ChatScreen(
     private lateinit var list: LinearLayout
     private lateinit var scroller: ScrollView
     private lateinit var input: EditText
-    private lateinit var sendBtn: Button
-    private lateinit var offlineBtn: Button
-    private lateinit var engineBtn: Button
-    private lateinit var seeBtn: Button
-    private lateinit var attachBtn: Button
-    private lateinit var studyBtn: Button
-    private lateinit var camBtn: Button
-    private lateinit var micBtn: Button
+    private lateinit var sendBtn: android.widget.ImageButton
+    private lateinit var offlineBtn: android.widget.ImageButton
+    private lateinit var engineBtn: android.widget.ImageButton
+    private lateinit var seeBtn: android.widget.ImageButton
+    private lateinit var attachBtn: android.widget.ImageButton
+    private lateinit var studyBtn: android.widget.ImageButton
+    private lateinit var camBtn: android.widget.ImageButton
+    private lateinit var micBtn: android.widget.ImageButton
     private lateinit var statusLine: TextView
     private lateinit var cardBar: LinearLayout
     /* الوحش فوق شريط الكتابة: ٨٤×٩٤dp، خلفية شفافة، ومابياخدش بلوك من الشات. */
@@ -97,12 +97,7 @@ class ChatScreen(
         /* الشل بقى الافتراضي، والنسخ بيحصل في WebView مخفي بعد ما الشل يقوم (SkillsHandoff).
            فالسطر بيستنى شوية الأول: لو النسخ تم، ما بيتقالش حاجة خالص — ومفيش خطوة على فا.
            لو ما تمّش، بيبقى الطريق الاحتياطي معروف. */
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            try {
-                if (!SkillsStore(act).imported()) addBubble(ChatExtras.handoffNote(), mine = false, failed = false)
-            } catch (_: Throwable) {
-            }
-        }, HANDOFF_GRACE_MS)
+        awaitHandoff()
         refreshPersona()
         refreshStatus()
         /* تقرير المهمة على الشاشة بيوصل هنا: الحلقة بتشتغل في الخلفية، والتقرير بيتحط في الشات. */
@@ -260,6 +255,7 @@ class ChatScreen(
         val root = LinearLayout(act)
         root.orientation = LinearLayout.VERTICAL
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root.setBackgroundColor(ChatSkin.BG)
 
         statusLine = TextView(act)
         statusLine.setTextColor(MUTED)
@@ -270,7 +266,9 @@ class ChatScreen(
         scroller = ScrollView(act)
         list = LinearLayout(act)
         list.orientation = LinearLayout.VERTICAL
-        list.setPadding(dp(10), dp(4), dp(10), dp(10))
+        /* ٦٤px في الصفحة مساحة الهيدر العايم فوقها؛ الهيدر هنا في التخطيط نفسه، فالفجوة
+           اللي بتتشاف هي نفسها بـ١٢ — النتيجة هي هي، مش الميكانيزم. */
+        list.setPadding(dp(ChatSkin.CHAT_PAD_SIDE), dp(ChatSkin.CHAT_PAD_TOP_FLOW), dp(ChatSkin.CHAT_PAD_SIDE), dp(ChatSkin.CHAT_PAD_BOTTOM))
         scroller.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -281,74 +279,55 @@ class ChatScreen(
         cardBar.setPadding(dp(10), dp(6), dp(10), dp(6))
         root.addView(cardBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        /* الزراير الزيادة: نفس اللي في الصفحة، بس بتشتغل على نفس المفاتيح الأصلية —
-           «بدون نت» بيقفل NovaNet، و«الموديل» بيغيّر EngineChoice، و«شوف معايا» بيشغّل الخدمة. */
-        val extras = LinearLayout(act)
-        extras.orientation = LinearLayout.HORIZONTAL
-        extras.setPadding(dp(8), 0, dp(8), 0)
+        /* شريط الكتابة زي الصفحة بالحرف (index.html:1024-1032 · 132-163): حاوية واحدة مدوّرة،
+           والأيقونات بنفس الترتيب — موديل، بدون نت، شوف معايا، مربع الكتابة، إرفاق، كاميرا،
+           مذاكرة، ميك، إرسال.
 
-        offlineBtn = Button(act)
-        offlineBtn.text = "بدون نت"
-        offlineBtn.textSize = 11f
-        offlineBtn.setOnClickListener { toggleOffline() }
-        extras.addView(offlineBtn)
-
-        engineBtn = Button(act)
-        engineBtn.text = "الموديل"
-        engineBtn.textSize = 11f
-        engineBtn.setOnClickListener { switchEngine() }
-        extras.addView(engineBtn)
-
-        seeBtn = Button(act)
-        seeBtn.text = "شوف معايا"
-        seeBtn.textSize = 11f
-        seeBtn.setOnClickListener { toggleSee() }
-        extras.addView(seeBtn)
-
-        attachBtn = Button(act)
-        attachBtn.text = "إرفاق"
-        attachBtn.textSize = 11f
-        attachBtn.setOnClickListener { pickFile() }
-        extras.addView(attachBtn)
-
-        studyBtn = Button(act)
-        studyBtn.text = "مذاكرة"
-        studyBtn.textSize = 11f
-        studyBtn.setOnClickListener { toggleStudy() }
-        extras.addView(studyBtn)
-
-        camBtn = Button(act)
-        camBtn.text = "كاميرا"
-        camBtn.textSize = 11f
-        camBtn.setOnClickListener { onCamera() }
-        extras.addView(camBtn)
-        root.addView(extras, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
+           الأيقونات مش نصوص: اللي كان بيحصل في ١٤٨٣ إن ستة أزرار نص في سطر واحد اتزنقوا،
+           وآخر زرار اتقص وحروفه بان ناقصة («مداكرة»). الصفحة نفسها أيقونات — فبقينا عليها. */
         val bar = LinearLayout(act)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
-        bar.setPadding(dp(8), dp(8), dp(8), dp(8))
+        bar.background = roundBg(ChatSkin.BAR_BG, ChatSkin.BAR_RADIUS)
+        bar.minimumHeight = dp(ChatSkin.BAR_MIN_H)
+        bar.setPadding(dp(ChatSkin.BAR_PAD_H), dp(ChatSkin.BAR_PAD_V), dp(ChatSkin.BAR_PAD_H), dp(ChatSkin.BAR_PAD_V))
+
+        engineBtn = iconBtn(R.drawable.ic_nv_model, "الموديل") { switchEngine() }
+        bar.addView(engineBtn, iconParams())
+        offlineBtn = iconBtn(R.drawable.ic_nv_offline, "الوضع بدون نت") { toggleOffline() }
+        bar.addView(offlineBtn, iconParams())
+        seeBtn = iconBtn(R.drawable.ic_nv_see, "شوف معايا") { toggleSee() }
+        bar.addView(seeBtn, iconParams())
 
         input = EditText(act)
-        input.hint = "اكتب لنوفا…"
-        input.setTextColor(TXT)
+        input.hint = ChatSkin.HINT
+        input.setTextColor(ChatSkin.INK)
         input.setHintTextColor(MUTED)
-        input.setBackgroundColor(CARD)
-        input.maxLines = 4
+        input.background = null
+        input.textSize = ChatSkin.INPUT_FONT
+        input.maxLines = 6
+        input.minimumHeight = dp(ChatSkin.INPUT_MIN_H)
+        input.setPadding(dp(ChatSkin.INPUT_PAD_H), dp(ChatSkin.INPUT_PAD_V), dp(ChatSkin.INPUT_PAD_H), dp(ChatSkin.INPUT_PAD_V))
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        input.setPadding(dp(10), dp(8), dp(10), dp(8))
         bar.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        micBtn = Button(act)
-        micBtn.text = "🎤"
-        micBtn.textSize = 18f
-        micBtn.setOnClickListener { onMic() }
-        bar.addView(micBtn)
+        attachBtn = iconBtn(R.drawable.ic_nv_attach, "إرفاق ملف") { pickFile() }
+        bar.addView(attachBtn, iconParams())
+        camBtn = iconBtn(R.drawable.ic_nv_camera, "كاميرا") { onCamera() }
+        bar.addView(camBtn, iconParams())
+        studyBtn = iconBtn(R.drawable.ic_nv_study, "وضع المذاكرة") { toggleStudy() }
+        bar.addView(studyBtn, iconParams())
+        micBtn = iconBtn(R.drawable.ic_nv_mic, "الميكروفون") { onMic() }
+        bar.addView(micBtn, iconParams())
 
-        sendBtn = Button(act)
-        sendBtn.text = "ابعت"
-        sendBtn.setOnClickListener { onSendOrStop() }
-        bar.addView(sendBtn)
+        /* زرار الإرسال: دايرة متدرّجة زي الصفحة (index.html:135) — ٤٨px، من غير زوايا. */
+        sendBtn = iconBtn(R.drawable.ic_nv_send, "ابعت") { onSendOrStop() }
+        sendBtn.background = roundGradient(ChatSkin.SEND_FROM, ChatSkin.SEND_TO, ChatSkin.SEND_SIZE / 2f)
+        sendBtn.imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+        val sp = LinearLayout.LayoutParams(dp(ChatSkin.SEND_SIZE), dp(ChatSkin.SEND_SIZE))
+        sp.marginStart = dp(2)
+        bar.addView(sendBtn, sp)
+
         /* الشريط: فوق مربع الكتابة مباشرة، في النص، وخلفيته شفافة. لما الوحش يتطفي الـView بيبقى
            GONE فالمساحة بترجع لوحدها. */
         val strip = LinearLayout(act)
@@ -367,7 +346,12 @@ class ChatScreen(
             )
         )
         root.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val barLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        barLp.topMargin = dp(ChatSkin.BAR_MARGIN_TOP)
+        barLp.bottomMargin = dp(ChatSkin.BAR_MARGIN_BOTTOM)
+        barLp.marginStart = dp(ChatSkin.BAR_MARGIN_SIDE)
+        barLp.marginEnd = dp(ChatSkin.BAR_MARGIN_SIDE)
+        root.addView(bar, barLp)
         return root
     }
 
@@ -471,6 +455,49 @@ class ChatScreen(
 
     private fun dp(v: Int): Int = Math.round(v * act.resources.displayMetrics.density)
 
+    /** زرار أيقونة زي زراير الصفحة: خلفية شفافة، والصورة هي الكلام. */
+    private fun iconBtn(icon: Int, label: String, tap: () -> Unit): android.widget.ImageButton {
+        val b = android.widget.ImageButton(act)
+        b.setImageResource(icon)
+        b.contentDescription = label
+        b.background = null
+        b.imageTintList = android.content.res.ColorStateList.valueOf(ChatSkin.ICON_INK)
+        b.setPadding(dp(9), dp(9), dp(9), dp(9))
+        b.setOnClickListener { tap() }
+        return b
+    }
+
+    /** مقاس أيقونة الصف: ٢٣px في الصفحة، والحشو بيكمّلها لمساحة إصبع. */
+    private fun iconParams(): LinearLayout.LayoutParams {
+        val lp = LinearLayout.LayoutParams(dp(ChatSkin.ICON_SIZE + 18), dp(ChatSkin.ICON_SIZE + 18))
+        lp.marginStart = dp(1)
+        lp.marginEnd = dp(1)
+        return lp
+    }
+
+    /** خلفية مدوّرة بلون واحد. */
+    private fun roundBg(color: Int, radius: Float): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius.toInt()).toFloat()
+        }
+
+    /** دايرة متدرّجة: زرار الإرسال في الصفحة (index.html:135). */
+    private fun roundGradient(from: Int, to: Int, radius: Float): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(from, to)
+        ).apply {
+            gradientType = android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT
+            cornerRadius = dp(radius.toInt()).toFloat()
+        }
+
+    /** حالة الزرار: لون الأيقونة، وخلفية مدوّرة لما يكون شغال — زي .on في الصفحة. */
+    private fun tintIcon(b: android.widget.ImageButton, ink: Int, onBg: Int) {
+        b.imageTintList = android.content.res.ColorStateList.valueOf(ink)
+        b.background = if (onBg == 0) null else roundBg(onBg, (ChatSkin.ICON_SIZE + 18) / 2f)
+    }
+
     private fun refreshStatus() {
         val kind = try { EngineChoice.get(act.applicationContext) } catch (_: Throwable) { EngineKind.GGUF }
         val engine = if (kind == EngineKind.LITERTLM) "LiteRT-LM" else "llama.cpp"
@@ -539,8 +566,9 @@ class ChatScreen(
     }
 
     override fun onListening(on: Boolean) {
+        /* الميك شغال = أحمر زي #micBtn.on في الصفحة (index.html:162)، ومش نص بيتغيّر. */
         act.runOnUiThread {
-            micBtn.text = if (on) "⏹" else "🎤"
+            tintIcon(micBtn, if (on) ChatSkin.MIC_ON_INK else ChatSkin.ICON_INK, if (on) ChatSkin.MIC_ON_BG else 0)
             /* الوحش بيسمع طول ما المايك شغال. */
             if (on) avatarCtl?.listeningStarted() else avatarCtl?.listeningStopped()
         }
@@ -829,16 +857,43 @@ class ChatScreen(
     }
 
     /** لافتات الزراير بتتبع الحالة الحقيقية، مش ذاكرة داخلية. */
+    /**
+     * السطر الاحتياطي بيتقال لما النقل يقول إنه فشل — مش بعد ٨ ثواني.
+     *
+     * ١٤٨٣: الشات استنى ٨ ثواني بالظبط وبعدها قال «افتح الواجهة القديمة» وهو لسه في نص المحاولة.
+     * دلوقتي بنسأل النقل نفسه ([SkillsHandoff.last]) كل [HandoffWait.POLL_MS]، والوقت حد أقصى.
+     */
+    private fun awaitHandoff() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        val started = android.os.SystemClock.elapsedRealtime()
+        val check = object : Runnable {
+            override fun run() {
+                val imported = try { SkillsStore(act).imported() } catch (_: Throwable) { false }
+                val elapsed = android.os.SystemClock.elapsedRealtime() - started
+                when (HandoffWait.step(imported, SkillsHandoff.last, elapsed)) {
+                    HandoffWait.Step.QUIET -> return
+                    HandoffWait.Step.SHOW -> {
+                        addBubble(ChatExtras.handoffNote(), mine = false, failed = false)
+                        return
+                    }
+                    HandoffWait.Step.WAIT -> h.postDelayed(this, HandoffWait.POLL_MS)
+                }
+            }
+        }
+        h.postDelayed(check, HANDOFF_FIRST_MS)
+    }
+
     private fun refreshExtras() {
+        /* الحالة بتتقري من لون الزرار، زي .on في الصفحة (index.html:100 · 161 · 162) — مش من
+           نص بيتغيّر وبيتقص. الأسماء للحالة بتتقال في سطر الحالة وكلام الشات. */
         val off = try { NovaNet.isOffline(act) } catch (_: Throwable) { false }
-        offlineBtn.text = ChatExtras.offlineLabel(off)
-        val kind = try { EngineChoice.get(act.applicationContext) } catch (_: Throwable) { EngineKind.GGUF }
-        engineBtn.text = ChatExtras.engineLabel(kind)
+        tintIcon(offlineBtn, if (off) ChatSkin.OFF_ON_INK else ChatSkin.OFF_OFF_INK, if (off) ChatSkin.OFF_ON_BG else ChatSkin.OFF_OFF_BG)
         val see = try { com.builder.htmlapp.see.SeeWithMeService.isOn(act) } catch (_: Throwable) { false }
-        seeBtn.text = ChatExtras.seeButton(see)
-        attachBtn.text = ChatExtras.attachButton(attachedText.isNotBlank())
-        camBtn.text = ChatExtras.cameraButton(cameraBusy)
-        studyBtn.text = ChatExtras.studyButton(studyMode)
+        tintIcon(seeBtn, if (see) ChatSkin.ON_INK else ChatSkin.ICON_INK, if (see) ChatSkin.ON_BG else 0)
+        tintIcon(studyBtn, if (studyMode) ChatSkin.ON_INK else ChatSkin.ICON_INK, if (studyMode) ChatSkin.ON_BG else 0)
+        tintIcon(attachBtn, if (attachedText.isNotBlank()) ChatSkin.ON_INK else ChatSkin.ICON_INK, 0)
+        tintIcon(camBtn, if (cameraBusy) ChatSkin.ON_INK else ChatSkin.ICON_INK, 0)
+        tintIcon(engineBtn, ChatSkin.ICON_INK, 0)
     }
 
     private fun onSendOrStop() {
@@ -1300,7 +1355,8 @@ class ChatScreen(
     }
 
     private fun setBusy(on: Boolean) {
-        sendBtn.text = if (on) "وقّف" else "ابعت"
+        /* شغال = مربع وقوف في نفس الدايرة، زي ما الصفحة بتقلب الزرار؛ الشكل واحد والحالة بتبان. */
+        sendBtn.setImageResource(if (on) R.drawable.ic_nv_stop else R.drawable.ic_nv_send)
         input.isEnabled = !on
         /* الوحش بيفكر طول ما الشات مستني رد. */
         if (on) avatarCtl?.thinkingStarted() else avatarCtl?.thinkingStopped()
@@ -1320,14 +1376,24 @@ class ChatScreen(
         if (!mine && !seeding) avatarCtl?.replyArrived(text, failed)
         val tv = TextView(act)
         tv.text = text
-        tv.setTextColor(if (failed) BAD else TXT)
-        tv.textSize = 15f
+        tv.setTextColor(if (failed) BAD else ChatSkin.INK)
+        tv.textSize = ChatSkin.BUBBLE_FONT
+        tv.setLineSpacing(0f, ChatSkin.BUBBLE_LINE)
         tv.setTextIsSelectable(true)
-        tv.setPadding(dp(12), dp(10), dp(12), dp(10))
-        tv.setBackgroundColor(if (mine) MINE else CARD)
-        tv.maxWidth = (act.resources.displayMetrics.widthPixels - dp(48)).coerceAtLeast(dp(120))
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.topMargin = dp(6)
+        if (mine) {
+            /* .me (index.html:129): خلفية #282a2c، زوايا ٢٠، حشو ١٠/١٦، وأقصى عرض ٨٢٪. */
+            tv.setPadding(dp(ChatSkin.MINE_PAD_H), dp(ChatSkin.MINE_PAD_V), dp(ChatSkin.MINE_PAD_H), dp(ChatSkin.MINE_PAD_V))
+            tv.background = roundBg(ChatSkin.MINE_BG, ChatSkin.BUBBLE_RADIUS)
+            tv.maxWidth = (act.resources.displayMetrics.widthPixels * ChatSkin.MINE_MAX).toInt()
+            lp.gravity = Gravity.END
+        } else {
+            /* .bot (index.html:130): من غير خلفية، حشو ٦/٢، وبالعرض كله — زي ما هي. */
+            tv.setPadding(dp(ChatSkin.NOVA_PAD_H), dp(ChatSkin.NOVA_PAD_V), dp(ChatSkin.NOVA_PAD_H), dp(ChatSkin.NOVA_PAD_V))
+            tv.background = null
+            lp.gravity = Gravity.START
+        }
+        lp.topMargin = dp(ChatSkin.BUBBLE_GAP)
         list.addView(tv, lp)
         scrollBottom()
         return tv
@@ -1368,8 +1434,8 @@ class ChatScreen(
         const val REQ_ATTACH = 4201
         /** سقف نص المرفق: ٢٠ ألف حرف — أكبر من كده بيتحوّل لضجيج في البرومبت. */
         const val ATTACH_MAX = 20000
-        /** ٨ ثواني: قد الـWebView المخفي ما يحمّل الصفحة وينادي النسخ، وبعدها الحالة بتتقري. */
-        const val HANDOFF_GRACE_MS = 8000L
+        /** أول فحص بعد ما الشل يقوم — مش مدة الانتظار كلها؛ القرار في [HandoffWait]. */
+        const val HANDOFF_FIRST_MS = 600L
         const val REQ_CAMERA = 4202
         const val REQ_CAM_PERM = 72
         /** أقصى عرض للصورة قبل القراية: أكبر من كده مش بيزوّد دقة، بيزوّد وقت ورام. */

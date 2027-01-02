@@ -11,10 +11,10 @@
     "pins": "registry/button-ids.json"
   },
   "counts": {
-    "entries": 732,
+    "entries": 724,
     "byKind": {
       "screen": 28,
-      "button": 232,
+      "button": 224,
       "row": 23,
       "tool": 119,
       "bridge": 19,
@@ -30,13 +30,13 @@
     },
     "bySurface": {
       "page": 471,
-      "native": 152,
+      "native": 144,
       "repo": 7,
       "skill": 102
     },
     "broken": 0,
-    "withTest": 343,
-    "withoutTest": 389,
+    "withTest": 336,
+    "withoutTest": 388,
     "duplicateIds": 0,
     "stalePins": 0,
     "skills": 102,
@@ -3148,7 +3148,9 @@
       "perms_known": false,
       "state": "on",
       "version": 1,
-      "test_refs": []
+      "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatSkinTest.kt"
+      ]
     },
     {
       "id": "ui.camVid.offchatbtn",
@@ -3163,6 +3165,7 @@
       "state": "on",
       "version": 1,
       "test_refs": [
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatSkinTest.kt",
         "app/src/test/java/com/builder/htmlapp/page/PageLookTest.kt"
       ]
     },
@@ -3179,7 +3182,8 @@
       "state": "on",
       "version": 1,
       "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatExtrasWiringTest.kt"
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatExtrasWiringTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatSkinTest.kt"
       ]
     },
     {
@@ -3195,7 +3199,8 @@
       "state": "on",
       "version": 1,
       "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatAttachWiringTest.kt"
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatAttachWiringTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatSkinTest.kt"
       ]
     },
     {
@@ -3211,7 +3216,8 @@
       "state": "on",
       "version": 1,
       "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatCameraWiringTest.kt"
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatCameraWiringTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatSkinTest.kt"
       ]
     },
     {
@@ -3227,7 +3233,8 @@
       "state": "on",
       "version": 1,
       "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatAttachWiringTest.kt"
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatAttachWiringTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatSkinTest.kt"
       ]
     },
     {
@@ -3259,7 +3266,8 @@
       "state": "on",
       "version": 1,
       "test_refs": [
-        "ai-agent/nova-live-ear-mode.test.mjs"
+        "ai-agent/nova-live-ear-mode.test.mjs",
+        "app/src/test/java/com/builder/htmlapp/nativeui/ChatSkinTest.kt"
       ]
     },
     {
@@ -9623,142 +9631,12 @@
       ]
     },
     {
-      "id": "ui.shell.ChatScreen.offlinebtn",
-      "kind": "button",
-      "surface": "native",
-      "title_ar": "بدون نت",
-      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 290,
-      "function": "بينادي setOnClickListener",
-      "permissions": [],
-      "perms_known": false,
-      "state": "on",
-      "version": 1,
-      "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatExtrasWiringTest.kt"
-      ]
-    },
-    {
-      "id": "ui.shell.ChatScreen.enginebtn",
-      "kind": "button",
-      "surface": "native",
-      "title_ar": "الموديل",
-      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 296,
-      "function": "بينادي setOnClickListener",
-      "permissions": [],
-      "perms_known": false,
-      "state": "on",
-      "version": 1,
-      "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatExtrasWiringTest.kt"
-      ]
-    },
-    {
-      "id": "ui.shell.ChatScreen.seebtn",
-      "kind": "button",
-      "surface": "native",
-      "title_ar": "شوف معايا",
-      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 302,
-      "function": "بينادي setOnClickListener",
-      "permissions": [],
-      "perms_known": false,
-      "state": "on",
-      "version": 1,
-      "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatExtrasWiringTest.kt"
-      ]
-    },
-    {
-      "id": "ui.shell.ChatScreen.attachbtn",
-      "kind": "button",
-      "surface": "native",
-      "title_ar": "إرفاق",
-      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 308,
-      "function": "بينادي setOnClickListener",
-      "permissions": [],
-      "perms_known": false,
-      "state": "on",
-      "version": 1,
-      "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatAttachWiringTest.kt"
-      ]
-    },
-    {
-      "id": "ui.shell.ChatScreen.studybtn",
-      "kind": "button",
-      "surface": "native",
-      "title_ar": "مذاكرة",
-      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 314,
-      "function": "بينادي setOnClickListener",
-      "permissions": [],
-      "perms_known": false,
-      "state": "on",
-      "version": 1,
-      "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatAttachWiringTest.kt"
-      ]
-    },
-    {
-      "id": "ui.shell.ChatScreen.cambtn",
-      "kind": "button",
-      "surface": "native",
-      "title_ar": "كاميرا",
-      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 320,
-      "function": "بينادي setOnClickListener",
-      "permissions": [],
-      "perms_known": false,
-      "state": "on",
-      "version": 1,
-      "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/ChatCameraWiringTest.kt"
-      ]
-    },
-    {
-      "id": "ui.shell.ChatScreen.micbtn",
-      "kind": "button",
-      "surface": "native",
-      "title_ar": "🎤",
-      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 342,
-      "function": "بينادي setOnClickListener",
-      "permissions": [],
-      "perms_known": false,
-      "state": "on",
-      "version": 1,
-      "test_refs": [
-        "ai-agent/nova-live-ear-mode.test.mjs"
-      ]
-    },
-    {
-      "id": "ui.shell.ChatScreen.sendbtn",
-      "kind": "button",
-      "surface": "native",
-      "title_ar": "ابعت",
-      "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 348,
-      "function": "بينادي setOnClickListener",
-      "permissions": [],
-      "perms_known": false,
-      "state": "on",
-      "version": 1,
-      "test_refs": [
-        "ai-agent/nova-core-wiring.test.mjs",
-        "ai-agent/self-question-gate.test.mjs",
-        "ai-agent/selfmap-kernel.test.mjs"
-      ]
-    },
-    {
       "id": "ui.shell.ChatScreen.yes",
       "kind": "button",
       "surface": "native",
       "title_ar": "yes",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 413,
+      "line": 397,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
@@ -9772,7 +9650,7 @@
       "surface": "native",
       "title_ar": "no",
       "owner": "app/src/main/java/com/builder/htmlapp/nativeui/ChatScreen.kt",
-      "line": 417,
+      "line": 401,
       "function": "بينادي setOnClickListener",
       "permissions": [],
       "perms_known": false,
