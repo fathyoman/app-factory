@@ -9,7 +9,11 @@ import org.junit.Test
 /** phone_control: كل فعل بكارت لو بيغيّر حاجة، وقراءة Labs من غير كارت. */
 class NativeControlSkillsTest {
 
-    private class Fake(var opens: Boolean = true, var labsOut: String = "اتعمل") : NativeControlSkills.Control {
+    private class Fake(
+        var opens: Boolean = true,
+        var labsOut: String = "اتعمل",
+        var labsOk: Boolean = true
+    ) : NativeControlSkills.Control {
         var dev = 0
         var notif = 0
         val ran = ArrayList<Pair<String, String>>()
@@ -23,13 +27,13 @@ class NativeControlSkillsTest {
             return opens
         }
         override fun labsList() = "labs: a, b"
-        override fun labsRun(id: String, arg: String): String {
+        override fun labsRun(id: String, arg: String): LabResult {
             ran.add(id to arg)
-            return labsOut
+            return LabResult(labsOk, labsOut)
         }
-        override fun labsUndo(id: String, arg: String): String {
+        override fun labsUndo(id: String, arg: String): LabResult {
             undone.add(id to arg)
-            return labsOut
+            return LabResult(labsOk, labsOut)
         }
     }
 
@@ -125,6 +129,20 @@ class NativeControlSkillsTest {
         assertTrue(ran)
         assertTrue(said.contains("اتعمل"))
         assertEquals(listOf("tool_a" to "x"), c.ran)
+    }
+
+    /**
+     * العيب: الشات كان بيخمّن الفشل من كلمات في النص، فنص زي «الشيزوكو مش شغال» كان بيتقري نجاح.
+     * دلوقتي النتيجة من LabResult نفسه.
+     */
+    @Test
+    fun aFailedLabsRunIsReportedAsFailureEvenWhenTheWordsLookHarmless() {
+        val c = Fake(labsOk = false, labsOut = "الشيزوكو متسطّب بس مش شغال دلوقتي")
+        run(c, mapOf("action" to "labs_run", "id" to "theme", "arg" to "list"))
+        val card = PendingActions.pending(now).single()
+        val (ok, said) = PendingActions.approve(card.id, now)!!
+        assertTrue("لازم تتقال فاشلة", !ok)
+        assertTrue(said.contains("مش شغال"))
     }
 
     @Test
