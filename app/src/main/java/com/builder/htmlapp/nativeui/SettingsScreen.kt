@@ -1,17 +1,25 @@
 package com.builder.htmlapp.nativeui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.builder.htmlapp.engine.chat.AnswerSource
+import com.builder.htmlapp.engine.chat.AnswerSourceSetting
+import com.builder.htmlapp.engine.keys.SharedPrefsRawPrefs
+import com.builder.htmlapp.engine.queue.CommandPollerAndroid
+import com.builder.htmlapp.engine.queue.OneTapPairingAndroid
 import com.builder.htmlapp.localbrain.EngineKind
 import com.builder.htmlapp.net.NovaNet
 
@@ -67,6 +75,8 @@ class SettingsScreen(
     }
 
     override fun destroy() {
+        /* السؤال بيقف لما الشاشة تتقفل: مفيش طلب في الخلفية وهو مش شايف حاجة. */
+        try { OneTapPairingAndroid.cancel() } catch (t: Throwable) { }
         ticking = false
         handler.removeCallbacks(tick)
     }
@@ -223,6 +233,64 @@ class SettingsScreen(
             last = null
             render()
         })
+
+        /* مين يرد: اختيار فا، بكلماته هو، ومابيتقررش من حالة الشبكة. */
+        list.addView(header("مين يرد"))
+        val source = try {
+            AnswerSourceSetting(SharedPrefsRawPrefs(act.applicationContext)).value()
+        } catch (t: Throwable) {
+            AnswerSource.BOT
+        }
+        list.addView(
+            line(
+                "الاختيار ده بيحكم كل دور في الشات. بحث الكتب بيشتغل قبله في الحالتين. " +
+                    "لو اخترت البوت وفشل، الشات بيقول فشل ومابيروحش للموديل لوحده.",
+                11f,
+                NOTE
+            )
+        )
+        val sourceRow = LinearLayout(act)
+        sourceRow.orientation = LinearLayout.HORIZONTAL
+        sourceRow.setPadding(0, dp(2), 0, dp(6))
+        sourceRow.addView(
+            action(
+                (if (source == AnswerSource.BOT) "✓ " else "") + "الرد من البوت",
+                source == AnswerSource.BOT
+            ) { setAnswerSource(AnswerSource.BOT) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        sourceRow.addView(
+            action(
+                (if (source == AnswerSource.MODEL) "✓ " else "") + "الرد من الموديل",
+                source == AnswerSource.MODEL
+            ) { setAnswerSource(AnswerSource.MODEL) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        list.addView(sourceRow)
+
+        /* تليجرام من التليفون: أمر يتبعت في تليجرام، الموبايل ينفّذه، والرد يرجع في تليجرام. */
+        list.addView(header("تليجرام من التليفون"))
+        val paired = try { CommandPollerAndroid.isPaired(act) } catch (_: Throwable) { false }
+        list.addView(line(try { CommandPollerAndroid.statusLine(act) } catch (_: Throwable) { "مش معروف" }, 12f, NOTE))
+        if (paired) {
+            list.addView(action("مقرون — افصل", false) {
+                note(try { CommandPollerAndroid.forget(act) } catch (t: Throwable) { "الفصل وقع: " + t.javaClass.simpleName })
+                last = null
+                render()
+            })
+        } else {
+            /* الدوسة الواحدة: بيطلب تذكرة، بيفتح تليجرام، وفا بيدوس Start — مفيش كود بيتكتب. */
+            list.addView(action("اقترن بتليجرام", true) { pairOneTap() })
+            list.addView(action("مش فتح؟ استخدم الكود", false) { askPairCode() })
+        }
+        list.addView(
+            line(
+                "الاقتران بيدوسة واحدة: بيفتح البوت في تليجرام وتدوس Start، وبعدها الأوامر بتوصل هنا. " +
+                    "الأمر المدمّر (زي مسح حاجة) مايتنفّذش من تليجرام — بيوصلك إشعار إنه محتاج تأكيدك هنا.",
+                11f,
+                NOTE
+            )
+        )
         scrollToTopOnce()
     }
 
@@ -361,6 +429,69 @@ class SettingsScreen(
         if (scrolledOnce || list.childCount == 0) return
         scrolledOnce = true
         scroller.post { scroller.scrollTo(0, 0) }
+    }
+
+    /* ---------- مين يرد ---------- */
+
+    private fun setAnswerSource(s: AnswerSource) {
+        try {
+            AnswerSourceSetting(SharedPrefsRawPrefs(act.applicationContext)).set(s)
+            note(if (s == AnswerSource.BOT) "من دلوقتي كل رد بييجي من البوت." else "من دلوقتي كل رد بييجي من الموديل اللي على الموبايل.")
+        } catch (t: Throwable) {
+            note("مقدرتش أحفظ الاختيار: " + (t.message ?: t.javaClass.simpleName))
+        }
+        last = null
+        render()
+    }
+
+    /* ---------- تليجرام ---------- */
+
+    /**
+     * الاقتران بدوسة: التطبيق بيطلب تذكرة، بيفتح تليجرام، وبيعمل Start اللي بيبعته تليجرام بنفسه.
+     * الحالة بتتكتب في سطر الشاشة، والسؤال بيقف لو هو مشي من الشاشة ([destroy]).
+     */
+    private fun pairOneTap() {
+        note("بفتح تليجرام…")
+        OneTapPairingAndroid.begin(act) { msg ->
+            try {
+                act.runOnUiThread {
+                    note(msg)
+                    last = null
+                    render()
+                }
+            } catch (t: Throwable) {
+            }
+        }
+    }
+
+
+    /** الكود بيتكتب هنا، والاقتران بيحصل في الخلفية: الشبكة مابتتناداش من خيط الواجهة. */
+    private fun askPairCode() {
+        val input = EditText(act)
+        input.hint = "الكود اللي البوت بعته"
+        input.inputType = InputType.TYPE_CLASS_TEXT
+        input.setSingleLine(true)
+        AlertDialog.Builder(act)
+            .setTitle("إقران مع تليجرام")
+            .setMessage("ابعت /start للبوت في تليجرام، وخد الكود اللي بيرجّعه وحطه هنا.")
+            .setView(input)
+            .setPositiveButton("إقران") { _, _ -> pairNow(input.text.toString()) }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun pairNow(code: String) {
+        note("بقرن…")
+        Thread {
+            val msg = try {
+                CommandPollerAndroid.pair(act, code)
+            } catch (t: Throwable) {
+                "الاقتران وقع: " + (t.message ?: t.javaClass.simpleName)
+            }
+            say(msg)
+            /* الشاشة بتعيد رسم السطر اللي فوق، عشان الحالة تتغير من غير ما تتنقل. */
+            try { act.runOnUiThread { last = null; render() } } catch (t: Throwable) { }
+        }.start()
     }
 
     /* ---------- النسخ الاحتياطي ---------- */
