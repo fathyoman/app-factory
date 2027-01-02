@@ -700,8 +700,8 @@ class ChatScreen(
         camFile = file
         try {
             val uri = androidx.core.content.FileProvider.getUriForFile(act, act.packageName + ".diag", file)
-            val i = android.content.Intent(android.media.MediaStore.ACTION_IMAGE_CAPTURE)
-            i.putExtra(android.media.MediaStore.EXTRA_OUTPUT, uri)
+            val i = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+            i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
             i.addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             act.startActivityForResult(i, REQ_CAMERA)
         } catch (_: Throwable) {
@@ -853,15 +853,12 @@ class ChatScreen(
         /* أمر واضح لفعل («افتح واتساب» · «شغّل الفلاشة» · «فكرني بعد نص ساعة») بيروح للأداة
            مباشرة — مش للموديل. لو الأداة عملت كارت، الكارت بيظهر وتحته «مستني موافقتك». */
         val cmd = if (tool == null) NativeCommands.parse(line.text) else null
-        if (tool != null) {
-            startTool(tool, line.text)
-        } else if (cmd != null) {
-            startCommand(cmd)
-        } else if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) {
-            startAgent(line.text)
-        } else {
-            /* الكتب الأول، وبعدها الرد من البوت لو فيه اتصال، والموديل المحلي بديل. */
-            startTurn(line.text)
+        /* القرار كله في [ChatRoute]: الحلقة مش بتاخد السؤال إلا لو فيه موديل جاهز فعلًا. */
+        when (ChatRoute.choose(tool != null, cmd != null, NativeUiFlag.toolLoopEnabled(act), NativeAgent.available(act))) {
+            ChatRoute.Kind.TOOL -> startTool(tool!!, line.text)
+            ChatRoute.Kind.COMMAND -> startCommand(cmd!!)
+            ChatRoute.Kind.AGENT -> startAgent(line.text)
+            ChatRoute.Kind.REPLY -> startTurn(line.text)
         }
     }
 
@@ -1055,7 +1052,10 @@ class ChatScreen(
 
     /** المسار المحلي القديم: حلقة الأدوات لو مفتوحة، وإلا الرد المتدفّق. */
     private fun startLocalReply(question: String) {
-        if (NativeUiFlag.toolLoopEnabled(act) && NativeAgent.available(act)) startAgent(question) else startReply()
+        when (ChatRoute.choose(false, false, NativeUiFlag.toolLoopEnabled(act), NativeAgent.available(act))) {
+            ChatRoute.Kind.AGENT -> startAgent(question)
+            else -> startReply()
+        }
     }
 
     /**
@@ -1132,18 +1132,18 @@ class ChatScreen(
                         }
                     }
                     is NativeBrain.Answer.Failed -> {
-                        if (ChatExtras.engineFailed(answer.kind)) {
+                        val plan = AgentOutcome.plan(answer.kind, answer.reason) { k, r -> explain(k, r) }
+                        if (plan.fallThrough) {
                             /* المحرك مش قادر: بنكمّل على نفس ترتيب الشات بدل ما نقف هنا.
                                الحلقة بتسيب الجلسة مفتوحة، والمسار اللي بعدها هو اللي بيقفلها. */
-                            tv.text = ChatExtras.engineFellBack()
+                            tv.text = plan.text
                             tv.setTextColor(MUTED)
                             startTurn(said)
                             return@runOnUiThread
                         }
-                        val said2 = explain(answer.kind, answer.reason)
-                        tv.text = said2
+                        tv.text = plan.text
                         tv.setTextColor(BAD)
-                        session.addNova(said2, failed = true)
+                        if (plan.addsFailedBubble) session.addNova(plan.text, failed = true)
                     }
                 }
                 session.endTurn()

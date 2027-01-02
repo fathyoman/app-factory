@@ -9412,9 +9412,9 @@
       "state": "on",
       "version": 1,
       "test_refs": [
-        "app/src/test/java/com/builder/htmlapp/nativeui/AgentRoutingTest.kt",
         "app/src/test/java/com/builder/htmlapp/nativeui/AvatarAssetTest.kt",
-        "app/src/test/java/com/builder/htmlapp/nativeui/AvatarJawWiringTest.kt"
+        "app/src/test/java/com/builder/htmlapp/nativeui/AvatarJawWiringTest.kt",
+        "app/src/test/java/com/builder/htmlapp/nativeui/AvatarLifeTest.kt"
       ]
     },
     {
@@ -10224,7 +10224,6 @@
       "version": 1,
       "test_refs": [
         "app/src/test/java/com/builder/htmlapp/localbrain/LocalBrainManagerTest.kt",
-        "app/src/test/java/com/builder/htmlapp/nativeui/AgentRoutingTest.kt",
         "app/src/test/java/com/builder/htmlapp/nativeui/NativeIntentTest.kt"
       ]
     },

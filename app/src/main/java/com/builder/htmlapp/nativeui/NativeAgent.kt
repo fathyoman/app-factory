@@ -48,8 +48,10 @@ object NativeAgent {
     fun available(ctx: android.content.Context): Boolean = try {
         val app = ctx.applicationContext
         val snap = NativeModels.snapshot(app)
-        if (snap.engine == EngineKind.LITERTLM) snap.rows.any { !it.managed && it.ready }
-        else snap.rows.any { it.managed && it.ready }
+        ChatRoute.modelReady(
+            litertEngine = snap.engine == EngineKind.LITERTLM,
+            rows = snap.rows.map { ChatRoute.ModelRow(it.ready, it.managed) }
+        )
     } catch (_: Throwable) {
         false
     }
