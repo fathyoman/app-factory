@@ -14,7 +14,8 @@ package com.builder.htmlapp.nativeui
 class AgentFactoryCore(
     private val store: NovaStore,
     private val allowedToolIds: Set<String>,
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = System::currentTimeMillis,
+    private val toolDescriptions: Map<String, String> = emptyMap()
 ) {
     data class Agent(
         val id: Long, val name: String, val role: String, val goal: String,
@@ -84,6 +85,8 @@ class AgentFactoryCore(
 
 
     fun allowedTools(): List<String> = allowedToolIds.sorted()
+
+    fun toolCatalog(): List<String> = allowedToolIds.sorted().map { id -> id + " — " + (toolDescriptions[id] ?: "ذاكرة خاصة بالوكيل") }
 
     /** Private-to-agent durable memory. Values are short verified summaries, never executable instructions. */
     @Synchronized
