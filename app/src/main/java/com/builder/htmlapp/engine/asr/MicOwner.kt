@@ -208,6 +208,47 @@ object MicOwner {
         emit("MIC_READ_ERROR", token, state, "code " + code)
     }
 
+    /**
+     * Waits until the capture of [token] has actually let go, and returns whether it did.
+     *
+     * The recorder is closed by the thread that owns it, so "asked to stop" is not "stopped". A
+     * caller that hands the input to someone else — the WebView's getUserMedia — needs the fact,
+     * not the request: answering "free" while the recorder is still open is what made the page fail
+     * with NotReadableError and the diagnostics panel report that nothing of ours held the mic.
+     *
+     * A holder that never registered a thread has nothing to wait for, so its token is released
+     * here. When the thread ended without releasing (a crash in its finally), the token is released
+     * and the log says so, because that is a bug worth seeing rather than hiding.
+     */
+    fun waitForRelease(token: String, timeoutMs: Long = 1500): Boolean {
+        val thread = synchronized(lock) {
+            val h = holder ?: return true
+            if (h.token != token) return false
+            h.thread
+        }
+        if (thread != null && thread !== Thread.currentThread()) {
+            try {
+                thread.join(timeoutMs)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            if (thread.isAlive) {
+                emit("MIC_STOP_REQUEST", token, state, "still running after " + timeoutMs + " ms")
+                return false
+            }
+        }
+        synchronized(lock) {
+            val h = holder
+            if (h != null && h.token == token) {
+                holder = null
+                state = State.IDLE
+                stoppers.remove(token)
+                emit("MIC_RELEASED", token, State.IDLE, "after-thread-end-without-release")
+            }
+        }
+        return true
+    }
+
     /** True when nobody holds the microphone. */
     fun isFree(): Boolean = holder == null
 
