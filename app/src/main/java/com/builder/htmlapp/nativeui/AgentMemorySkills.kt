@@ -8,6 +8,10 @@ object AgentMemorySkills {
     const val SAVE = "agent_memory_save"
     const val RECALL = "agent_memory_recall"
     val IDS = setOf(SAVE, RECALL)
+    val descriptions = mapOf(
+        SAVE to "حفظ خلاصة موثوقة في ذاكرة الوكيل الخاصة",
+        RECALL to "استرجاع معلومات الوكيل المحفوظة سابقًا"
+    )
 
     fun build(factory: AgentFactoryCore, agentId: Long, runId: Long): List<ToolSkill> = listOf(
         tool(SAVE, "احفظ خلاصة مفيدة في ذاكرتك الخاصة لتستخدمها في تشغيلاتك القادمة. الوسائط: key, value.", mapOf("key" to "عنوان الذاكرة", "value" to "الخلاصة")) { args ->
