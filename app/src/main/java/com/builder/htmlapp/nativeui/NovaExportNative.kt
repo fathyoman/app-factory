@@ -14,6 +14,12 @@ import org.json.JSONObject
  */
 object NovaExportNative {
 
+    /**
+     * مفتاح الناس والمناسبات. مش من [NovaStoreSchema.pageDataKeys]: الصفحة مالهاش مفهوم للناس،
+     * والملف القديم اللي مفيهوش المفتاح ده بيتستورد عادي (ناس صفر) — فمفيش ملف قديم بيبوظ.
+     */
+    const val PEOPLE_KEY = "aiPeople"
+
     /** بيبني نص التصدير من المخزن. */
     fun build(store: NovaStore, ts: Long): String {
         val keys = JSONObject()
@@ -121,10 +127,37 @@ object NovaExportNative {
         keys.put("aiPacks", "[]")
         keys.put("aiReminders", "[]")
 
+        /* الناس والمناسبات في مفتاح واحد، عشان الاستيراد يربط المناسبة بصاحبها. من غير كده
+           النسخة الاحتياطية بتشيل الناس اللي فا حفظهم، وده ضياع بيانات مش ميزة ناقصة. */
+        keys.put(PEOPLE_KEY, people(store))
+
         return JSONObject().put("ts", ts).put("keys", keys).toString()
     }
 
-    /** المفاتيح اللي التصدير بيكتبها فعلًا — لازم تساوي [NovaStoreSchema.pageDataKeys]. */
+    /**
+     * `{"people":[…],"occasions":[…]}`, كل واحد برقمه عشان المناسبة تلاقي صاحبها وقت الاستيراد.
+     * الأرقام دي أرقام المخزن اللي صدّر، ومش هي أرقام المخزن اللي هيستورد.
+     */
+    private fun people(store: NovaStore): String {
+        val ppl = JSONArray()
+        for (r in store.readAll("people")) {
+            ppl.put(
+                JSONObject().put("id", r.id).put("name", r.text("name")).put("relation", r.text("relation"))
+                    .put("phone", r.text("phone")).put("note", r.text("note")).put("created_ts", r.number("created_ts"))
+            )
+        }
+        val occ = JSONArray()
+        for (r in store.readAll("occasions")) {
+            occ.put(
+                JSONObject().put("person_id", r.number("person_id")).put("kind", r.text("kind"))
+                    .put("day", r.text("day")).put("note", r.text("note")).put("created_ts", r.number("created_ts"))
+            )
+        }
+        return JSONObject().put("people", ppl).put("occasions", occ).toString()
+    }
+
+    /** المفاتيح اللي التصدير بيكتبها فعلًا — لازم تساوي [NovaStoreSchema.pageDataKeys].
+     *  [PEOPLE_KEY] زيادة عليهم، ومش داخل الحساب ده عن قصد: ده مفتاح تطبيق مش مفتاح صفحة. */
     fun writtenKeys(): List<String> = NovaStoreSchema.pageDataKeys
 
     private fun rows(store: NovaStore, table: String, one: (StoreRecord) -> JSONObject): String {

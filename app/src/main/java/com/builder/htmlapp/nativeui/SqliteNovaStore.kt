@@ -23,16 +23,18 @@ class SqliteNovaStore(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        /* 1 -> 2: عمود حالة المهارة. الجدول موجود، فالعمود بيتضاف بـALTER، ومفيش صف بيتمسح. */
-        if (oldVersion < 2) {
+        /* كل جملة ترقية من [NovaStoreCore.upgrades] — يعني نفس اللي التست بيعمل عليه على SQLite
+           حقيقي، مش نسخة تانية هنا. الفشل بيتشال لو الجملة متطبّقة أصلًا (العمود موجود). */
+        val core = NovaStoreCore(AndroidNovaSql(db))
+        for (statement in core.upgrades(oldVersion)) {
             try {
-                db.execSQL("ALTER TABLE skills ADD COLUMN status TEXT")
+                db.execSQL(statement)
             } catch (_: Throwable) {
-                /* موجود بالفعل: قاعدة جديدة اتعملت بالشكل الجديد. */
+                /* موجود بالفعل: قاعدة اتعملت بالشكل الجديد. */
             }
         }
         /* كل جملة تانية بـIF NOT EXISTS، فمافيش صف موجود بيتمسح. */
-        NovaStoreCore(AndroidNovaSql(db)).ensureSchema()
+        core.ensureSchema()
     }
 
     override fun insert(table: String, values: Map<String, Any?>): Long = core.insert(table, values)

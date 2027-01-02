@@ -53,6 +53,10 @@ object NativeStoreSkills {
     const val ARG_GOOD = "good"
     const val ARG_IMPROVE = "improve"
     const val ARG_WHEN = "when_to_use"
+    const val ARG_RELATION = "relation"
+    const val ARG_PHONE = "phone"
+    const val ARG_PERSON = "person"
+    const val ARG_DAY = "day"
 
     /** حالة المهارة اللي لسه محتاجة موافقة فا. */
     const val STATUS_PENDING = "pending"
@@ -92,7 +96,11 @@ object NativeStoreSkills {
             hifzLog(write, store, now),
             muhasaba(write, store, now),
             saveSkill(write, store, now),
-            listSkills(store)
+            listSkills(store),
+            rememberPerson(write, store, now),
+            recallPerson(store),
+            rememberOccasion(write, store, now),
+            upcomingOccasions(store, now)
         )
     }
 
@@ -707,6 +715,122 @@ object NativeStoreSkills {
         }
     }
 
+    // ---------- ناس ومناسبات ----------
+
+    /**
+     * الناس اللي فا بيعرفهم: اسم وقرابة وتليفون وملاحظة، ومناسباتهم في جدول تاني.
+     *
+     * القاعدتين اللي فوق ساريتين هنا كمان: مفيش "اتحفظ" قبل ما الصف يتقرا، وأي تعديل على حد
+     * متسجل بيمر من كارت. إعادة حفظ نفس الشخص بنفس البيانات مش تعديل — بترد من القرص ومابتكتبش.
+     */
+    private fun rememberPerson(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "remember_person",
+        "احفظ حد تعرفه. الوسايط: " + ARG_NAME + " (مطلوب)، " + ARG_RELATION + " (أخويا، صاحبي، دكتور...)، " +
+            ARG_PHONE + "، " + ARG_NOTE + ". لو الاسم متسجل قبل كده بيتحدّث بعد موافقتك.",
+        mapOf(ARG_NAME to "اسم الشخص")
+    ) { args ->
+        val name = (args[ARG_NAME] ?: "").trim()
+        val relation = (args[ARG_RELATION] ?: "").trim()
+        val phone = (args[ARG_PHONE] ?: "").trim()
+        val note = (args[ARG_NOTE] ?: "").trim()
+        val known = person(store, name)
+        if (known == null) {
+            val r = write.insert(
+                "people",
+                mapOf("name" to name, "relation" to relation, "phone" to phone, "note" to note, "created_ts" to now())
+            )
+            return@tool reply(r) { "اتحفظ " + describe(it) + " رقم " + it.id }
+        }
+        val changes = LinkedHashMap<String, Any?>()
+        if (relation.isNotEmpty() && !same(relation, known.text("relation"))) changes["relation"] = relation
+        if (phone.isNotEmpty() && !same(phone, known.text("phone"))) changes["phone"] = phone
+        if (note.isNotEmpty() && !same(note, known.text("note"))) changes["note"] = note
+        if (changes.isEmpty()) {
+            return@tool true to ("متسجل بالفعل رقم " + known.id + ": " + describe(known) + " — مفيش حاجة جديدة أضيفها.")
+        }
+        viaCard("تحديث " + known.text("name"), "هغيّر " + changes.keys.joinToString("، ") + " لـ" + describe(known), now()) {
+            when (val r = write.update("people", known.id, changes)) {
+                is WriteResult.Verified -> true to ("اتحدّث " + describe(r.record) + " رقم " + r.record.id)
+                is WriteResult.Failed -> false to r.message
+            }
+        }
+    }
+
+    private fun recallPerson(store: NovaStore) = tool(
+        "recall_person",
+        "دوّر على حد حفظته. الوسيط " + ARG_QUERY + " اختياري: اسم، أو قرابة، أو كلمة في الملاحظة. " +
+            "من غير وسيط بيرجّع اللي محفوظين كلهم.",
+        emptyMap()
+    ) { args ->
+        val all = store.readAll("people")
+        if (all.isEmpty()) return@tool true to "مفيش حد محفوظ لسه."
+        val q = (args[ARG_QUERY] ?: "").trim()
+        val hits = if (q.isEmpty()) all else search(all, q, listOf("name", "relation", "note"), 20)
+        if (hits.isEmpty()) return@tool true to ("مفيش حد محفوظ بالكلمة دي: " + q)
+        val occasions = store.readAll("occasions")
+        true to hits.joinToString("\n") { p ->
+            val mine = occasions.filter { it.text("person_id") == p.id.toString() }
+            p.id.toString() + ". " + describe(p) +
+                (if (mine.isEmpty()) "" else " | " + mine.joinToString("، ") { it.text("kind") + " " + it.text("day") })
+        }
+    }
+
+    private fun rememberOccasion(write: VerifiedWrite, store: NovaStore, now: () -> Long) = tool(
+        "remember_occasion",
+        "احفظ مناسبة لحد متسجل عندك. الوسايط: " + ARG_PERSON + " (اسمه زي ما حفظته)، " + ARG_KIND +
+            " (عيد ميلاد، جواز، ذكرى...)، " + ARG_DAY + " (YYYY-MM-DD أو MM-DD)، " + ARG_NOTE + " اختياري.",
+        mapOf(ARG_PERSON to "اسم الشخص", ARG_KIND to "نوع المناسبة", ARG_DAY to "التاريخ")
+    ) { args ->
+        val who = (args[ARG_PERSON] ?: "").trim()
+        val p = person(store, who)
+            ?: return@tool false to ("مفيش حد اسمه " + who + " محفوظ عندي — احفظه الأول بـremember_person.")
+        val kind = (args[ARG_KIND] ?: "").trim()
+        val dayText = (args[ARG_DAY] ?: "").trim()
+        if (!isStoredDay(dayText)) {
+            return@tool false to ("التاريخ لازم يكون YYYY-MM-DD أو MM-DD، و«" + dayText + "» مش تاريخ.")
+        }
+        val dup = store.readAll("occasions").firstOrNull {
+            it.text("person_id") == p.id.toString() && same(it.text("kind"), kind) && it.text("day") == dayText
+        }
+        if (dup != null) {
+            return@tool true to ("المناسبة متسجلة بالفعل رقم " + dup.id + ": " + dup.text("kind") + " " +
+                dup.text("day") + " — " + p.text("name"))
+        }
+        val r = write.insert(
+            "occasions",
+            mapOf("person_id" to p.id, "kind" to kind, "day" to dayText, "note" to (args[ARG_NOTE] ?: "").trim(), "created_ts" to now())
+        )
+        reply(r) { "اتسجلت مناسبة رقم " + it.id + ": " + it.text("kind") + " " + it.text("day") + " — " + p.text("name") }
+    }
+
+    /**
+     * المناسبات الجاية. التاريخ اللي سنته عدّت بيتعامل كمناسبة سنوية (تاريخ ميلاد)، والتاريخ
+     * اللي في السنة دي أو بعدها بيتعامل مرة واحدة. ٢٩ فبراير في سنة مش كبيسة بيتحسب ١ مارس.
+     */
+    private fun upcomingOccasions(store: NovaStore, now: () -> Long) = tool(
+        "upcoming_occasions",
+        "المناسبات الجاية خلال عدد أيام. الوسيط " + ARG_DAYS + " اختياري (٣٠ افتراضيًا).",
+        emptyMap()
+    ) { args ->
+        val days = (args[ARG_DAYS]?.toIntOrNull() ?: 30).coerceIn(1, 366)
+        val today = day(now())
+        val people = store.readAll("people").associateBy { it.id.toString() }
+        val rows = store.readAll("occasions").mapNotNull { o ->
+            val next = nextOccurrence(o.text("day"), today) ?: return@mapNotNull null
+            val d = daysUntil(today, next) ?: return@mapNotNull null
+            if (d < 0 || d > days) null else Triple(o, next, d)
+        }.sortedWith(compareBy({ it.third }, { it.first.id }))
+        if (rows.isEmpty()) return@tool true to ("مفيش مناسبات في الـ" + days + " يوم الجايين.")
+        true to rows.joinToString("\n") { row ->
+            val o = row.first
+            val p = people[o.text("person_id")]
+            val whenText = if (row.third == 0L) "النهارده" else "بعد " + row.third + " يوم"
+            val who = if (p == null) "(شخص مش موجود)" else p.text("name") + relationParen(p)
+            whenText + " (" + row.second + "): " + o.text("kind") + " — " + who +
+                (if (o.text("note").isEmpty()) "" else " — " + o.text("note"))
+        }
+    }
+
     private fun r2(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)
 
     private fun warrantyText(end: String, today: String): String {
@@ -738,6 +862,107 @@ object NativeStoreSkills {
     // ---------- مساعدين ----------
 
     private fun same(a: String, b: String): Boolean = NativeIntent.norm(a.trim()) == NativeIntent.norm(b.trim())
+
+    /** الشخص بالاسم، مع توحيد الهمزة والتاء المربوطة والتشكيل — «أحمد» و«احمد» نفس الشخص. */
+    private fun person(store: NovaStore, name: String): StoreRecord? {
+        if (name.isBlank()) return null
+        return store.readAll("people").firstOrNull { same(it.text("name"), name) }
+    }
+
+    /** الاسم ومعاه القرابة والتليفون وأول سطر من الملاحظة — من الصف المقروء، مش من الوسايط. */
+    private fun describe(p: StoreRecord): String {
+        val bits = ArrayList<String>()
+        if (p.text("relation").isNotEmpty()) bits.add(p.text("relation"))
+        if (p.text("phone").isNotEmpty()) bits.add(p.text("phone"))
+        if (p.text("note").isNotEmpty()) bits.add(excerpt(p.text("note")))
+        return p.text("name") + (if (bits.isEmpty()) "" else " (" + bits.joinToString("، ") + ")")
+    }
+
+    private fun relationParen(p: StoreRecord): String {
+        val rel = p.text("relation")
+        return if (rel.isEmpty()) "" else " (" + rel + ")"
+    }
+
+    private val DAY_YMD = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+    private val DAY_MD = Regex("^[0-9]{2}-[0-9]{2}$")
+
+    /**
+     * التاريخ اللي المسنود ليه في الجدول: يوم كامل أو شهر-يوم. الشهور والأيام بتتفحص بالتقويم
+     * نفسه (lenient=false)، فـ«2027-13-01» و«2027-02-30» مش تواريخ. ٢٩-٠٢ مقبولة كمناسبة سنوية.
+     */
+    private fun isStoredDay(text: String): Boolean = when {
+        DAY_YMD.matches(text) -> parseDay(text) != null
+        DAY_MD.matches(text) -> parseDay("2000-" + text) != null
+        else -> false
+    }
+
+    private fun parseDay(text: String): java.util.Date? {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        f.isLenient = false
+        return try {
+            f.parse(text)
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    private fun formatDay(d: java.util.Date): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(d)
+
+    /**
+     * أول مرة جاية للمناسبة من تاريخ [today] (yyyy-MM-dd)، أو null لو عدّت ومش بتتكرر.
+     *
+     * سنة عدّت = مناسبة سنوية (تاريخ ميلاد ١٩٩٥-١١-٠٨ يعني ٠٨ نوفمبر كل سنة). سنة في الحاضر أو
+     * المستقبل = مرة واحدة. والمقارنة نصية على الشكل yyyy-MM-dd، وده ترتيب صحيح للتواريخ.
+     */
+    private fun nextOccurrence(stored: String, today: String): String? {
+        val v = stored.trim()
+        if (!isStoredDay(v)) return null
+        val yearNow = today.substring(0, 4).toIntOrNull() ?: return null
+        if (DAY_YMD.matches(v)) {
+            val year = v.substring(0, 4).toIntOrNull() ?: return null
+            if (year >= yearNow) return if (v >= today) v else null
+        }
+        val md = if (DAY_MD.matches(v)) v else v.substring(5)
+        for (y in yearNow..yearNow + 1) {
+            val d = yearlyIn(y, md) ?: continue
+            if (d >= today) return d
+        }
+        return null
+    }
+
+    /** MM-DD في سنة معيّنة. ٢٩ فبراير في سنة مش كبيسة بيرجع ١ مارس بدل ما المناسبة تختفي. */
+    private fun yearlyIn(year: Int, md: String): String? {
+        val mm = md.substring(0, 2).toIntOrNull() ?: return null
+        val dd = md.substring(3).toIntOrNull() ?: return null
+        val strict = java.util.Calendar.getInstance()
+        strict.isLenient = false
+        strict.clear()
+        strict.set(year, mm - 1, dd)
+        try {
+            return formatDay(strict.time)
+        } catch (e: Throwable) {
+            /* ٢٩ فبراير في سنة مش كبيسة. */
+        }
+        val loose = java.util.Calendar.getInstance()
+        loose.clear()
+        loose.set(year, mm - 1, dd)
+        return try {
+            formatDay(loose.time)
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * فرق الأيام بين تاريخين yyyy-MM-dd. بالتقريب مش بالقص: في يوم تغيير التوقيت الصيفي
+     * الفرق بيبقى ٢٣ أو ٢٥ ساعة، والقسمة الصحيحة كانت هتخلي «بعد ٣ أيام» تطلع ٢.
+     */
+    private fun daysUntil(from: String, to: String): Long? {
+        val a = parseDay(from) ?: return null
+        val b = parseDay(to) ?: return null
+        return Math.round((b.time - a.time) / 86_400_000.0)
+    }
 
     private fun project(store: NovaStore, name: String): StoreRecord? {
         if (name.isBlank()) return null

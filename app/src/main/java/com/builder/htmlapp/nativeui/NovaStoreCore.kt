@@ -35,8 +35,25 @@ class NovaStoreCore(private val sql: NovaSql) : NovaStore {
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_name ON projects(name)",
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_name ON skills(name)",
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_muhasaba_day ON muhasaba(day)",
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_tasbeeh_day_name ON tasbeeh(day, name)"
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_tasbeeh_day_name ON tasbeeh(day, name)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_people_name ON people(name)",
+        "CREATE INDEX IF NOT EXISTS idx_occasions_person ON occasions(person_id)",
+        "CREATE INDEX IF NOT EXISTS idx_occasions_day ON occasions(day)"
     )
+
+    /**
+     * الجمل اللي بتحوّل قاعدة قديمة للشكل الحالي، بالترتيب. بتتنفّذ قبل [ensureSchema].
+     *
+     * قاعدة صارمة: مفيش جملة هنا بتمسح صف أو بتعيد بناء جدول فيه بيانات. الجداول الجديدة
+     * بتتعمل بـ`CREATE TABLE IF NOT EXISTS` جوه [ensureSchema]، فاللي محتاج ALTER بس هو
+     * العمود اللي اتضاف على جدول موجود.
+     */
+    fun upgrades(oldVersion: Int): List<String> {
+        val out = ArrayList<String>()
+        /* 1 -> 2: عمود حالة المهارة. الجدول موجود، فالعمود بيتضاف بـALTER. */
+        if (oldVersion < 2) out.add("ALTER TABLE skills ADD COLUMN status TEXT")
+        return out
+    }
 
     override fun insert(table: String, values: Map<String, Any?>): Long {
         if (NovaStoreSchema.table(table) == null) return -1L
