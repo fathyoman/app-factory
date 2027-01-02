@@ -81,29 +81,26 @@ object NativeToolRunner {
     }
 
     /**
-     * «نزّل مهارة أوراد»: الاسم من الكلام، والحزمة من السجل، والتنزيل من [PackStore].
+     * «نزّل مهارة أوراد»: الاسم من الكلام، والحزمة من السجل، والتنزيل **بعد كارت موافقة**.
      *
-     * لو الاسم مش واضح أو فيه أكتر من حزمة مطابقة، الرد بيقول الكلام ده بدل ما ينزّل حاجة
-     * بالغلط. ولو الحزمة مش منشورة، السبب بيتقال زي ما هو.
+     * كان بينادي `PackStore.installNow` على طول: تنزيل وتسطيب على الموبايل من غير موافقة، بينما
+     * فتح تطبيق أو تشغيل فلاشة بياخدوا كارت. دلوقتي الطلب بيتحط في [PendingActions] والرد بيقول
+     * «مستني موافقتك» — مفيش كتابة على الجهاز قبل الدوسة. الاختيار والكلام في [PackPick].
      */
     private fun installPack(app: android.content.Context, said: String): Answer {
         val want = NativeIntent.installRequest(said) ?: return Answer("مش فاهم أنزّل إيه.", false)
         val packs = com.builder.htmlapp.pkg.PackStore
         val known = packs.items(packs.registryJson(app), emptySet())
-        if (known.isEmpty()) return Answer("مفيش حزم في السجل لسه.", false)
-        if (want.isBlank()) {
-            return Answer("أنزّل أنهي حزمة؟ المتاح: " + known.joinToString("، ") { it.titleAr }, false)
+            .map { PackPick.Item(it.id, it.titleAr, it.ready) }
+        val pick = PackPick.resolve(want, known) { NativeIntent.norm(it) }
+        val text = PackPick.message(pick)
+        if (text != null) return Answer(text, false)
+        val one = (pick as PackPick.Result.One).item
+        PendingActions.create(PackPick.cardTitle(one), PackPick.cardBody(one), System.currentTimeMillis()) {
+            val outcome = packs.installNow(app, one.id)
+            outcome.ok to outcome.text
         }
-        val hits = known.filter { NativeIntent.norm(it.titleAr).contains(want) || it.id.contains(want) }
-        if (hits.isEmpty()) {
-            return Answer("مفيش حزمة اسمها «" + want + "». المتاح: " + known.joinToString("، ") { it.titleAr }, false)
-        }
-        if (hits.size > 1) {
-            return Answer("فيه أكتر من حزمة بالاسم ده: " + hits.joinToString("، ") { it.titleAr } + " — حدّد أنهي واحدة.", false)
-        }
-        val one = hits.first()
-        val outcome = packs.installNow(app, one.id)
-        return Answer(outcome.text, outcome.ok)
+        return Answer(PackPick.waiting(one), false)
     }
 
     private fun arg(args: Map<String, String>, key: String): String = args[key]?.trim().orEmpty()
