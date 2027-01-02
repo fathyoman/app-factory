@@ -606,6 +606,18 @@ public class MainActivity extends Activity {
         // Named local on purpose: the native-TTS inject step asserts exactly one
         // "w.addJavascriptInterface(new Object() {" in this file, so every new bridge goes through a name.
         final Object novaVoice = new Object() {
+            /* الصفحة والبوت: «الرد من البوت» كان إعداد في الشل بس، فالصفحة كانت بترد من
+               Gemini وهو مختار البوت. الاتنين هنا بيقروا نفس المفتاح ونفس عقد /chat. */
+            @JavascriptInterface public String answerSource() {
+                if (!isTrustedCaller()) { return "model"; }
+                return com.builder.htmlapp.nativeui.BotBridge.INSTANCE.source(MainActivity.this);
+            }
+
+            @JavascriptInterface public String chat(String payload) {
+                if (!isTrustedCaller()) { return com.builder.htmlapp.nativeui.BotBridge.INSTANCE.denied(); }
+                return com.builder.htmlapp.nativeui.BotBridge.INSTANCE.chat(MainActivity.this, payload);
+            }
+
             @JavascriptInterface public String asrStatus() {
                 if (!isTrustedCaller()) { return "{}"; }
                 return abr.statusJson();

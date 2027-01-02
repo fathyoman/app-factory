@@ -27,7 +27,12 @@ object NativeAgent {
 
     const val TAG = "NOVA_TOOLS"
 
-    /** سقف خطوات صغير بقصد: كل خطوة نداء موديل كامل على موبايل. */
+    /**
+     * سقف محافظ لطلبات الأدوات داخل الشات: خمس دورات كحد أقصى.
+     * كل دورة قد تستدعي الموديل المحلي كاملًا، لذلك لا نرفع السقف إلى أرقام كبيرة قبل قياس
+     * زمن الاستجابة والذاكرة على الهاتف الحقيقي. المهام الطويلة على الشاشة لها ScreenTask مستقل.
+     */
+    /** ٣ خطوات لحد ما يبقى فيه قياس يقول إن ٥ أحسن. الرقم مش مزوّد بالشعور. */
     const val MAX_STEPS = 3
 
     private val worker = Executors.newSingleThreadExecutor { r ->
@@ -87,7 +92,7 @@ object NativeAgent {
             val store = SqliteNovaStore(app)
             val storeTools = NativeStoreSkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() }
             /* الملفات مسارها مختلف (مجلد التنزيلات)، فبتتجمع مع أدوات المخزن مش جواه. */
-            storeTools +
+            (storeTools +
                 NativeFileSkills.build(true, AndroidDownloads(app), AndroidDownloads(app)) +
                 NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() } +
                 NativeDeviceSkills.build(true, AndroidUi(app)) +
@@ -133,10 +138,41 @@ object NativeAgent {
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
                         "صوت" to NativeVoiceNoteSkills.ids(true, AndroidVoiceNote(app))
                     )
-                }
+                }).let { base -> withFleetTools(app, store, withForgeTools(app, base)) }
         }
     } catch (t: Throwable) {
+        /* الشجرة كلها فشلت: بنقولها في اللوج بدل ما نسيب ٢٢ مجموعة أدوات تختفي في السكات. */
+        android.util.Log.e("NOVA_TOOLS", "storeSkills failed — every store tool is missing now", t)
         emptyList()
+    }
+
+    /**
+     * أدوات مصنع البيئة بتتضاف لوحدها برضه: نفس القاعدة اللي اتعلّمت من مصنع الوكلاء —
+     * فشل مجموعة جديدة مايفضّيش اللي قبلها، وبيتكتب في اللوج.
+     */
+    private fun withForgeTools(
+        app: android.content.Context,
+        base: List<com.builder.htmlapp.engine.ToolSkill>
+    ): List<com.builder.htmlapp.engine.ToolSkill> = try {
+        base + EnvironmentForgeSkills.build(app)
+    } catch (t: Throwable) {
+        android.util.Log.e("NOVA_TOOLS", "environment forge tools failed to build — the rest are intact", t)
+        base
+    }
+
+    /**
+     * أدوات مصنع الوكلاء بتتضاف لوحدها: لو فتح القاعدة فشل أو الجداول الجديدة مش موجودة،
+     * الـ٢٢ مجموعة اللي فوق بتفضل زي ما هي، والفشل بيتكتب في اللوج.
+     */
+    private fun withFleetTools(
+        app: android.content.Context,
+        store: SqliteNovaStore,
+        base: List<com.builder.htmlapp.engine.ToolSkill>
+    ): List<com.builder.htmlapp.engine.ToolSkill> = try {
+        base + AgentFleetWiring.build(app, store, base)
+    } catch (t: Throwable) {
+        android.util.Log.e("NOVA_TOOLS", "agent fleet tools failed to build — the rest are intact", t)
+        base
     }
 
     /**

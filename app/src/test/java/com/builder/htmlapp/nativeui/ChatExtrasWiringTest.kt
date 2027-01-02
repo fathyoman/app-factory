@@ -53,9 +53,11 @@ class ChatExtrasWiringTest {
 
     @Test
     fun theLabelsAreLiteralSoTheRegistryCarriesThem() {
+        /* ٣٠: الحالة بقت لون على أيقونة، والاسم بيتقال في contentDescription. الاسم لسه حرفي
+           في وسيط iconBtn، والسجل بيلاقيه من هناك. */
         val src = read(chat)
-        assertTrue(src.contains("offlineBtn.text = \"بدون نت\""))
-        assertTrue(src.contains("engineBtn.text = \"الموديل\""))
-        assertTrue(src.contains("seeBtn.text = \"شوف معايا\""))
+        assertTrue(src.contains("offlineBtn = iconBtn(R.drawable.ic_nv_offline, \"الوضع بدون نت\")"))
+        assertTrue(src.contains("engineBtn = iconBtn(R.drawable.ic_nv_model, \"الموديل\")"))
+        assertTrue(src.contains("seeBtn = iconBtn(R.drawable.ic_nv_see, \"شوف معايا\")"))
     }
 }

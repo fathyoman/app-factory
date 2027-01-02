@@ -62,6 +62,7 @@ class ChatCameraWiringTest {
 
     @Test
     fun theButtonIsLiteralForTheRegistry() {
-        assertTrue(read(chat).contains("camBtn.text = \"كاميرا\""))
+        /* ٣٠: الزرار بقى أيقونة، والاسم الحرفي مكانه في وسيط iconBtn. */
+        assertTrue(read(chat).contains("camBtn = iconBtn(R.drawable.ic_nv_camera, \"كاميرا\")"))
     }
 }

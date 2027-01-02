@@ -38,7 +38,14 @@ class NovaStoreCore(private val sql: NovaSql) : NovaStore {
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_tasbeeh_day_name ON tasbeeh(day, name)",
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_people_name ON people(name)",
         "CREATE INDEX IF NOT EXISTS idx_occasions_person ON occasions(person_id)",
-        "CREATE INDEX IF NOT EXISTS idx_occasions_day ON occasions(day)"
+        "CREATE INDEX IF NOT EXISTS idx_occasions_day ON occasions(day)",
+        "CREATE INDEX IF NOT EXISTS idx_agent_runs_agent ON agent_runs(agent_id, id)",
+        "CREATE INDEX IF NOT EXISTS idx_agent_runs_status ON agent_runs(status, id)",
+        "CREATE INDEX IF NOT EXISTS idx_agent_steps_run ON agent_steps(run_id, seq)",
+        "CREATE INDEX IF NOT EXISTS idx_agent_events_run ON agent_events(run_id, id)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_runs_request ON agent_runs(agent_id, request_key)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_memory_key ON agent_memory(agent_id, memory_key)",
+        "CREATE INDEX IF NOT EXISTS idx_agent_memory_agent ON agent_memory(agent_id, id)"
     )
 
     /**

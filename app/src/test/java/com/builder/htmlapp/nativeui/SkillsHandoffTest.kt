@@ -33,7 +33,9 @@ class SkillsHandoffTest {
         val src = read(shell)
         assertTrue(src.contains("SkillsHandoff(this).runIfNeeded()"))
         val h = read(handoff)
-        assertTrue("ما بيحاولش لو الخزن متنقل", h.contains("if (SkillsStore(act).imported()) return"))
+        /* ٣٠: الفرع بقى متعدد السطور — بيسجّل النتيجة (DONE) قبل ما يرجع. نفس المعنى. */
+        assertTrue("ما بيحاولش لو الخزن متنقل", h.contains("if (SkillsStore(act).imported()) {"))
+        assertTrue(h.contains("last = HandoffWait.Verdict.DONE"))
     }
 
     @Test
@@ -56,15 +58,22 @@ class SkillsHandoffTest {
     @Test
     fun itClosesItselfAndNeverHangsAround() {
         val h = read(handoff)
-        assertTrue("بيتقفل لما النسخ ينجح", h.contains("if (out.startsWith(\"ok:\") || out == \"already\") finish(soon = true)"))
+        assertTrue(
+            "بيتقفل لما النسخ ينجح",
+            h.contains("if (out.startsWith(\"ok:\") || out == \"already\") {") && h.contains("finish(soon = true)")
+        )
         assertTrue("وبيتقفل بالمهلة لو ما وصلش", h.contains("TIMEOUT_MS = 20000L"))
         assertTrue(h.contains("w.destroy()"))
     }
 
     @Test
     fun theChatOnlyMentionsTheFallbackIfTheCopyDidNotHappen() {
+        /* ٣٠: الشات مابقاش يستنى ٨ ثواني ويخمّن — بقى يسأل النقل نفسه كل [HandoffWait.POLL_MS]
+           والوقت حد أقصى، والسطر الاحتياطي بيتقال بس لو النقل قال إنه فشل. */
         val c = read(chat)
-        assertTrue(c.contains("if (!SkillsStore(act).imported()) addBubble(ChatExtras.handoffNote()"))
-        assertTrue("وبعد مهلة، مش على طول", c.contains("HANDOFF_GRACE_MS"))
+        assertTrue(c.contains("HandoffWait.step(imported, SkillsHandoff.last, elapsed)"))
+        assertTrue("السطر بيتقال في فرع الفشل بس", c.contains("HandoffWait.Step.SHOW"))
+        assertTrue(c.contains("addBubble(ChatExtras.handoffNote()"))
+        assertFalse("مفيش تخمين بمهلة ثابتة", c.contains("HANDOFF_GRACE_MS"))
     }
 }

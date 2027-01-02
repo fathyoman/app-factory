@@ -36,22 +36,43 @@ class SkillsHandoff(private val act: Activity) {
             } catch (_: Throwable) {
                 "nothing"
             }
-            if (out.startsWith("ok:") || out == "already") finish(soon = true)
+            android.util.Log.i("NOVA_HANDOFF", "skillsImport -> " + out)
+            if (out.startsWith("ok:") || out == "already") {
+                last = HandoffWait.Verdict.DONE
+                finish(soon = true)
+            } else {
+                /* الصفحة ردّت «مفيش حاجة صالحة»: مش خطأ في التحميل، بس مفيش حاجة تتنقل. */
+                last = HandoffWait.Verdict.FAILED
+            }
             return out
         }
     }
 
     fun runIfNeeded() {
-        if (SkillsStore(act).imported()) return
-        val root = act.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (SkillsStore(act).imported()) {
+            last = HandoffWait.Verdict.DONE
+            return
+        }
+        val root = act.findViewById<ViewGroup>(android.R.id.content) ?: run {
+            last = HandoffWait.Verdict.FAILED
+            return
+        }
         val w = try {
             WebView(act)
         } catch (_: Throwable) {
+            last = HandoffWait.Verdict.FAILED
             return
         }
         web = w
         try {
             w.settings.javaScriptEnabled = true
+            /* ده اللي كان ناقص في ١٤٨٣: مفاتيح المهارات عايشة في `localStorage` بتاع الصفحة
+               (aiPacks / aiCustomSkills)، وWebView من غير DOM storage بيرمي استثناء عند أول
+               `localStorage.getItem` — والصفحة لافّة البلوك بتاعها في try/catch، فبيسكت
+               ومابينادي `skillsImport` خالص. المسار الحقيقي في MainActivity:367 بيفتحها،
+               والـWebView المخفي ما كانش. */
+            w.settings.domStorageEnabled = true
+            w.settings.databaseEnabled = true
             w.settings.allowFileAccess = true
             w.settings.allowContentAccess = true
             w.setBackgroundColor(0)
@@ -61,13 +82,23 @@ class SkillsHandoff(private val act: Activity) {
             w.addJavascriptInterface(Bridge(), "Android")
             /* ١×١ مش باين: الـWebView لازم يتحط في الشجرة عشان يحمّل وينفّذ، بس مش بيتشاف. */
             root.addView(w, FrameLayout.LayoutParams(1, 1))
+            android.util.Log.i("NOVA_HANDOFF", "loading " + PAGE)
             w.loadUrl(PAGE)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            android.util.Log.i("NOVA_HANDOFF", "load failed: " + t.javaClass.simpleName)
+            last = HandoffWait.Verdict.FAILED
             finish(soon = false)
             return
         }
         /* لو الصفحة ماوصلتش أو ما نادتش، بنشيلها من غير صوت. */
-        handler.postDelayed({ if (!SkillsStore(act).imported()) finish(soon = false) }, TIMEOUT_MS)
+        handler.postDelayed({
+            if (!SkillsStore(act).imported()) {
+                /* ماوصلش رد في الوقت: بنقول كده، والشات بيستنى النتيجة دي بدل ما يخمّن. */
+                android.util.Log.i("NOVA_HANDOFF", "no import within " + TIMEOUT_MS + " ms")
+                last = HandoffWait.Verdict.FAILED
+                finish(soon = false)
+            }
+        }, TIMEOUT_MS)
     }
 
     private fun finish(soon: Boolean) {
@@ -85,11 +116,21 @@ class SkillsHandoff(private val act: Activity) {
         }, if (soon) GRACE_MS else 0L)
     }
 
-    private companion object {
+    companion object {
+        /** آخر نتيجة في العملية دي — الشات بيستناها ([HandoffWait]) بدل ما يعدّ ثواني ويخمّن. */
+        @Volatile
+        var last: HandoffWait.Verdict = HandoffWait.Verdict.PENDING
+            private set
+
+        /** للاختبارات ولإعادة المحاولة بعد فشل: الحالة بترجع لسه. */
+        fun reset() {
+            last = HandoffWait.Verdict.PENDING
+        }
+
         /** نفس المسار اللي التطبيق بيفتحه: أصول التطبيق، مش ملف على الجهاز. */
-        const val PAGE = "file:///android_asset/www/index.html"
-        const val TIMEOUT_MS = 20000L
+        private const val PAGE = "file:///android_asset/www/index.html"
+        private const val TIMEOUT_MS = 20000L
         /** مهلة قصيرة بعد الرد عشان الجافاسكريبت تخلص سطرها قبل ما الـWebView يتقفل. */
-        const val GRACE_MS = 400L
+        private const val GRACE_MS = 400L
     }
 }

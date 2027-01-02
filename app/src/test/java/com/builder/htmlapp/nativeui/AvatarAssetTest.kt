@@ -156,4 +156,17 @@ class AvatarAssetTest {
         }
         return n
     }
+
+    @Test
+    fun avatarFallsBackToACompleteLowerResolutionRigWhenATierIsDamaged() {
+        val view = File(repoRoot(), "app/src/main/java/com/builder/htmlapp/nativeui/MonsterAvatarView.kt").readText()
+        assertTrue("full tier falls back through HD to small",
+            view.contains("TIER_FULL -> listOf(TIER_FULL, TIER_HD, TIER_SMALL)"))
+        assertTrue("HD tier falls back to small",
+            view.contains("TIER_HD -> listOf(TIER_HD, TIER_SMALL)"))
+        assertTrue("a tier is accepted only when every rig layer decoded",
+            view.contains("LAYERS.all { attempt.containsKey(it) }"))
+        assertTrue("released views ignore late decode results", view.contains("if (released || askedTier != want || ready == null)"))
+        assertTrue("executor shutdown cannot crash the chat", view.contains("decoder.shutdownNow()"))
+    }
 }
