@@ -48,13 +48,25 @@ object AgentFactorySkills {
                 }
             }
         },
-        tool("agent_status", "اعرض حالة تشغيل وكيل ونتيجته وآخر نبضة. الوسيط: run_id.", mapOf("run_id" to "رقم التشغيل")) { a ->
+        tool("agent_status", "اعرض حالة تشغيل وكيل ونتيجته وآخر وقت تحديث. الوسيط: run_id.", mapOf("run_id" to "رقم التشغيل")) { a ->
             val id = a["run_id"]?.toLongOrNull() ?: return@tool false to "رقم التشغيل غير صحيح."
             val r = factory.run(id) ?: return@tool false to "التشغيل مش موجود."
             true to ("التشغيل #" + r.id + " — " + r.status + "\nالهدف: " + r.goal +
                 (if (r.result.isBlank()) "" else "\nالنتيجة: " + r.result) +
                 (if (r.error.isBlank()) "" else "\nالسبب: " + r.error) +
                 "\nالخطوات: " + factory.steps(id).size + "/" + r.maxSteps)
+        },
+        tool("agent_history", "اعرض آخر تشغيلات وكيل وحالة كل تشغيل. الوسيط: agent_id.", mapOf("agent_id" to "رقم الوكيل")) { a ->
+            val id = a["agent_id"]?.toLongOrNull() ?: return@tool false to "رقم الوكيل غير صحيح."
+            val rows = factory.runs(id)
+            if (rows.isEmpty()) true to "الوكيل ده لسه ما اتشغّلوش."
+            else true to rows.joinToString("\\n") { r -> "#" + r.id + " [" + r.status + "] " + r.goal }
+        },
+        tool("agent_events", "اعرض سجل الأحداث والتغييرات لتشغيل وكيل. الوسيط: run_id.", mapOf("run_id" to "رقم التشغيل")) { a ->
+            val id = a["run_id"]?.toLongOrNull() ?: return@tool false to "رقم التشغيل غير صحيح."
+            val rows = factory.events(id)
+            if (rows.isEmpty()) true to "مفيش أحداث مسجلة."
+            else true to rows.joinToString("\\n") { r -> r.text("ts") + " " + r.text("level") + " " + r.text("code") + " " + r.text("message") }
         },
         tool("agent_steps", "اعرض سجل خطوات تشغيل وكيل. الوسيط: run_id.", mapOf("run_id" to "رقم التشغيل")) { a ->
             val id = a["run_id"]?.toLongOrNull() ?: return@tool false to "رقم التشغيل غير صحيح."
