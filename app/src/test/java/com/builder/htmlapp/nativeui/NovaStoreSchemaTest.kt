@@ -4,12 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** شكل المخزن نفسه: ١٨ جدول، أسماء فريدة، وعمود id في الأول، ومفاتيح الصفحة معروفة. */
+/** شكل المخزن نفسه: ٢٠ جدول، أسماء فريدة، وعمود id في الأول، ومفاتيح الصفحة معروفة. */
 class NovaStoreSchemaTest {
 
     @Test
-    fun thereAreEighteenTablesWithUniqueNames() {
-        assertEquals(18, NovaStoreSchema.tables.size)
+    fun thereAreTwentyTablesWithUniqueNames() {
+        assertEquals(20, NovaStoreSchema.tables.size)
         val names = NovaStoreSchema.tables.map { it.name }
         assertEquals(names.size, names.toSet().size)
     }

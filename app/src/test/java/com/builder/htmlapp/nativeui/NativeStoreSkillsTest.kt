@@ -57,7 +57,7 @@ class NativeStoreSkillsTest {
     }
 
     @Test
-    fun theFlagOnRegistersExactlyTheseTwentyNineTools() {
+    fun theFlagOnRegistersExactlyTheseThirtyThreeTools() {
         val store = Mem()
         assertEquals(
             listOf(
@@ -66,7 +66,8 @@ class NativeStoreSkillsTest {
                 "project_new", "project_task", "project_status", "project_log",
                 "card_add", "card_next", "health_log", "asset_add", "asset_list", "lab_log",
                 "time_log", "time_report", "tasbeeh", "wird_log", "hifz_log", "muhasaba",
-                "save_skill", "list_skills"
+                "save_skill", "list_skills",
+                "remember_person", "recall_person", "remember_occasion", "upcoming_occasions"
             ),
             NativeStoreSkills.ids(true, VerifiedWrite(store), store)
         )

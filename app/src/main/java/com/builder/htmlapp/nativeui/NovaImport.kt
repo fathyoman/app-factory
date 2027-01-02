@@ -282,6 +282,75 @@ object NovaImport {
                 )
             }
         }
+        /* ناس ومناسبات: مفتاح واحد. رقم الشخص في الملف مش رقمه هنا، فالمناسبة بتاخد الرقم الجديد.
+           ملف قديم مفيهوش المفتاح ده = ناس صفر، مش خطأ. */
+        val peopleKey = NovaExportNative.PEOPLE_KEY
+        try {
+            val raw = keys.optString(peopleKey, "").trim()
+            if (raw.isNotEmpty() && raw != "null" && raw != "[]") {
+                val o = JSONObject(raw)
+                /* من رقم الملف لرقم المخزن اللي بيستورد. */
+                val born = LinkedHashMap<Long, Long>()
+                val ppl = o.optJSONArray("people")
+                if (ppl != null) for (i in 0 until ppl.length()) {
+                    val p = ppl.optJSONObject(i) ?: continue
+                    val name = p.optString("name").trim()
+                    if (name.isEmpty()) {
+                        failed.add(peopleKey + ": شخص من غير اسم")
+                        continue
+                    }
+                    val known = store.readAll("people").firstOrNull { sameName(it.text("name"), name) }
+                    if (known != null) {
+                        skipped[peopleKey] = (skipped[peopleKey] ?: 0) + 1
+                        born[p.optLong("id")] = known.id
+                        continue
+                    }
+                    val values = mapOf(
+                        "name" to name, "relation" to p.optString("relation"), "phone" to p.optString("phone"),
+                        "note" to p.optString("note"), "created_ts" to p.optLong("created_ts")
+                    )
+                    when (val r = write.insert("people", values)) {
+                        is WriteResult.Verified -> {
+                            inserted[peopleKey] = (inserted[peopleKey] ?: 0) + 1
+                            born[p.optLong("id")] = r.record.id
+                        }
+                        is WriteResult.Failed -> failed.add(peopleKey + ": " + r.message)
+                    }
+                }
+                val occ = o.optJSONArray("occasions")
+                if (occ != null) for (i in 0 until occ.length()) {
+                    val x = occ.optJSONObject(i) ?: continue
+                    val personId = born[x.optLong("person_id")]
+                    if (personId == null) {
+                        failed.add(peopleKey + ": مناسبة لشخص مش موجود في الملف")
+                        continue
+                    }
+                    val kind = x.optString("kind").trim()
+                    val day = x.optString("day").trim()
+                    if (kind.isEmpty() || day.isEmpty()) {
+                        failed.add(peopleKey + ": مناسبة من غير نوع أو تاريخ")
+                        continue
+                    }
+                    val dup = store.readAll("occasions").any {
+                        it.text("person_id") == personId.toString() && sameName(it.text("kind"), kind) && it.text("day") == day
+                    }
+                    if (dup) {
+                        skipped[peopleKey] = (skipped[peopleKey] ?: 0) + 1
+                        continue
+                    }
+                    val values = mapOf(
+                        "person_id" to personId, "kind" to kind, "day" to day,
+                        "note" to x.optString("note"), "created_ts" to x.optLong("created_ts")
+                    )
+                    when (val r = write.insert("occasions", values)) {
+                        is WriteResult.Verified -> inserted[peopleKey] = (inserted[peopleKey] ?: 0) + 1
+                        is WriteResult.Failed -> failed.add(peopleKey + ": " + r.message)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            failed.add(peopleKey + ": الشكل مش مفهوم")
+        }
         /* مفاتيح مالهاش جدول عندنا: بتتقال بالاسم بدل ما تختفي في صمت. */
         for (k in listOf("aiPacks", "aiReminders")) {
             val v = keys.optString(k, "")
@@ -298,4 +367,8 @@ object NovaImport {
 
     private fun dayOf(ts: Long): String =
         java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ts))
+
+    /** نفس قواعد الأدوات: «أحمد» و«احمد» شخص واحد — وإلا النسخة الاحتياطية بتعمل نسخة تانية من نفس الشخص. */
+    private fun sameName(a: String, b: String): Boolean =
+        NativeIntent.norm(a.trim()) == NativeIntent.norm(b.trim())
 }

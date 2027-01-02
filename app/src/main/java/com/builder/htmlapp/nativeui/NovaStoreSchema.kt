@@ -11,7 +11,12 @@ data class StoreTable(val name: String, val columns: List<String>)
 object NovaStoreSchema {
 
     const val DB_NAME = "nova_store.db"
-    const val VERSION = 2
+
+    /**
+     * 3 = جدولَي الناس والمناسبات. الرقم بيتغيّر مع كل شكل جديد، والترقية بتتعمل في
+     * [NovaStoreCore.upgrades] + [NovaStoreCore.ensureSchema] — مفيش صف بيتمسح في أي ترقية.
+     */
+    const val VERSION = 3
 
     /** عمود الصف في كل جدول. الجداول كلها بنفس الشكل عشان البوابة تبقى واحدة. */
     const val ID = "id"
@@ -34,7 +39,11 @@ object NovaStoreSchema {
         StoreTable("assets", listOf(ID, "name", "warranty_end", "maintenance", "note")),
         StoreTable("lab", listOf(ID, "ts", "experiment", "note", "value", "unit")),
         StoreTable("cards", listOf(ID, "front", "back", "deck", "due_ts", "iv")),
-        StoreTable("skills", listOf(ID, "name", "text", "when_to_use", "created_ts", "status"))
+        StoreTable("skills", listOf(ID, "name", "text", "when_to_use", "created_ts", "status")),
+        /* الناس: الاسم والقرابة والتليفون وملاحظة. المناسبات في جدول لوحده عشان الشخص الواحد
+           يبقى ليه أكتر من مناسبة (ميلاد وجواز وذكرى)، وكل واحدة ليها تاريخها. */
+        StoreTable("people", listOf(ID, "name", "relation", "phone", "note", "created_ts")),
+        StoreTable("occasions", listOf(ID, "person_id", "kind", "day", "note", "created_ts"))
     )
 
     /**
@@ -49,7 +58,7 @@ object NovaStoreSchema {
 
     /** الأعمدة الرقمية: بتتخزن NUMERIC عشان الترتيب والمقارنة يبقوا صح في SQL. */
     val numericColumns: Set<String> = setOf(
-        "ts", "created_ts", "done_ts", "due_ts", "project_id", "count", "minutes", "value", "score", "done", "priority", "iv"
+        "ts", "created_ts", "done_ts", "due_ts", "project_id", "person_id", "count", "minutes", "value", "score", "done", "priority", "iv"
     )
 
     fun table(name: String): StoreTable? = tables.firstOrNull { it.name == name }
