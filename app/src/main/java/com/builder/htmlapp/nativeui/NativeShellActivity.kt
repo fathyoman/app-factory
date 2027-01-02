@@ -29,6 +29,9 @@ class NativeShellActivity : Activity() {
         fun openChat()
         fun openSettings()
         fun openStatus()
+        fun openLibrary()
+        /** عنوان الهيدر: الشاشة اللي بتغيّر عنوانها (المكتبة وانت جوه كتاب) بتقوله للشل. */
+        fun setTitle(title: String)
         /** true = الكلام المحفوظ اتمسح فعلًا. الشاشة اللي بتنادي بتقول الحقيقة دي، مش وعد. */
         fun newChat(): Boolean
         fun leaveToWeb()
@@ -44,6 +47,11 @@ class NativeShellActivity : Activity() {
         fun resume() {}
         fun pause() {}
         fun destroy() {}
+        /**
+         * زر الرجوع. true معناها إن الشاشة اتعاملت معاه (المكتبة: من كتاب للقايمة)،
+         * وfalse معناها سيبها للشل.
+         */
+        fun onBack(): Boolean = false
         /** true معناها إن الشاشة دي هي اللي طلبت الإذن ومعالجته. */
         fun onPermissionResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean = false
     }
@@ -54,10 +62,12 @@ class NativeShellActivity : Activity() {
     private lateinit var settingsBtn: Button
     private lateinit var statusBtn: Button
     private lateinit var packsBtn: Button
+    private lateinit var libraryBtn: Button
     private var chat: ChatScreen? = null
     private var settings: SettingsScreen? = null
     private var status: StatusScreen? = null
     private var packs: PacksScreen? = null
+    private var library: LibraryScreen? = null
     private var current: Screen? = null
     private var resumed = false
 
@@ -65,6 +75,10 @@ class NativeShellActivity : Activity() {
         override fun openChat() = showChat()
         override fun openSettings() = showSettings()
         override fun openStatus() = showStatus()
+        override fun openLibrary() = showLibrary()
+        override fun setTitle(title: String) {
+            titleView.text = title
+        }
         override fun newChat(): Boolean {
             val s = chat ?: ChatScreen(this@NativeShellActivity, this).also { chat = it }
             return s.reset()
@@ -124,6 +138,12 @@ class NativeShellActivity : Activity() {
         packsBtn.setOnClickListener { showPacks() }
         header.addView(packsBtn)
 
+        libraryBtn = Button(this)
+        libraryBtn.text = "المكتبة"
+        libraryBtn.textSize = 12f
+        libraryBtn.setOnClickListener { showLibrary() }
+        header.addView(libraryBtn)
+
         val old = Button(this)
         old.text = "الواجهة القديمة"
         old.textSize = 11f
@@ -175,10 +195,12 @@ class NativeShellActivity : Activity() {
         settings?.destroy()
         status?.destroy()
         packs?.destroy()
+        library?.destroy()
         chat = null
         settings = null
         status = null
         packs = null
+        library = null
         current = null
         super.onDestroy()
     }
@@ -190,6 +212,7 @@ class NativeShellActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         val cur = current
+        if (cur != null && cur.onBack()) return
         if (cur != null && cur !== chat) {
             showChat()
             return
@@ -217,6 +240,11 @@ class NativeShellActivity : Activity() {
         show(s)
     }
 
+    private fun showLibrary() {
+        val s = library ?: LibraryScreen(this, host).also { library = it }
+        show(s)
+    }
+
     private fun showPacks() {
         val s = packs ?: PacksScreen(this).also { packs = it }
         show(s)
@@ -238,6 +266,7 @@ class NativeShellActivity : Activity() {
         settingsBtn.isEnabled = next !== settings
         statusBtn.isEnabled = next !== status
         packsBtn.isEnabled = next !== packs
+        libraryBtn.isEnabled = next !== library
         if (resumed) next.resume()
     }
 
