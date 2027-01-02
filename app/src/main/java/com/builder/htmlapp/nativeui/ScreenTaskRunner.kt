@@ -18,6 +18,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
     private const val PREFS = "nova_screen_task"
     private const val KEY_LAST = "last_report"
     private const val KEY_ACTIVE_GOAL = "active_goal"
+    private const val KEY_ACTIVE_PROGRESS = "active_progress"
 
     /** السياق بيدخل من الشات مرة واحدة عند الفتح. */
     @Volatile private var app: Context? = null
@@ -31,9 +32,13 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
                 val prefs = app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val interruptedGoal = prefs?.getString(KEY_ACTIVE_GOAL, null)
                 if (!interruptedGoal.isNullOrBlank()) {
-                    val report = "مهمة: " + interruptedGoal +
-                        "\nانقطعت: التطبيق اتقفل أو النظام أوقفه قبل ما المهمة تكمّل. " +
-                        "ماكملتش تلقائيًا حفاظًا على سلامة التنفيذ؛ ابدأها من جديد لو لسه محتاجها."
+                    val progress = prefs.getString(KEY_ACTIVE_PROGRESS, "").orEmpty()
+                    val report = buildString {
+                        append("مهمة: ").append(interruptedGoal)
+                        append("\\nانقطعت: التطبيق اتقفل أو النظام أوقفه قبل ما المهمة تكمّل.")
+                        if (progress.isNotBlank()) append("\\nآخر خطوات محفوظة:\\n").append(progress)
+                        append("\\nماكملتش تلقائيًا حفاظًا على سلامة التنفيذ؛ ابدأها من جديد لو لسه محتاجها.")
+                    }
                     lastReport = report
                     prefs.edit().putString(KEY_LAST, report).remove(KEY_ACTIVE_GOAL).commit()
                 }
@@ -96,9 +101,22 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
     private fun saveActiveGoal(goal: String): Boolean = try {
         val ctx = app ?: return false
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_ACTIVE_GOAL, goal).commit()
+            .edit().putString(KEY_ACTIVE_GOAL, goal).putString(KEY_ACTIVE_PROGRESS, "").commit()
     } catch (t: Throwable) {
         false
+    }
+
+    /** حفظ ملخص خطوة من غير نص الشاشة أو محتوى الحقول. */
+    private fun saveProgress(line: ScreenTask.Line) {
+        try {
+            val ctx = app ?: return
+            val action = if (line.did.startsWith("كتابة في")) "كتابة" else line.did
+            val entry = line.n.toString() + ". " + action + " — " + line.verified
+            val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val old = prefs.getString(KEY_ACTIVE_PROGRESS, "").orEmpty()
+            val next = (old.lineSequence().filter { it.isNotBlank() } + entry).toList().takeLast(ScreenTask.MAX_STEPS).joinToString("\\n")
+            prefs.edit().putString(KEY_ACTIVE_PROGRESS, next).apply()
+        } catch (t: Throwable) { }
     }
 
     /** حفظ التقرير النهائي ومسح علامة التشغيل في معاملة تفضيلات واحدة. */
@@ -108,6 +126,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString(KEY_LAST, text)
                 .remove(KEY_ACTIVE_GOAL)
+                .remove(KEY_ACTIVE_PROGRESS)
                 .commit()
         } catch (t: Throwable) { }
     }
@@ -115,7 +134,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
     private fun clearActiveGoal() {
         try {
             val ctx = app ?: return
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ACTIVE_GOAL).apply()
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ACTIVE_GOAL).remove(KEY_ACTIVE_PROGRESS).apply()
         } catch (t: Throwable) { }
     }
 
@@ -143,7 +162,8 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
                             goal = goal,
                             host = host,
                             plan = { seen, history -> generate(prompt(goal, seen, history)) },
-                            cancelled = { stopRequested }
+                            cancelled = { stopRequested },
+                            onProgress = { line -> saveProgress(line) }
                         )
                     } catch (t: Throwable) {
                         ScreenTask.Outcome(
