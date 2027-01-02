@@ -98,12 +98,14 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
     }
 
     /** علامة متزامنة قبل تشغيل العامل؛ تُستخدم لاكتشاف الانقطاع بعد قتل العملية. */
-    private fun saveActiveGoal(goal: String): Boolean = try {
-        val ctx = app ?: return false
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_ACTIVE_GOAL, goal).putString(KEY_ACTIVE_PROGRESS, "").commit()
-    } catch (t: Throwable) {
-        false
+    private fun saveActiveGoal(goal: String): Boolean {
+        return try {
+            val ctx = app ?: return false
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_ACTIVE_GOAL, goal).putString(KEY_ACTIVE_PROGRESS, "").commit()
+        } catch (t: Throwable) {
+            false
+        }
     }
 
     /** حفظ ملخص خطوة من غير نص الشاشة أو محتوى الحقول. */
