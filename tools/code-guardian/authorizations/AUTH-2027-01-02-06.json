@@ -1,0 +1,10 @@
+{
+  "id": "AUTH-2027-01-02-06",
+  "surfaces": ["navigation"],
+  "files": ["app/src/main/java/com/builder/htmlapp/MainActivity.java"],
+  "reason": "Standing instruction on Nova work (Fathy, 2 Jan 2027: «كل اللى تقدر تعمله اعمل»). Scope is a comment only: the block comment above the native-UI route still said the flag is off by default, which is no longer true after AUTH-covered patch 18 made the shell the default. The comment now says the shell is the default and that the page opens when the switch is off. No code, no string, no behaviour in that file changes.",
+  "approved_by": "Fathy Mohamed (standing instruction, 2 Jan 2027)",
+  "approved_at": "2027-01-02T19:16:00+02:00",
+  "expires_at": "2027-01-09T19:16:00+02:00",
+  "guard": false
+}

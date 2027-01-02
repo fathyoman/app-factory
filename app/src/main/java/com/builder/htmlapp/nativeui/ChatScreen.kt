@@ -93,11 +93,15 @@ class ChatScreen(
         store = try { SqliteMemoryStore(act) } catch (_: Throwable) { null }
         view = build()
         restoreHistory()
-        /* الشل بقى الافتراضي، فالصفحة مش هتفتح لوحدها — والنسخ بيحصل جواها. سطر واحد مرة كل
-           تشغيل لحد ما يتم، وبعدها ما بيظهرش تاني. */
-        if (!SkillsStore(act).imported()) {
-            addBubble(ChatExtras.handoffNote(), mine = false, failed = false)
-        }
+        /* الشل بقى الافتراضي، والنسخ بيحصل في WebView مخفي بعد ما الشل يقوم (SkillsHandoff).
+           فالسطر بيستنى شوية الأول: لو النسخ تم، ما بيتقالش حاجة خالص — ومفيش خطوة على فا.
+           لو ما تمّش، بيبقى الطريق الاحتياطي معروف. */
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try {
+                if (!SkillsStore(act).imported()) addBubble(ChatExtras.handoffNote(), mine = false, failed = false)
+            } catch (_: Throwable) {
+            }
+        }, HANDOFF_GRACE_MS)
         refreshPersona()
         refreshStatus()
         /* تقرير المهمة على الشاشة بيوصل هنا: الحلقة بتشتغل في الخلفية، والتقرير بيتحط في الشات. */
@@ -1195,6 +1199,8 @@ class ChatScreen(
         const val REQ_ATTACH = 4201
         /** سقف نص المرفق: ٢٠ ألف حرف — أكبر من كده بيتحوّل لضجيج في البرومبت. */
         const val ATTACH_MAX = 20000
+        /** ٨ ثواني: قد الـWebView المخفي ما يحمّل الصفحة وينادي النسخ، وبعدها الحالة بتتقري. */
+        const val HANDOFF_GRACE_MS = 8000L
         val CARD = 0xFF1E1F20.toInt()
         val MINE = 0xFF2A2B2D.toInt()
         val TXT = 0xFFE3E3E3.toInt()
