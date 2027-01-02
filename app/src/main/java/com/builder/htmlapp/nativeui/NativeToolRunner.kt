@@ -109,19 +109,27 @@ object NativeToolRunner {
 
     private fun fromText(o: ToolText.Out): Answer = Answer(o.text, o.ok)
 
-    /** اللي نوفا بتعمله فعلًا في الشات الأصلي — من القايمة المسموحة نفسها، مش من الذاكرة. */
+    /**
+     * اللي نوفا بتعمله فعلًا في الشات الأصلي — من التركيب المسجّل نفسه.
+     *
+     * كان بيسرد `NativeSkills` + أدوات المخزن بس، ويقول إن «تحكم في التطبيقات، الشاشة، الشبكة،
+     * والملفات» لسه في الواجهة القديمة. وده غلط: `NativeAgent.storeSkills` بيسجّل الشاشة والملفات
+     * والتليفون والنظام… في الشات الأصلي. القايمة بقت من نفس اللي الحلقة بتاخده.
+     */
     private fun capabilities(app: android.content.Context): Answer {
-        /* القايمة من اللي متسجل فعلًا: أدوات القراءة دايمًا، وأدوات المخزن بس لو مفتاحها مفتوح. */
-        val ids = NativeSkills.ids() + if (NativeUiFlag.storeEnabled(app)) NativeStoreSkills.ids(
-            true,
-            VerifiedWrite(SqliteNovaStore(app)),
-            SqliteNovaStore(app)
-        ) else emptyList()
+        val ids = try { NativeAgent.registeredIds(app) } catch (t: Throwable) { emptyList() }
+        if (ids.isEmpty()) {
+            return Answer("مقدرتش أقرا قايمة الأدوات المتسجلة: " + "مفيش أداة متسجلة في النسخة دي.", false)
+        }
         val sb = StringBuilder()
         sb.append("الشات الأصلي بيعمل: كلام كتابة وصوت، حفظ المحادثة، وإعدادات وموديلات وحالة.\n")
-        sb.append("الأدوات اللي الموديل يقدر يطلبها دلوقتي (").append(ids.size).append("): ")
+        sb.append("الأدوات المتسجلة دلوقتي (").append(ids.size).append("): ")
         sb.append(ids.joinToString("، "))
-        sb.append("\n\nلسه مش في الشات الأصلي: تحكم في التطبيقات، الشاشة، الشبكة، والملفات — دي في الواجهة القديمة.")
+        if (!NativeUiFlag.storeEnabled(app)) {
+            sb.append("\n\nأدوات المخزن والشاشة والتطبيقات والملفات مش متسجلة: مفتاح «أدوات الموديل والمخزن» مقفول في الإعدادات.")
+        } else {
+            sb.append("\n\nدي القايمة اللي الحلقة بتشوفها فعلًا — أي أداة مش فيها مش متسجلة دلوقتي.")
+        }
         return Answer(sb.toString(), true)
     }
 
