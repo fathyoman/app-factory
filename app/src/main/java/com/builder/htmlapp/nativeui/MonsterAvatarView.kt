@@ -51,6 +51,12 @@ class MonsterAvatarView(context: Context) : View(context) {
         /** الديل طبقة لوحده بتلف حوالين أصلها، زي الفك بالظبط. */
         const val ASSET_TAIL = "avatar/avatar_tail.webp.b64"
 
+        /* الودان والعيون طبقات لوحدها: الودان بتتحرك مع الحالة والصوت، والعين بتزح شوية. */
+        const val RIG_EAR_L = "avatar/avatar_rig_ear_l.webp.b64"
+        const val RIG_EAR_R = "avatar/avatar_rig_ear_r.webp.b64"
+        const val RIG_PUPIL_L = "avatar/avatar_rig_pupil_l.webp.b64"
+        const val RIG_PUPIL_R = "avatar/avatar_rig_pupil_r.webp.b64"
+
         /** المقاس اللي طلبه فا: ٨٤×٩٤dp فوق شريط الكتابة، خلفية شفافة. */
         const val WIDTH_DP = 84
         const val HEIGHT_DP = 94
@@ -63,6 +69,17 @@ class MonsterAvatarView(context: Context) : View(context) {
         /** أصل الديل في صورة الطبقة (١٩٢×٢٨٨): نفس نقطة اتصاله بالجسم في الأصل. */
         private const val TAIL_PIVOT_X = 46.9f
         private const val TAIL_PIVOT_Y = 237.8f
+
+        /** مفصلات الودان في طبقة الريج (١٩٢×٢٨٨): نفس نقط اتصالها في الأصل ١٠٢٤×١٥٣٦. */
+        private const val EAR_PIVOT_X_L = 56.25f
+        private const val EAR_PIVOT_X_R = 135.75f
+        private const val EAR_PIVOT_Y = 97.5f
+
+        /** أقصى زحزحة للعين في طبقة ١٩٢ عرض (يعني ~١٠ بكسل في الأصل). */
+        private const val GAZE_PX = 2f
+
+        /** الفك بيعرض شوية مع الفتح، مش ينزل وبس. */
+        private const val JAW_WIDTH = 0.06f
     }
 
     private val decoder = Executors.newSingleThreadExecutor { r ->
@@ -79,6 +96,10 @@ class MonsterAvatarView(context: Context) : View(context) {
     private var rigBase: Bitmap? = null
     private var rigJaw: Bitmap? = null
     private var rigCavity: Bitmap? = null
+    private var rigEarL: Bitmap? = null
+    private var rigEarR: Bitmap? = null
+    private var rigPupilL: Bitmap? = null
+    private var rigPupilR: Bitmap? = null
     private var rigAsked = false
     private var tail: Bitmap? = null
     private var tailAsked = false
@@ -165,6 +186,10 @@ class MonsterAvatarView(context: Context) : View(context) {
         rigBase = null
         rigJaw = null
         rigCavity = null
+        rigEarL = null
+        rigEarR = null
+        rigPupilL = null
+        rigPupilR = null
         try { decoder.shutdownNow() } catch (_: Throwable) { }
     }
 
@@ -239,10 +264,18 @@ class MonsterAvatarView(context: Context) : View(context) {
             val b = try { decodeBitmap(RIG_BASE) } catch (_: Throwable) { null }
             val j = try { decodeBitmap(RIG_JAW) } catch (_: Throwable) { null }
             val c = try { decodeBitmap(RIG_CAVITY) } catch (_: Throwable) { null }
+            val el = try { decodeBitmap(RIG_EAR_L) } catch (_: Throwable) { null }
+            val er = try { decodeBitmap(RIG_EAR_R) } catch (_: Throwable) { null }
+            val pl = try { decodeBitmap(RIG_PUPIL_L) } catch (_: Throwable) { null }
+            val pr = try { decodeBitmap(RIG_PUPIL_R) } catch (_: Throwable) { null }
             post {
                 rigBase = b
                 rigJaw = j
                 rigCavity = c
+                rigEarL = el
+                rigEarR = er
+                rigPupilL = pl
+                rigPupilR = pr
                 invalidate()
             }
         }
@@ -274,12 +307,31 @@ class MonsterAvatarView(context: Context) : View(context) {
         if (base.width <= 0 || base.height <= 0) return
         val sc = min(width.toFloat() / base.width, height.toFloat() / base.height)
         val ox = (width - base.width * sc) / 2f
-        val breath = sin(System.currentTimeMillis() / 1000f * 1.6f) * 1.4f
-        val oy = (height - base.height * sc) / 2f + breath
+        val t = System.currentTimeMillis() / 1000f
+        val breath = sin(t * 1.6f) * 1.4f
+        /* الصوت بيزوّد ميل الراس وهزتها، فالكلام بيبان له وزن. */
+        val bob = breath - jawLevel * 1.6f
+        val tilt = sin(t * 0.9f) * 1.1f + jawLevel * 2.2f
+        val oy = (height - base.height * sc) / 2f + bob
 
         canvas.save()
+        canvas.rotate(tilt, width / 2f, height / 2f)
         canvas.translate(ox, oy)
         canvas.scale(sc, sc)
+
+        val ear = 3.2f * jawLevel
+        rigEarL?.let {
+            canvas.save()
+            canvas.rotate(-ear, EAR_PIVOT_X_L, EAR_PIVOT_Y)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
+        rigEarR?.let {
+            canvas.save()
+            canvas.rotate(ear, EAR_PIVOT_X_R, EAR_PIVOT_Y)
+            canvas.drawBitmap(it, 0f, 0f, null)
+            canvas.restore()
+        }
 
         rigCavity?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         canvas.drawBitmap(base, 0f, 0f, null)
@@ -288,8 +340,13 @@ class MonsterAvatarView(context: Context) : View(context) {
         canvas.save()
         canvas.translate(0f, DROP_RATIO * base.height * jawLevel)
         canvas.rotate(-JAW_TILT_DEG * jawLevel, base.width / 2f, hingeY)
+        canvas.scale(1f + JAW_WIDTH * jawLevel, 1f, base.width / 2f, hingeY)
         canvas.drawBitmap(jaw, 0f, 0f, null)
         canvas.restore()
+
+        val gaze = sin(t * 0.7f) * GAZE_PX
+        rigPupilL?.let { canvas.drawBitmap(it, gaze, 0f, null) }
+        rigPupilR?.let { canvas.drawBitmap(it, gaze, 0f, null) }
 
         canvas.restore()
     }
