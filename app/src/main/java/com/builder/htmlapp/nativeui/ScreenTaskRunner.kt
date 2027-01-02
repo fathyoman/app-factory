@@ -32,7 +32,7 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
                 val interruptedGoal = prefs?.getString(KEY_ACTIVE_GOAL, null)
                 if (!interruptedGoal.isNullOrBlank()) {
                     val report = "مهمة: " + interruptedGoal +
-                        "\\nانقطعت: التطبيق اتقفل أو النظام أوقفه قبل ما المهمة تكمّل. " +
+                        "\nانقطعت: التطبيق اتقفل أو النظام أوقفه قبل ما المهمة تكمّل. " +
                         "ماكملتش تلقائيًا حفاظًا على سلامة التنفيذ؛ ابدأها من جديد لو لسه محتاجها."
                     lastReport = report
                     prefs.edit().putString(KEY_LAST, report).remove(KEY_ACTIVE_GOAL).commit()
@@ -101,6 +101,17 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
         false
     }
 
+    /** حفظ التقرير النهائي ومسح علامة التشغيل في معاملة تفضيلات واحدة. */
+    private fun saveCompletion(text: String) {
+        try {
+            val ctx = app ?: return
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_LAST, text)
+                .remove(KEY_ACTIVE_GOAL)
+                .commit()
+        } catch (t: Throwable) { }
+    }
+
     private fun clearActiveGoal() {
         try {
             val ctx = app ?: return
@@ -146,21 +157,21 @@ object ScreenTaskRunner : NativeTaskSkills.Tasks {
                     }
                     val text = try { ScreenTask.report(outcome) } catch (t: Throwable) { "خلصت المهمة، والتقرير ماقدرتش أبنيه." }
                     lastReport = text
-                    savePref(text)
-                    clearActiveGoal()
+                    saveCompletion(text)
                     try { onReport?.invoke(text) } catch (t: Throwable) { }
                 } finally {
                     synchronized(lifecycleLock) { running = false }
                 }
             }
         } catch (t: Throwable) {
+            clearActiveGoal()
             synchronized(lifecycleLock) { running = false }
             return "ماقدرتش أبدأ المهمة: " + (t.message ?: t.javaClass.simpleName)
         }
         return "بدأت المهمة على الشاشة: " + goal + "\nهشتغل لحد " + ScreenTask.MAX_STEPS +
             " خطوة أو " + (ScreenTask.MAX_MS / 1000) + " ثانية، وهوقف لو ظهرت أي شاشة خطر. " +
             "التقرير هيجيلك هنا لما أخلص." +
-            if (recoveryMarkerSaved) "" else "\\nتنبيه: تعذر حفظ علامة استرداد المهمة؛ التقرير سيظل يُحفظ عند اكتمالها."
+            if (recoveryMarkerSaved) "" else "\nتنبيه: تعذر حفظ علامة استرداد المهمة؛ التقرير سيظل يُحفظ عند اكتمالها."
     }
 
     /** برومبت الخطوة الواحدة: صيغة مغلقة، مفيش كلام حر. */
