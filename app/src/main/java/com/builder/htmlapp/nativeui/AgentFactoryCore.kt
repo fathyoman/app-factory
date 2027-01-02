@@ -24,7 +24,8 @@ class AgentFactoryCore(
     data class Run(
         val id: Long, val agentId: Long, val requestKey: String, val goal: String,
         val status: String, val attempt: Int, val maxSteps: Int,
-        val result: String, val error: String
+        val result: String, val error: String, val createdAt: Long,
+        val startedAt: Long, val finishedAt: Long, val heartbeatAt: Long
     )
 
     data class Step(
@@ -296,7 +297,8 @@ class AgentFactoryCore(
 
     private fun StoreRecord.toRun() = Run(
         id, number("agent_id"), text("request_key"), text("goal"), text("status"),
-        number("attempt").toInt(), number("max_steps").toInt(), text("result"), text("error")
+        number("attempt").toInt(), number("max_steps").toInt(), text("result"), text("error"),
+        number("created_ts"), number("started_ts"), number("finished_ts"), number("heartbeat_ts")
     )
 
     private fun StoreRecord.toStep() = Step(
