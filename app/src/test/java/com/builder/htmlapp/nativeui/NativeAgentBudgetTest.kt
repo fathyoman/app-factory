@@ -17,13 +17,14 @@ class NativeAgentBudgetTest {
     }
 
     @Test
-    fun chatAgentUsesFiveBoundedStepsAndNeverAutoApproves() {
+    fun chatAgentUsesThreeBoundedStepsAndNeverAutoApproves() {
         val src = File(
             repoRoot(),
             "app/src/main/java/com/builder/htmlapp/nativeui/NativeAgent.kt"
         ).readText()
 
-        assertTrue("the Kotlin agent loop has a five-step ceiling", src.contains("const val MAX_STEPS = 5"))
+        /* ٣ مش ٥: الزيادة لـ٥ مالهاش قياس وراها، والرقم اللي بيتقاس هو اللي في المصدر. */
+        assertTrue("the Kotlin agent loop has a three-step ceiling", src.contains("const val MAX_STEPS = 3"))
         assertTrue("sensitive future tools remain denied until interactive approval is wired", src.contains("approve = { Approval.DENIED }"))
         assertTrue("the configured ceiling is passed to the loop", src.contains("maxSteps = MAX_STEPS"))
     }
