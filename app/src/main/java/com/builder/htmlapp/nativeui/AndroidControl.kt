@@ -34,15 +34,17 @@ class AndroidControl(private val ctx: Context) : NativeControlSkills.Control {
         ""
     }
 
-    override fun labsRun(id: String, arg: String): String = try {
-        Labs.run(ctx.applicationContext, id, arg)
+    override fun labsRun(id: String, arg: String): LabResult = try {
+        val o = Labs.runOutcome(ctx.applicationContext, id, arg)
+        LabResult(o.ok, o.text)
     } catch (t: Throwable) {
-        "الأداة وقعت: " + (t.message ?: t.javaClass.simpleName)
+        LabResult(false, "الأداة وقعت: " + (t.message ?: t.javaClass.simpleName))
     }
 
-    override fun labsUndo(id: String, arg: String): String = try {
-        Labs.undo(ctx.applicationContext, id, arg)
+    override fun labsUndo(id: String, arg: String): LabResult = try {
+        val o = Labs.undoOutcome(ctx.applicationContext, id, arg)
+        LabResult(o.ok, o.text)
     } catch (t: Throwable) {
-        "التراجع وقع: " + (t.message ?: t.javaClass.simpleName)
+        LabResult(false, "التراجع وقع: " + (t.message ?: t.javaClass.simpleName))
     }
 }

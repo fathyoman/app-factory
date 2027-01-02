@@ -45,6 +45,9 @@ class ChatScreen(
     private lateinit var micBtn: Button
     private lateinit var statusLine: TextView
     private lateinit var cardBar: LinearLayout
+    /* الوحش فوق شريط الكتابة: ٨٤×٩٤dp، خلفية شفافة، ومابياخدش بلوك من الشات. */
+    private var avatar: MonsterAvatarView? = null
+    private var avatarCtl: AvatarController? = null
     private var saveWarned = false
 
     /** فيه طلب بيتنفّذ دلوقت على خيط خلفية — دوسة تانية مابتضاعفش التنفيذ. */
@@ -79,6 +82,8 @@ class ChatScreen(
         /* اسم المحرك في الهيدر بيتقرا مع كل رجوع: كان بيتكتب مرة واحدة وقت البناء، فلو المحرك
            اتغيّر من الإعدادات الشات كان لسه بيقول المحرك القديم. */
         try { refreshStatus() } catch (_: Throwable) {}
+        /* المفتاح بيتقرا مع كل رجوع، فتغييره من الإعدادات بيبان هنا على طول. */
+        try { avatarCtl?.foreground() } catch (_: Throwable) {}
         voice.attach(this)
     }
 
@@ -86,11 +91,16 @@ class ChatScreen(
         voice.attach(null)
         if (voice.isRecording()) voice.cancel()
         voice.stopSpeaking()
+        /* في الخلفية: الأنيميشن بيقف والوحش بيتشال. */
+        try { avatarCtl?.background() } catch (_: Throwable) {}
     }
 
     override fun destroy() {
         ScreenTaskRunner.onReport = null
         NativeBrain.stop(act)
+        try { avatarCtl?.release() } catch (_: Throwable) {}
+        avatar = null
+        avatarCtl = null
         voice.shutdown()
         try { store?.close() } catch (_: Throwable) {}
         store = null
@@ -206,6 +216,24 @@ class ChatScreen(
         sendBtn.text = "ابعت"
         sendBtn.setOnClickListener { onSendOrStop() }
         bar.addView(sendBtn)
+        /* الشريط: فوق مربع الكتابة مباشرة، في النص، وخلفيته شفافة. لما الوحش يتطفي الـView بيبقى
+           GONE فالمساحة بترجع لوحدها. */
+        val strip = LinearLayout(act)
+        strip.orientation = LinearLayout.VERTICAL
+        strip.gravity = Gravity.CENTER_HORIZONTAL
+        strip.setBackgroundColor(0x00000000)
+        val av = MonsterAvatarView(act)
+        val ctl = AvatarController(av, AvatarPreference(act))
+        avatar = av
+        avatarCtl = ctl
+        strip.addView(
+            av,
+            LinearLayout.LayoutParams(
+                Math.round(MonsterAvatarView.WIDTH_DP * act.resources.displayMetrics.density),
+                Math.round(MonsterAvatarView.HEIGHT_DP * act.resources.displayMetrics.density)
+            )
+        )
+        root.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return root
     }
@@ -559,7 +587,14 @@ class ChatScreen(
      * على «نوفا تنطق: لأ»، فالإعداد كان بيتحترم في مسار ومش في التاني.
      */
     private fun speakIfEnabled(text: String) {
-        if (NativeUiFlag.speakEnabled(act)) voice.speak(text)
+        if (!NativeUiFlag.speakEnabled(act)) return
+        /* نفس الـcallbacks اللي الشات بينطق بيها: بداية الكلام = الفم بيتحرك، وonDone = يقفل.
+           لو النطق مرفوض، onDone بييجي على طول فالوحش بيرجع idle. */
+        val ctl = avatarCtl
+        ctl?.speechStarted()
+        voice.speak(text) {
+            try { ctl?.speechDone() } catch (_: Throwable) {}
+        }
     }
 
     private fun setBusy(on: Boolean) {

@@ -31,7 +31,12 @@ object NativeModels {
         val downloading: Boolean,
         val chosen: Boolean,
         val running: Boolean,
-        val fitsRam: Boolean
+        val fitsRam: Boolean,
+        /**
+         * false = السطر مش تير في `BrainPins` (زي LiteRT-LM): بيتعرض بحالته بس، ومفيش عليه
+         * «اختار»/«نزّل»/«امسح» بتاع التيّرز.
+         */
+        val managed: Boolean = true
     )
 
     data class Snapshot(
@@ -47,7 +52,13 @@ object NativeModels {
         val app = ctx.applicationContext
         val engine = try { EngineChoice.get(app) } catch (_: Throwable) { EngineKind.GGUF }
         val choice = try { GgufBrain.pick(app) } catch (_: Throwable) { null }
-        val runningTier = choice?.pin?.tier ?: ""
+        /* «شغال دلوقتي» = المحرك المحمّل، مش خطة الرام. pick() بتقول التير اللي **ممكن** يشتغل؛
+           liveTier() بتقول اللي شغال فعلًا، و"" لو مفيش محرك محمّل. ومع LiteRT مفيش تير gguf شغال. */
+        val runningTier = if (engine == EngineKind.LITERTLM) "" else try {
+            GgufBrain.liveTier()
+        } catch (_: Throwable) {
+            ""
+        }
         val runningWhy = choice?.reason ?: ""
         val freeRam = try { AndroidProbes.availRamBytes(app) } catch (_: Throwable) { 0L }
         val override = try { GgufBrain.tierOverride(app) } catch (_: Throwable) { null }
@@ -80,6 +91,25 @@ object NativeModels {
                 )
             )
         }
+        /* سطر محرك LiteRT-LM: كان غايب خالص، فالمحرك المختار مالوش أي عرض على الشاشة. */
+        val litert = try {
+            com.builder.htmlapp.localbrain.BrainModelInstall(app).state()
+        } catch (_: Throwable) {
+            null
+        }
+        rows.add(
+            ModelsRows.litert(
+                engine = engine,
+                state = litert?.state,
+                percent = litert?.percent ?: 0,
+                reason = litert?.reason ?: "",
+                sizeText = try {
+                    BrainPins.sizeLabel(com.builder.htmlapp.localbrain.BrainModelPin.BYTES)
+                } catch (_: Throwable) {
+                    "—"
+                }
+            )
+        )
         return Snapshot(
             rows = rows,
             engine = engine,
@@ -93,6 +123,7 @@ object NativeModels {
     /** اختيار تير بالإيد: بيتحفظ، والمحرك الشغال بيتفكّ عشان اللي بعده يفتح التير الجديد. */
     fun choose(ctx: Context, tier: String): String {
         val app = ctx.applicationContext
+        if (tier == ModelsRows.LITERT_TIER) return "المحرك بيتغيّر من فوق (llama.cpp / LiteRT-LM)، مش من سطر الموديل."
         return try {
             GgufBrain.setTierOverride(app, tier)
             GgufBrain.unload()
@@ -102,9 +133,15 @@ object NativeModels {
         }
     }
 
-    fun download(ctx: Context): String = try {
-        ModelDownloadService.start(ctx.applicationContext, userTap = true)
-        "التنزيل بدأ. بيكمّل حتى لو قفلت الشاشة."
+    /**
+     * تنزيل تير بعينه — التير بتاع الصف اللي المستخدم داس عليه.
+     *
+     * كان بينادي `start` من غير تير، والخدمة بتنزّل خطة الرام: الدوسة على صف مش هو اللي الخطة
+     * اختارته كانت بتنزّل تير تاني، والصف يفضل «مش منزّل».
+     */
+    fun download(ctx: Context, tier: String): String = try {
+        ModelDownloadService.start(ctx.applicationContext, userTap = true, tier = tier)
+        "التنزيل بدأ لـ" + tier + ". بيكمّل حتى لو قفلت الشاشة."
     } catch (t: Throwable) {
         "التنزيل مابدأش: " + (t.message ?: t.javaClass.simpleName)
     }
@@ -118,6 +155,7 @@ object NativeModels {
 
     fun delete(ctx: Context, tier: String): String {
         val app = ctx.applicationContext
+        if (tier == ModelsRows.LITERT_TIER) return "ملف LiteRT-LM بيتشال من مسار المحرك، مش من هنا."
         val pin: GgufPin? = BrainPins.byTier(tier)
         if (pin == null) return "تير مش معروف: " + tier
         return try {
