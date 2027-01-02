@@ -20,7 +20,8 @@ object AgentFleetWiring {
         val safeTools = (allTools + nativeRead)
             .filter { it.id in AgentToolPolicy.SAFE_TOOL_IDS }
             .distinctBy { it.id }
-        val factory = AgentFactoryCore(store, safeTools.map { it.id }.toSet() + AgentMemorySkills.IDS)
+        val descriptions = safeTools.associate { it.id to it.description } + AgentMemorySkills.descriptions
+        val factory = AgentFactoryCore(store, safeTools.map { it.id }.toSet() + AgentMemorySkills.IDS, toolDescriptions = descriptions)
         val runtime = AgentFleetRuntimeRegistry.getOrCreate(app.filesDir.absolutePath) {
             val worker = AgentFleetRuntime(factory, object : AgentFleetRuntime.AgentExecutor {
                 override fun execute(
