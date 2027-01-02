@@ -32,6 +32,7 @@ class NativeShellActivity : Activity() {
         fun openLibrary()
         fun openBrain()
         fun openMemory()
+        fun openSkills()
         /** عنوان الهيدر: الشاشة اللي بتغيّر عنوانها (المكتبة وانت جوه كتاب) بتقوله للشل. */
         fun setTitle(title: String)
         /** true = الكلام المحفوظ اتمسح فعلًا. الشاشة اللي بتنادي بتقول الحقيقة دي، مش وعد. */
@@ -67,6 +68,7 @@ class NativeShellActivity : Activity() {
     private lateinit var libraryBtn: Button
     private lateinit var brainBtn: Button
     private lateinit var memoryBtn: Button
+    private lateinit var skillsBtn: Button
     private var chat: ChatScreen? = null
     private var settings: SettingsScreen? = null
     private var status: StatusScreen? = null
@@ -74,6 +76,7 @@ class NativeShellActivity : Activity() {
     private var library: LibraryScreen? = null
     private var brain: BrainScreen? = null
     private var memory: MemoryScreen? = null
+    private var skills: SkillsScreen? = null
     private var current: Screen? = null
     private var resumed = false
 
@@ -84,6 +87,7 @@ class NativeShellActivity : Activity() {
         override fun openLibrary() = showLibrary()
         override fun openBrain() = showBrain()
         override fun openMemory() = showMemory()
+        override fun openSkills() = showSkills()
         override fun setTitle(title: String) {
             titleView.text = title
         }
@@ -172,6 +176,12 @@ class NativeShellActivity : Activity() {
         memoryBtn.setOnClickListener { showMemory() }
         tabs.addView(memoryBtn)
 
+        skillsBtn = Button(this)
+        skillsBtn.text = "المهارات"
+        skillsBtn.textSize = 12f
+        skillsBtn.setOnClickListener { showSkills() }
+        tabs.addView(skillsBtn)
+
         val old = Button(this)
         old.text = "الواجهة القديمة"
         old.textSize = 11f
@@ -227,6 +237,7 @@ class NativeShellActivity : Activity() {
         library?.destroy()
         brain?.destroy()
         memory?.destroy()
+        skills?.destroy()
         chat = null
         settings = null
         status = null
@@ -234,6 +245,7 @@ class NativeShellActivity : Activity() {
         library = null
         brain = null
         memory = null
+        skills = null
         current = null
         super.onDestroy()
     }
@@ -288,6 +300,11 @@ class NativeShellActivity : Activity() {
         show(s)
     }
 
+    private fun showSkills() {
+        val s = skills ?: SkillsScreen(this, host).also { skills = it }
+        show(s)
+    }
+
     private fun showPacks() {
         val s = packs ?: PacksScreen(this).also { packs = it }
         show(s)
@@ -312,6 +329,7 @@ class NativeShellActivity : Activity() {
         libraryBtn.isEnabled = next !== library
         brainBtn.isEnabled = next !== brain
         memoryBtn.isEnabled = next !== memory
+        skillsBtn.isEnabled = next !== skills
         if (resumed) next.resume()
     }
 
