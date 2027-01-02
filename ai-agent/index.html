@@ -4525,6 +4525,15 @@ try{if(!localStorage.getItem('aiSkSeed50')){localStorage.setItem('aiSkSeed50','1
 try{if(!localStorage.getItem('aiSkSeed51')){localStorage.setItem('aiSkSeed51','1');if(Object.keys(enabledPacks).filter(function(k){return enabledPacks[k];}).length<5){SKSTART.forEach(function(k){enabledPacks[k]=true;});localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));}}}catch(e){}
 /* بعد الفهرس: كل مهارة مسموحة إنها تتختار، مش محمّلة. الافتراضي القديم كان ١٤ بس من ١٠٢. */
 try{if(!localStorage.getItem('aiSkSeed52')){localStorage.setItem('aiSkSeed52','1');if(window.Android&&Android.skillIndex){var _ix=JSON.parse(Android.skillIndex()||'{}');if(_ix&&_ix.rows){_ix.rows.forEach(function(r){if(!enabledPacks[r[0]]){enabledPacks[r[0]]=true;}});localStorage.setItem('aiPacks',JSON.stringify(enabledPacks));}}}}catch(e){}
+/* نسخ مفاتيح المهارات للكوتلن مرة واحدة: قراية بس — الصفحة ما بتتغيّرش.
+   لو الجسر رد «اتنقل» بنعلّم إنه حصل، ولو رد «مفيش حاجة صالحة» بنسيب كل حاجة زي ما هي
+   ونحاول تاني المرة الجاية. الصفحة بتفضل هي المصدر لحد ما الكوتلن يأكد إنه استلم. */
+try{
+  if(!localStorage.getItem('aiSkHandoff1')&&window.Android&&typeof Android.skillsImport==='function'){
+    var _r=String(Android.skillsImport(localStorage.getItem('aiPacks')||'',localStorage.getItem('aiCustomSkills')||'')||'');
+    if(_r.indexOf('ok:')===0||_r==='already'){localStorage.setItem('aiSkHandoff1','1');}
+  }
+}catch(e){}
 (function(){
   var sx=0,sy=0,act=false;
   document.addEventListener('touchstart',function(e){var t=e.touches[0];sx=t.clientX;sy=t.clientY;act=(sx>=window.innerWidth-30)&&e.touches.length===1;},{passive:true});

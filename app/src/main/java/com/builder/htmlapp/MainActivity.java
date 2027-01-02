@@ -1240,6 +1240,15 @@ public class MainActivity extends Activity {
                 if (!isTrustedCaller()) { return "{\"ready\":false,\"kind\":\"none\",\"hits\":[]}"; }
                 return com.builder.htmlapp.sufi.SufiStore.recallJson(MainActivity.this, query, limit);
             }
+            /**
+             * نسخ مفاتيح المهارات من الصفحة للكوتلن. قراية بس: الصفحة بتبعت اللي عندها، والكوتلن
+             * بيكتبه في مخزنه وبعدين يعلّم إنه استلم. مفيش حاجة في الصفحة بتتغيّر من هنا.
+             */
+            @JavascriptInterface public String skillsImport(String packsJson, String customJson) {
+                if (!isTrustedCaller()) { return "nothing"; }
+                return com.builder.htmlapp.nativeui.SkillsImport.INSTANCE.importFrom(MainActivity.this, packsJson, customJson);
+            }
+
             @JavascriptInterface public String sufiBooks() {
                 if (!isTrustedCaller()) { return "{\"ready\":false,\"books\":[]}"; }
                 return com.builder.htmlapp.sufi.SufiReader.INSTANCE.booksJson(MainActivity.this);

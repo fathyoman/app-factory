@@ -34,6 +34,11 @@ class SkillsStore(ctx: Context) {
 
     fun custom(): List<CustomSkill> = SkillsFlags.parseCustom(prefs.getString(KEY_CUSTOM, null))
 
+    /** بتتستخدم في النسخ من الصفحة: القايمة كلها بتتكتب مرة واحدة بعد ما تتقري صح. */
+    fun setCustom(list: List<CustomSkill>) {
+        prefs.edit().putString(KEY_CUSTOM, SkillsFlags.encodeCustom(SkillsFlags.capCustom(list))).apply()
+    }
+
     /** إضافة مهارة خاصة: بترجع (نجحت؟، الرسالة اللي تتقال). */
     fun addCustom(rawName: String, rawText: String, now: Long): Pair<Boolean, String> {
         val name = SkillsFlags.cleanName(rawName) ?: return false to SkillsText.badName()
