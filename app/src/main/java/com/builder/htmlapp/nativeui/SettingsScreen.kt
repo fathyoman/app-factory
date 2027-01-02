@@ -19,6 +19,7 @@ import com.builder.htmlapp.engine.chat.AnswerSource
 import com.builder.htmlapp.engine.chat.AnswerSourceSetting
 import com.builder.htmlapp.engine.keys.SharedPrefsRawPrefs
 import com.builder.htmlapp.engine.queue.CommandPollerAndroid
+import com.builder.htmlapp.engine.queue.OneTapPairingAndroid
 import com.builder.htmlapp.localbrain.EngineKind
 import com.builder.htmlapp.net.NovaNet
 
@@ -74,6 +75,8 @@ class SettingsScreen(
     }
 
     override fun destroy() {
+        /* السؤال بيقف لما الشاشة تتقفل: مفيش طلب في الخلفية وهو مش شايف حاجة. */
+        try { OneTapPairingAndroid.cancel() } catch (t: Throwable) { }
         ticking = false
         handler.removeCallbacks(tick)
     }
@@ -269,19 +272,21 @@ class SettingsScreen(
         list.addView(header("تليجرام من التليفون"))
         val paired = try { CommandPollerAndroid.isPaired(act) } catch (_: Throwable) { false }
         list.addView(line(try { CommandPollerAndroid.statusLine(act) } catch (_: Throwable) { "مش معروف" }, 12f, NOTE))
-        list.addView(action(if (paired) "مقرون — افصل" else "إقران بكود من تليجرام", false) {
-            if (paired) {
+        if (paired) {
+            list.addView(action("مقرون — افصل", false) {
                 note(try { CommandPollerAndroid.forget(act) } catch (t: Throwable) { "الفصل وقع: " + t.javaClass.simpleName })
                 last = null
                 render()
-            } else {
-                askPairCode()
-            }
-        })
+            })
+        } else {
+            /* الدوسة الواحدة: بيطلب تذكرة، بيفتح تليجرام، وفا بيدوس Start — مفيش كود بيتكتب. */
+            list.addView(action("اقترن بتليجرام", true) { pairOneTap() })
+            list.addView(action("مش فتح؟ استخدم الكود", false) { askPairCode() })
+        }
         list.addView(
             line(
-                "الكود بيطلع من البوت في تليجرام. الأمر المدمّر (زي مسح حاجة) مايتنفّذش من تليجرام — " +
-                    "بيوصلك إشعار إنه محتاج تأكيدك هنا.",
+                "الاقتران بيدوسة واحدة: بيفتح البوت في تليجرام وتدوس Start، وبعدها الأوامر بتوصل هنا. " +
+                    "الأمر المدمّر (زي مسح حاجة) مايتنفّذش من تليجرام — بيوصلك إشعار إنه محتاج تأكيدك هنا.",
                 11f,
                 NOTE
             )
@@ -440,6 +445,25 @@ class SettingsScreen(
     }
 
     /* ---------- تليجرام ---------- */
+
+    /**
+     * الاقتران بدوسة: التطبيق بيطلب تذكرة، بيفتح تليجرام، وبيعمل Start اللي بيبعته تليجرام بنفسه.
+     * الحالة بتتكتب في سطر الشاشة، والسؤال بيقف لو هو مشي من الشاشة ([destroy]).
+     */
+    private fun pairOneTap() {
+        note("بفتح تليجرام…")
+        OneTapPairingAndroid.begin(act) { msg ->
+            try {
+                act.runOnUiThread {
+                    note(msg)
+                    last = null
+                    render()
+                }
+            } catch (t: Throwable) {
+            }
+        }
+    }
+
 
     /** الكود بيتكتب هنا، والاقتران بيحصل في الخلفية: الشبكة مابتتناداش من خيط الواجهة. */
     private fun askPairCode() {

@@ -102,7 +102,9 @@ object CommandPollerAndroid {
             searchBooks = { query, limit -> bookSearch(app, query, limit) },
             runFreeText = { raw -> freeText(app, raw) },
             ran = RanIds(PrefsRanStore(app)),
-            report = { id, ok, out -> sock.report(id, ok, out) }
+            report = { id, ok, out -> sock.report(id, ok, out) },
+            /* البوت بيسأل التطبيق عن إعداداته ويغيّرها من مسار الشاشة نفسه. */
+            settings = AndroidSettingsPort(app)
         )
         val loop = QueueLoop(
             source = sock,
