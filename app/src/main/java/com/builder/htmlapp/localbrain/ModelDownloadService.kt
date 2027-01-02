@@ -236,7 +236,7 @@ class ModelDownloadService : Service() {
      */
     private fun targetPin(): GgufPin? = try {
         val planned = GgufBrain.pinForJob(this)
-        val tier = DownloadTier.pick(requestedTier, planned.tier) { BrainPins.byTier(it) != null }
+        val tier = DownloadTier.pick(requestedTier, planned.tier, { BrainPins.byTier(it) != null })
         if (tier == planned.tier) planned else BrainPins.byTier(tier) ?: planned
     } catch (t: Throwable) {
         recordWarning(this, failureMessage("تحديد الموديل المطلوب", t))
