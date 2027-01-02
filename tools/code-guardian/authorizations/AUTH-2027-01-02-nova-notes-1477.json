@@ -1,0 +1,18 @@
+{
+  "id": "AUTH-2027-01-02-nova-notes-1477",
+  "surfaces": ["voice-engine", "navigation"],
+  "files": ["ai-agent/index.html"],
+  "accept": { "ai-agent/index.html": "0816ecbb61da3c86f5308bcb014c68525e848332955659b7f6d56cc26b640edd" },
+  "reason": "بند NOVA_NOTES[1477] بس، أول الجدول: خمسة بنود بتوصف اللي فا حاسس بيه من دفعة ١٤٧٧ (الوحش بيغمز ويتنفّس ويسلّم وذيله بيتحرك، البق مع الصوت الحقيقي، ذاكرة وصوت واحد بين التطبيق والبوت، اقتران بلمسة، والبوت بيقرا ويغيّر الإعدادات ويدوّر في الكتب). مفيش أي تغيير تاني في الصفحة. طول الملف 2162228 بايت وsha256 0816ecbb61da3c86f5308bcb014c68525e848332955659b7f6d56cc26b640edd.",
+  "approval_channel": "main (بيان الوكيل)",
+  "approval_author": "Fa (+201061435100) — عبر main",
+  "approval_message_ts": "2027-01-02T14:44:15+02:00",
+  "owner_authorization": "main في ٢ يناير ٢:٤٤ م: «Cut 1477 from main, publish it... The notes for 1477 must describe what he can feel from this batch: the monster now blinks, breathes, greets him when the chat opens, and wags its tail, and its mouth follows his real voice...» — والإذن الأصلي من فا: «اعمل انت كل حاجة وما تخلينيش اعمل حاجة» (ingressevent-01MBB3V69PM1Z6GN119MGY09FH).",
+  "verification_note": "بصمة الملف (0816ecbb61da3c86f5308bcb014c68525e848332955659b7f6d56cc26b640edd) وطوله (2162228 بايت) محسوبين من الملف على الفرع.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "reviewed_by": "الوكيل (main)",
+  "reviewed_at": "2027-01-02T14:40:00+02:00",
+  "approved_at": "2027-01-02T14:40:00+02:00",
+  "expires_at": "2027-02-02T14:40:00+02:00",
+  "guard": false
+}
