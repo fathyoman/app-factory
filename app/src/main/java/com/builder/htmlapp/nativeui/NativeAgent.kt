@@ -27,8 +27,12 @@ object NativeAgent {
 
     const val TAG = "NOVA_TOOLS"
 
-    /** سقف خطوات صغير بقصد: كل خطوة نداء موديل كامل على موبايل. */
-    const val MAX_STEPS = 3
+    /**
+     * سقف محافظ لطلبات الأدوات داخل الشات: خمس دورات كحد أقصى.
+     * كل دورة قد تستدعي الموديل المحلي كاملًا، لذلك لا نرفع السقف إلى أرقام كبيرة قبل قياس
+     * زمن الاستجابة والذاكرة على الهاتف الحقيقي. المهام الطويلة على الشاشة لها ScreenTask مستقل.
+     */
+    const val MAX_STEPS = 5
 
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-native-agent").apply { isDaemon = true }
@@ -87,7 +91,7 @@ object NativeAgent {
             val store = SqliteNovaStore(app)
             val storeTools = NativeStoreSkills.build(true, VerifiedWrite(store), store) { System.currentTimeMillis() }
             /* الملفات مسارها مختلف (مجلد التنزيلات)، فبتتجمع مع أدوات المخزن مش جواه. */
-            storeTools +
+            (storeTools +
                 NativeFileSkills.build(true, AndroidDownloads(app), AndroidDownloads(app)) +
                 NativeSettingsSkills.build(true, PrefsSettingsStore(app)) { System.currentTimeMillis() } +
                 NativeDeviceSkills.build(true, AndroidUi(app)) +
@@ -133,7 +137,7 @@ object NativeAgent {
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
                         "صوت" to NativeVoiceNoteSkills.ids(true, AndroidVoiceNote(app))
                     )
-                }
+                }).let { base -> base + AgentFleetWiring.build(app, store, base) }
         }
     } catch (t: Throwable) {
         emptyList()
