@@ -137,7 +137,7 @@ object NativeAgent {
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
                         "صوت" to NativeVoiceNoteSkills.ids(true, AndroidVoiceNote(app))
                     )
-                }).let { base -> base + AgentFleetWiring.build(app, store, base) }
+                }).let { base -> base + AgentFleetWiring.build(app, store, base) + EnvironmentForgeSkills.build(app) }
         }
     } catch (t: Throwable) {
         emptyList()
