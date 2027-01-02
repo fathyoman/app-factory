@@ -1,0 +1,27 @@
+{
+  "id": "AUTH-2027-01-02-page-bot-bridge",
+  "surfaces": [
+    "voice-engine",
+    "gemini",
+    "navigation"
+  ],
+  "files": [
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java",
+    "ai-agent/index.html"
+  ],
+  "accept": {
+    "app/src/main/java/com/builder/htmlapp/MainActivity.java": "d235927d467fe0b72707bed7f76d0d741ddeccac1e7e7d4b2fe1d2386ff07cf6",
+    "ai-agent/index.html": "ebaf0f357f0e0c8b1d9bcb03a401784972ba13a0cd259bfb35579ce8d69bb4bd"
+  },
+  "reason": "Batch 31, one change only: the page gets the bot, behind isTrustedCaller like every other bridge. MainActivity gains two methods on the existing novaVoice object — answerSource() and chat(payload) — both returning a safe value (\"model\" / BotBridge.denied()) when the caller is not trusted; nothing else in the file changes. ai-agent/index.html gains the page half: a bridge wrapper, a 'bot' entry at the front of buildOrder when the bot setting is on, a provCfg entry so the destination line names the bot instead of the model, and a bot branch in nvAskProvider that uses the same fall-through words the native chain uses. No permission, key, privacy or routing change: the bot path is the one the user already selected in Settings, and the model path stays the default when it is not selected. Basis, his own words: ingressevent-01MBB3V69PM1Z6GN119MGY09FH 2027-01-02 13:51:31 +02:00 «اعمل   انت كل حاجه وما تخلينيش اعمل حاجه»; ingressevent-01MBB423PQTD7TJ7GYYREPBPD4 13:55:17 «كل اللى تقدر تعمله اعملع»; ingressevent-01MBBGB1S1ZVB5AS2V7112QAY1 17:29:53 «كدا نوفا كلها بقت كوتلن». Scope: these two files, this change, this branch — not a general licence over the surfaces they sit in. Written by the pipeline from the diff, sha256 of each file as committed.",
+  "approved_by": "الوكيل (main) — نفّذ بتعليم المالك",
+  "approval_author": "Fa (+201061435100) — عبر main",
+  "user_evidence": [
+    "ingressevent-01MBB3V69PM1Z6GN119MGY09FH 2027-01-02T13:51:31+02:00",
+    "ingressevent-01MBB423PQTD7TJ7GYYREPBPD4 2027-01-02T13:55:17+02:00",
+    "ingressevent-01MBBGB1S1ZVB5AS2V7112QAY1 2027-01-02T17:29:53+02:00"
+  ],
+  "approved_at": "2027-01-02T21:30:00+02:00",
+  "expires_at": "2027-02-01T21:30:00+02:00",
+  "guard": false
+}

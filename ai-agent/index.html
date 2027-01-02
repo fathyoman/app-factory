@@ -11853,6 +11853,9 @@ function provCfg(p){
     gemini:{name:'Gemini',needsKey:true,keyField:'geminiKey',maxOut:2500,convMsgs:20,pageChars:9000},
     groq:{name:'Groq',needsKey:true,keyField:'groqKey',model:localStorage.getItem('groqModel')||'openai/gpt-oss-120b',url:'https://api.groq.com/openai/v1/chat/completions',maxOut:1500,convMsgs:12,pageChars:3000},
     openrouter:{name:'OpenRouter',needsKey:true,keyField:'orKey',model:localStorage.getItem('orModel')||'google/gemma-4-31b-it:free',url:'https://openrouter.ai/api/v1/chat/completions',maxOut:1500,convMsgs:12,pageChars:4000},
+    /* البوت: مش مزوّد سحابي بمفتاح — الطلب بيروح للجسر اللي بيكلّم /chat، ونفس اختيار فتحي
+       في الشل الأصلي بيحكم هنا كمان. */
+    bot:{name:'البوت',needsKey:false,convMsgs:8,maxOut:0,model:''},
     pollinations:{name:'المجاني بدون مفتاح',needsKey:false,model:'openai',url:'https://text.pollinations.ai/openai',maxOut:500,convMsgs:12,pageChars:3000},
     custom:(function(){
       var cu=(localStorage.getItem('customUrl')||'').replace(/\/+$/,'');
@@ -12349,6 +12352,8 @@ function buildOrder(){
   PROVIDER_ORDER.forEach(function(p){if(order.indexOf(p)<0&&usable(p)){order.push(p);}});
   /* مزود عام من غير مفتاح: مايدخلش الترتيب غير بعد موافقة صريحة. من غير السطر ده، أول تشغيل من
      غير مفتاح كان بيبعت كلام فتحي لخدمة عامة من غير ما يعرف، والفارق كله سطر صغير في الشات. */
+  /* «الرد من البوت» في الشل الأصلي بيقرا هنا كمان: نفس الإعداد، ونفس الترتيب. */
+  try{if(window.Android&&Android.answerSource&&Android.answerSource()==='bot'){order.unshift('bot');}}catch(e){}
   if(localStorage.getItem('novaPublicConsent')!=='1'){
     order=order.filter(function(p){return p!=='pollinations';});
   }
@@ -17418,6 +17423,18 @@ function nvTurnPrompt(p){
       var _pinM=(nvPinProv===pv)?nvPinModel:'';
       var res;
       var _sig=(ctl&&ctl.signal)||null;
+      if(pv==='bot'){
+        /* الجسر بيكلّم /chat بنفس العقد اللي الشات الأصلي بيستخدمه. الفشل بيرجع {ok:false}
+           فالدور بيكمّل على المزوّد اللي بعده، والسطر بيقول الحقيقة: رد فاضي ≠ ماردّاش. */
+        var _bq={text:(msgs.length?String(msgs[msgs.length-1].text||''):''),history:msgs.slice(0,-1).map(function(m){return {role:(m.role==='model'?'assistant':'user'),content:String(m.text||'')};})};
+        var _br=null;
+        try{_br=JSON.parse(String(Android.chat(JSON.stringify(_bq))||'{}'));}catch(e){_br=null;}
+        if(_br&&_br.ok&&String(_br.text||'').trim()){
+          return {ok:true,reply:String(_br.text).trim(),provider:'bot',name:P.name,model:String(_br.model||'')};
+        }
+        try{addStep('ℹ️ '+(_br&&_br.note?_br.note:'البوت ماردّاش')+'، بجرب اللي بعده.');}catch(e){}
+        return {ok:false,err:String((_br&&_br.why)||'bot')};
+      }
       if(pv==='gemini'){res=await chatGemini(sysR,msgs,gkey(),_pinM,_sig);}
       else{res=await chatOAI(pv,sysR,msgs,P.keyField?localStorage.getItem(P.keyField):null,_pinM,_sig);}
       /* الصوت بدأ قبل ما المزود يقع. ده مش نجاح: الرد فاضي والفشل حقيقي، فبنسجّله ونقول للمستخدم
