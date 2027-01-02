@@ -78,11 +78,11 @@ class AgentFleetRuntime(
                 ?: throw IllegalStateException("agent_definition_missing")
             if (agent.status != AgentFactoryCore.AGENT_ACTIVE)
                 throw IllegalStateException("agent_paused")
-            val result = executor.execute(agent, run) { cp ->
-                val latest = factory.run(run.id) ?: return@execute false
-                if (latest.status != AgentFactoryCore.RUNNING) return@execute false
+            val result = executor.execute(agent, run) checkpoint@{ cp ->
+                val latest = factory.run(run.id) ?: return@checkpoint false
+                if (latest.status != AgentFactoryCore.RUNNING) return@checkpoint false
                 val used = factory.steps(run.id).size
-                if (used >= run.maxSteps) return@execute false
+                if (used >= run.maxSteps) return@checkpoint false
                 factory.recordStep(run.id, cp.kind, cp.toolId, cp.status, cp.inputSummary, cp.outputSummary)
                     is AgentFactoryCore.Result.Ok
             }
