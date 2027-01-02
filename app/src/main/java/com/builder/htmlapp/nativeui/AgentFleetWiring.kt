@@ -16,6 +16,7 @@ object AgentFleetWiring {
             val answer = NativeToolRunner.runBlocking(app, tool, args, "مهمة الوكيل")
             answer.ok to answer.text
         }
+        val nativeReadIds = NativeSkills.ids().toSet()
         val safeTools = (allTools + nativeRead)
             .filter { it.id in AgentToolPolicy.SAFE_TOOL_IDS }
             .distinctBy { it.id }
@@ -27,7 +28,12 @@ object AgentFleetWiring {
                     run: AgentFactoryCore.Run,
                     checkpoint: (AgentFleetRuntime.Checkpoint) -> Boolean
                 ): String {
-                    val agentTools = safeTools.filter { it.id in agent.tools } + AgentMemorySkills.build(factory, agent.id, run.id)
+                    val runReadTools = NativeSkills.read { tool, args ->
+                        val answer = NativeToolRunner.runBlocking(app, tool, args, run.goal)
+                        answer.ok to answer.text
+                    }.filter { it.id in agent.tools }
+                    val agentTools = safeTools.filter { it.id in agent.tools && it.id !in nativeReadIds } +
+                        runReadTools + AgentMemorySkills.build(factory, agent.id, run.id)
                     val selected = agentTools.map { skill ->
                         object : com.builder.htmlapp.localbrain.QwenSkill {
                             override val id: String get() = skill.id
