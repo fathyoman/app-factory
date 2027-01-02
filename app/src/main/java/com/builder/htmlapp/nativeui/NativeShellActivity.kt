@@ -55,6 +55,11 @@ class NativeShellActivity : Activity() {
          * وfalse معناها سيبها للشل.
          */
         fun onBack(): Boolean = false
+        /**
+         * نتيجة نشاط تاني (اختيار ملف، كاميرا). true معناها إن الشاشة دي اللي طلبتها
+         * وهي اللي هتتعامل مع النتيجة.
+         */
+        fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?): Boolean = false
         /** true معناها إن الشاشة دي هي اللي طلبت الإذن ومعالجته. */
         fun onPermissionResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean = false
     }
@@ -263,6 +268,12 @@ class NativeShellActivity : Activity() {
             return
         }
         super.onBackPressed()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        current?.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

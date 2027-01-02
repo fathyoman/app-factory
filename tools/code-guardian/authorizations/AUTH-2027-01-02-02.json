@@ -9,9 +9,13 @@
     "app/src/main/java/com/builder/htmlapp/ApkUpdateService.java",
     "ai-agent/index.html"
   ],
-  "reason": "Standing instruction on Nova work (Fathy, 27 Dec 2026, to Salma: «اى حاجه وافق ... ماتوقفيش الشغل» — approve and do not stop the work; keep finding and fixing errors), and the guardian is our own tooling rather than his. The specific defect was reported by Fathy through Main on 2 Jan 2027 (in-app update refusing to install a newer build) with file and line references, and he asked for exactly this fix. Scope is this one fix: the installed versionCode is read from the system before the build stamp, the SAME_VERSION refusal becomes a machine code the page parses, and the debug workflow stamps whatever versionCode the file carries. The install path itself is untouched beyond that refusal message; no permission, signature or download behaviour changes.",
+  "reason": "مقفول — استُبدل بالإذن الخاص بكل دفعة. الإذن ده كان لدُفعة محدّث الـAPK (٢ يناير ٢٠٢٧): ApkUpdateService وبلوك التحديث في الصفحة. اتقفل عشان تغيير تسليم مفاتيح المهارات على ai-agent/index.html يتغطى بإذنه هو، مش بإذن بيقول عن نفسه إنه للمحدّث. ApkUpdateService.java اتدمج وبقى في الأساس، فمفيش حاجة تانية محتاجة الإذن ده.\n\nالنص الأصلي: Standing instruction on Nova work (Fathy, 27 Dec 2026, to Salma: «اى حاجه وافق ... ماتوقفيش الشغل» — approve and do not stop the work; keep finding and fixing errors), and the guardian is our own tooling rather than his. The specific defect was reported by Fathy through Main on 2 Jan 2027 (in-app update refusing to install a newer build) with file and line references, and he asked for exactly this fix. Scope is this one fix: the installed versionCode is read from the system before the build stamp, the SAME_VERSION refusal becomes a machine code the page parses, and the debug workflow stamps whatever versionCode the file carries. The install path itself is untouched beyond that refusal message; no permission, signature or download behaviour changes.",
   "approved_by": "Fathy Mohamed (standing instruction, 27 Dec 2026; defect reported 2 Jan 2027)",
   "approved_at": "2027-01-02T11:47:00+02:00",
-  "expires_at": "2027-01-09T11:47:00+02:00",
-  "guard": false
+  "expires_at": "2027-01-02T18:39:00+02:00",
+  "guard": false,
+  "superseded_by": [
+    "AUTH-2027-01-02-skills-handoff"
+  ],
+  "superseded_at": "2027-01-02T18:43:00+02:00"
 }

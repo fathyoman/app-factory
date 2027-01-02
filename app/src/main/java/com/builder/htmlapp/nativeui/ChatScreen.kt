@@ -67,6 +67,11 @@ class ChatScreen(
     private lateinit var scroller: ScrollView
     private lateinit var input: EditText
     private lateinit var sendBtn: Button
+    private lateinit var offlineBtn: Button
+    private lateinit var engineBtn: Button
+    private lateinit var seeBtn: Button
+    private lateinit var attachBtn: Button
+    private lateinit var studyBtn: Button
     private lateinit var micBtn: Button
     private lateinit var statusLine: TextView
     private lateinit var cardBar: LinearLayout
@@ -105,6 +110,7 @@ class ChatScreen(
     /* ---------- دورة الحياة ---------- */
 
     override fun resume() {
+        try { refreshExtras() } catch (_: Throwable) {}
         try { refreshCard() } catch (_: Throwable) {}
         /* اسم المحرك في الهيدر بيتقرا مع كل رجوع: كان بيتكتب مرة واحدة وقت البناء، فلو المحرك
            اتغيّر من الإعدادات الشات كان لسه بيقول المحرك القديم. */
@@ -257,6 +263,43 @@ class ChatScreen(
         cardBar.visibility = View.GONE
         cardBar.setPadding(dp(10), dp(6), dp(10), dp(6))
         root.addView(cardBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        /* الزراير الزيادة: نفس اللي في الصفحة، بس بتشتغل على نفس المفاتيح الأصلية —
+           «بدون نت» بيقفل NovaNet، و«الموديل» بيغيّر EngineChoice، و«شوف معايا» بيشغّل الخدمة. */
+        val extras = LinearLayout(act)
+        extras.orientation = LinearLayout.HORIZONTAL
+        extras.setPadding(dp(8), 0, dp(8), 0)
+
+        offlineBtn = Button(act)
+        offlineBtn.text = "بدون نت"
+        offlineBtn.textSize = 11f
+        offlineBtn.setOnClickListener { toggleOffline() }
+        extras.addView(offlineBtn)
+
+        engineBtn = Button(act)
+        engineBtn.text = "الموديل"
+        engineBtn.textSize = 11f
+        engineBtn.setOnClickListener { switchEngine() }
+        extras.addView(engineBtn)
+
+        seeBtn = Button(act)
+        seeBtn.text = "شوف معايا"
+        seeBtn.textSize = 11f
+        seeBtn.setOnClickListener { toggleSee() }
+        extras.addView(seeBtn)
+
+        attachBtn = Button(act)
+        attachBtn.text = "إرفاق"
+        attachBtn.textSize = 11f
+        attachBtn.setOnClickListener { pickFile() }
+        extras.addView(attachBtn)
+
+        studyBtn = Button(act)
+        studyBtn.text = "مذاكرة"
+        studyBtn.textSize = 11f
+        studyBtn.setOnClickListener { toggleStudy() }
+        extras.addView(studyBtn)
+        root.addView(extras, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val bar = LinearLayout(act)
         bar.orientation = LinearLayout.HORIZONTAL
@@ -508,30 +551,172 @@ class ChatScreen(
 
     /* ---------- الإرسال ---------- */
 
+    /* ---------- المرفق والمذاكرة ---------- */
+
+    private var attachedName: String = ""
+    private var attachedText: String = ""
+    private var studyMode: Boolean = false
+
+    /** المرفق جزء من الرسالة، مش حاجة جنبها: النموذج مابيشوفش غير اللي اتبعت. */
+    private fun withAttachment(typed: String): String {
+        if (attachedText.isBlank()) return typed
+        val head = if (typed.isBlank()) "" else typed + "\n\n"
+        val ref = ChatExtras.attachRef(studyMode)
+        return head + "[" + ref + ": " + attachedName + "]\n" + attachedText
+    }
+
+    private fun attachmentLabel(): String =
+        if (attachedText.isBlank()) "" else ChatExtras.attachBubble(attachedName, studyMode)
+
+    private fun clearAttachment() {
+        attachedName = ""
+        attachedText = ""
+        refreshExtras()
+    }
+
+    /** اختيار ملف من الجهاز: نص بس اللي بيتقرا، ولو مش نص بنقوله. */
+    private fun pickFile() {
+        try {
+            val i = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+            i.addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            i.type = "*/*"
+            act.startActivityForResult(i, REQ_ATTACH)
+        } catch (_: Throwable) {
+            addBubble(ChatExtras.attachPickerFailed(), mine = false, failed = true)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?): Boolean {
+        if (requestCode != REQ_ATTACH) return false
+        val uri = data?.data
+        if (resultCode != android.app.Activity.RESULT_OK || uri == null) return true
+        val name = nameOf(uri)
+        val text = try {
+            act.contentResolver.openInputStream(uri)?.use { input ->
+                val buf = CharArray(ATTACH_MAX)
+                var read = 0
+                val r = input.reader()
+                while (read < ATTACH_MAX) {
+                    val n = r.read(buf, read, ATTACH_MAX - read)
+                    if (n <= 0) break
+                    read += n
+                }
+                String(buf, 0, read)
+            } ?: ""
+        } catch (_: Throwable) {
+            ""
+        }
+        if (text.isBlank()) {
+            addBubble(ChatExtras.attachNotText(name), mine = false, failed = true)
+            return true
+        }
+        attachedName = name
+        attachedText = text
+        refreshExtras()
+        addBubble(ChatExtras.attached(name, text.length, studyMode), mine = false, failed = false)
+        return true
+    }
+
+    private fun nameOf(uri: android.net.Uri): String = try {
+        var name = ""
+        act.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) name = c.getString(0) ?: ""
+        }
+        if (name.isBlank()) uri.lastPathSegment ?: "ملف" else name
+    } catch (_: Throwable) {
+        uri.lastPathSegment ?: "ملف"
+    }
+
+    /** وضع المذاكرة: المرفق بيفضل مرجع لكل سؤال لحد ما يتقفل. */
+    private fun toggleStudy() {
+        studyMode = !studyMode
+        refreshExtras()
+        addBubble(ChatExtras.studyNote(studyMode), mine = false, failed = false)
+    }
+
+    /* ---------- الزراير الزيادة ---------- */
+
+    /** نفس مفتاح الصفحة: [NovaNet] هو اللي المسار السحابي بيقراه قبل أي نداء. */
+    private fun toggleOffline() {
+        val on = !NovaNet.isOffline(act)
+        NovaNet.setOffline(act, on)
+        refreshExtras()
+        addBubble(ChatExtras.offlineNote(on), mine = false, failed = false)
+    }
+
+    private fun switchEngine() {
+        val now = try { EngineChoice.get(act.applicationContext) } catch (_: Throwable) { EngineKind.GGUF }
+        val next = ChatExtras.nextEngine(now)
+        val ok = try { EngineChoice.set(act.applicationContext, next) } catch (_: Throwable) { false }
+        refreshExtras()
+        refreshStatus()
+        if (ok) addBubble(ChatExtras.engineLabel(next) + " — التغيير بياخد مفعوله مع الرد اللي بعده.", mine = false, failed = false)
+        else addBubble("مش قادر أغيّر المحرك.", mine = false, failed = true)
+    }
+
+    /** «شوف معايا» بياخد المايك والشاشة، فمابيتشغّلش لو الخدمة مش مفعّلة — بنقول السبب. */
+    private fun toggleSee() {
+        val intent = android.content.Intent(act, com.builder.htmlapp.see.SeeWithMeService::class.java)
+        if (com.builder.htmlapp.see.SeeWithMeService.isOn(act)) {
+            try { act.stopService(intent) } catch (_: Throwable) {}
+            refreshExtras()
+            addBubble(ChatExtras.seeStopped(), mine = false, failed = false)
+            return
+        }
+        if (com.builder.htmlapp.NovaAccessibilityService.instance == null) {
+            addBubble(ChatExtras.seeNeedsAccessibility(), mine = false, failed = true)
+            return
+        }
+        val ok = try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) act.startForegroundService(intent) else act.startService(intent)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+        refreshExtras()
+        addBubble(if (ok) ChatExtras.seeStarted() else "مش قادر أشغّل «شوف معايا».", mine = false, failed = !ok)
+    }
+
+    /** لافتات الزراير بتتبع الحالة الحقيقية، مش ذاكرة داخلية. */
+    private fun refreshExtras() {
+        val off = try { NovaNet.isOffline(act) } catch (_: Throwable) { false }
+        offlineBtn.text = ChatExtras.offlineLabel(off)
+        val kind = try { EngineChoice.get(act.applicationContext) } catch (_: Throwable) { EngineKind.GGUF }
+        engineBtn.text = ChatExtras.engineLabel(kind)
+        val see = try { com.builder.htmlapp.see.SeeWithMeService.isOn(act) } catch (_: Throwable) { false }
+        seeBtn.text = ChatExtras.seeButton(see)
+        attachBtn.text = ChatExtras.attachButton(attachedText.isNotBlank())
+        studyBtn.text = ChatExtras.studyButton(studyMode)
+    }
+
     private fun onSendOrStop() {
         if (session.busy) {
             NativeBrain.stop(act)
             return
         }
-        val raw = input.text.toString()
+        val typed = input.text.toString()
         /* لو فيه كارت مستني وفا قال «ما تعملش»، بنلغي ومابنروحش للموديل. */
-        if (cancelPhrase(raw) && PendingActions.pending(System.currentTimeMillis()).isNotEmpty()) {
+        if (cancelPhrase(typed) && PendingActions.pending(System.currentTimeMillis()).isNotEmpty()) {
             val card = PendingActions.cancel(PendingActions.pending(System.currentTimeMillis()).first().id, System.currentTimeMillis())
             input.setText("")
             refreshCard()
             val said = if (card == null) "مفيش طلب مستني ألغيه." else "تمام، لغيت: " + card.body
-            addBubble(raw, mine = true)
+            addBubble(typed, mine = true)
             addBubble(said, mine = false)
             save(session.addNova(said))
             return
         }
+        /* المرفق بيتحط في نص الرسالة اللي بتروح للنموذج، والفقاعة بتقول إن فيه ملف —
+           عشان اللي بيتقال للنموذج يبان للي بيقرا. */
+        val raw = withAttachment(typed)
         val line = session.addUser(raw)
         if (line == null) {
-            if (raw.trim().isNotEmpty()) toast("الرسالة طويلة أوي")
+            if (typed.trim().isNotEmpty()) toast("الرسالة طويلة أوي")
             return
         }
         input.setText("")
-        addBubble(line.text, mine = true)
+        addBubble(typed + attachmentLabel(), mine = true)
+        if (!studyMode) clearAttachment()
         save(line)
         if (!session.beginTurn()) return
         /* أداة قراءة واضحة بتتنفّذ الأول، والرد بيتبني على نتيجتها — مش على كلام الموديل عنها.
@@ -1002,6 +1187,9 @@ class ChatScreen(
         const val CONV = NativeChatSession.CONV
         const val PAINT_MS = 120L
         const val MIC_PERMISSION = 71
+        const val REQ_ATTACH = 4201
+        /** سقف نص المرفق: ٢٠ ألف حرف — أكبر من كده بيتحوّل لضجيج في البرومبت. */
+        const val ATTACH_MAX = 20000
         val CARD = 0xFF1E1F20.toInt()
         val MINE = 0xFF2A2B2D.toInt()
         val TXT = 0xFFE3E3E3.toInt()

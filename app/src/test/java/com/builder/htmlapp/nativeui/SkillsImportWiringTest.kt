@@ -1,0 +1,59 @@
+package com.builder.htmlapp.nativeui
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * الجسر: الصفحة بتبعت، الكوتلن بيكتب، والعلامة بتتكتب بعد الكتابة.
+ *
+ * العيوب اللي بيمنعها: الصفحة تتغيّر وهي بتصدّر (فالمفاتيح بتضيع من عند فا)؛ والعلامة تتكتب
+ * قبل النسخ فيبقى خلاص مش هيحاول تاني؛ والجسر يبقى مفتوح لأي حد.
+ */
+class SkillsImportWiringTest {
+
+    private fun repoRoot(): File {
+        var d: File? = File(System.getProperty("nova.root") ?: System.getProperty("user.dir")).absoluteFile
+        while (d != null) {
+            if (File(d, "app/src/main/AndroidManifest.xml").isFile && File(d, "settings.gradle").isFile) return d
+            d = d.parentFile
+        }
+        throw AssertionError("repository root not found")
+    }
+
+    private fun read(rel: String): String = File(repoRoot(), rel).readText()
+
+    private val page = "ai-agent/index.html"
+    private val main = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+    private val importer = "app/src/main/java/com/builder/htmlapp/nativeui/SkillsImport.kt"
+
+    @Test
+    fun thePageSendsItsKeysAndNeverWritesThem() {
+        val src = read(page)
+        val block = src.substringAfter("نسخ مفاتيح المهارات للكوتلن مرة واحدة").substringBefore("(function(){")
+        assertTrue("بتبعت المفاتيح", block.contains("Android.skillsImport("))
+        assertTrue("وبتقرا اللي مخزّن عندها", block.contains("localStorage.getItem('aiPacks')"))
+        assertFalse("وما بتكتبش فيه", block.contains("localStorage.setItem('aiPacks'"))
+        assertFalse("ولا بتمسح مهاراته", block.contains("localStorage.setItem('aiCustomSkills'"))
+        assertTrue("والعلامة عندها بتتكتب بعد رد الكوتلن", block.contains("indexOf('ok:')===0"))
+    }
+
+    @Test
+    fun theBridgeChecksTheCaller() {
+        val src = read(main)
+        assertTrue(src.contains("@JavascriptInterface public String skillsImport("))
+        assertTrue("مش أي حد", src.contains("if (!isTrustedCaller()) { return \"nothing\"; }"))
+    }
+
+    @Test
+    fun theCopyIsMarkedDoneOnlyAfterTheWrite() {
+        val src = read(importer)
+        val body = src.substringAfter("fun importFrom(").substringBefore("return result(Status.IMPORTED")
+        assertTrue(body.contains("store.setEnabled(payload.enabled)"))
+        assertTrue(body.contains("store.setCustom(payload.custom)"))
+        val order = listOf("setEnabled", "setCustom", "markImported").map { body.indexOf(it) }
+        assertTrue("الترتيب: كتابة وبعدين علامة", order[0] < order[1] && order[1] < body.indexOf("markImported"))
+        assertTrue("وما بيعملش حاجة لو اتنقل قبل كده", src.contains("if (store.imported()) return result(Status.ALREADY, 0, 0)"))
+    }
+}
