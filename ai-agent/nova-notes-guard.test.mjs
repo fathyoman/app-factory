@@ -71,5 +71,25 @@ check(String((bNotes['1471'] || [{}])[0].t || '').includes('الأدوات بق�
 /* ٣) المولّد بيكتب ملف صالح حتى لما مفيش بنود (عشان NOVA_NOTES_AUTO تفضل موجودة للصفحة). */
 check(/window\.NOVA_NOTES_AUTO\s*=/.test(a.written), 'الملف المكتوب فيه NOVA_NOTES_AUTO');
 
+
+
+/* ٤) كوميتات النسخة القديمة معلّمة بـNotes-for — البنود بتتسجّل على النسخة القديمة،
+ *    والنسخة الجديدة بتاخد اللي ليها بس. */
+const mixed = 'ترقيع\n\nNotes-for: 1475\nNote: بند قديم مالوش علاقة بالنسخة دي\nTry: افتح القديم.\n\u0001'
+  + 'شغل جديد\n\nNote: بند النسخة الجديدة\nTry: جرّب الجديد.\n\u0001';
+const m = run(1476, mixed);
+check(m.code === 0, 'بنود مختلطة: البناء بيكمّل');
+const mNotes = notesFrom(m.written);
+check(Array.isArray(mNotes['1476']) && mNotes['1476'].length === 1, 'النسخة الجديدة واخدة بندها هي بس');
+check(String((mNotes['1476'] || [{}])[0].t || '').includes('بند النسخة الجديدة'), 'ونصه هو الصح');
+check(Array.isArray(mNotes['1475']) && mNotes['1475'].length === 1, 'والبند القديم اتسجّل على ١٤٧٥');
+
+/* ٥) كل البنود في المدى معلّمة لنسخة قديمة — البناء بيقف، مش بيورّث بنود غيرها. */
+const onlyOld = 'بنود ١٤٧٥ بعد النشر\n\nNotes-for: 1475\nNote: بند قديم\nTry: جرّب.\n\u0001';
+const o = run(1476, onlyOld);
+check(o.code !== 0, 'لو كل البنود لنسخة قديمة البناء بيقف (مش بند افتراضي)');
+check(/نسخة قديمة/.test(String(o.stderr || '')), 'والرسالة بتقول إن البنود لنسخة قديمة');
+check(o.written === '', 'وما بيكتبش ملف بنود للنسخة الجديدة');
+
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('كل فحوص حارس البنود تمام');
