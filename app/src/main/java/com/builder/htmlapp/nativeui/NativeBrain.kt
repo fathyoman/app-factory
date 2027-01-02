@@ -33,6 +33,12 @@ object NativeBrain {
      */
     const val WATCHDOG_MS = 95_000L
 
+    /** مهلة قصيرة بعد الإلغاء قبل ما القفل يتفك لو المحرك ما رجعش. */
+    const val RELEASE_GRACE_MS = 5_000L
+
+    /** رد شغال بالفعل؟ واحد بس في المرة: الخيط واحد، والطابور معناه سؤال مستني من غير ما يدري. */
+    @Volatile private var inFlight = false
+
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-native-chat").apply { isDaemon = true }
     }
@@ -48,15 +54,27 @@ object NativeBrain {
         done: (Answer) -> Unit
     ) {
         val app = ctx.applicationContext
+        /* طلب والتاني شغال: بنقولها له بدل ما الطلب يصطف بصمت ورا توليد ممكن يكون علّق. */
+        if (!BrainAsk.canStart(inFlight)) {
+            done(Answer.Failed(BrainAsk.busyText(), BrainAsk.KIND_BUSY))
+            return
+        }
+        inFlight = true
         val gate = AnswerGate()
         val deliver: (Answer) -> Unit = { a -> gate.deliver { done(a) } }
         watchdog.schedule({
-            deliver(
-                Answer.Failed(
-                    "الرد خد وقت أطول من المتوقع. جرّب تاني، ولو حصل كل مرة جرّب موديل أصغر.",
-                    "TIMEOUT"
-                )
-            )
+            /* المهلة بتلغي التوليد فعلًا قبل ما تقول إنه طال: قبل كده كانت بتسيب المحرك بيكمّل
+               وشغله بيترمي، والشغل اللي بعده بيصطف على نفس الخيط. */
+            try { stop(app) } catch (_: Throwable) {}
+            deliver(Answer.Failed(BrainAsk.timeoutText(), BrainAsk.KIND_TIMEOUT))
+            /* لو الإلغاء ما رجعش بالخيط بسرعة، بنفكّ القفل بعد مهلة قصيرة — تطبيق «مشغول»
+               للأبد أسوأ من محاولة جديدة، واللوج بيقول إن ده اللي حصل. */
+            watchdog.schedule({
+                if (inFlight) {
+                    inFlight = false
+                    android.util.Log.i("NOVA_CHAT", "watchdog: المحرك ما رجعش بعد الإلغاء — فكيت القفل")
+                }
+            }, RELEASE_GRACE_MS, TimeUnit.MILLISECONDS)
         }, WATCHDOG_MS, TimeUnit.MILLISECONDS)
         worker.execute {
             val answer = try {
@@ -64,6 +82,7 @@ object NativeBrain {
             } catch (t: Throwable) {
                 Answer.Failed(t.javaClass.simpleName + ": " + (t.message ?: ""), "ENGINE")
             }
+            inFlight = false
             deliver(answer)
         }
     }
