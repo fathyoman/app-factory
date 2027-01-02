@@ -95,10 +95,29 @@ class AgentFactoryCoreTest {
         assertTrue(recovered?.error?.contains("process_restarted") == true)
     }
 
+    @Test fun eachAgentHasIsolatedPersistentMemoryAndSecretsAreRefused() {
+        val c = core()
+        val a = (c.createAgent("باحث 1", "بحث", "هدف", listOf("list_tasks")) as AgentFactoryCore.Result.Ok).value
+        val b = (c.createAgent("باحث 2", "بحث", "هدف", listOf("list_tasks")) as AgentFactoryCore.Result.Ok).value
+        assertTrue(c.remember(a.id, "مصدر موثوق", "المعلومة اتأكدت من سجل المهام") is AgentFactoryCore.Result.Ok)
+        assertEquals(1, c.recall(a.id).size)
+        assertTrue(c.recall(b.id).isEmpty())
+        assertTrue(c.remember(a.id, "secret", "password: abc123") is AgentFactoryCore.Result.Error)
+    }
+
+    @Test fun memoryCannotBeAttachedToAnotherAgentsRun() {
+        val c = core()
+        val a = (c.createAgent("أ", "بحث", "هدف", listOf("list_tasks")) as AgentFactoryCore.Result.Ok).value
+        val b = (c.createAgent("ب", "بحث", "هدف", listOf("list_tasks")) as AgentFactoryCore.Result.Ok).value
+        val run = (c.enqueue(a.id, "memory-run", "راجع") as AgentFactoryCore.Result.Ok).value
+        assertTrue(c.remember(b.id, "ملحوظة", "معلومة", run.id) is AgentFactoryCore.Result.Error)
+    }
+
     @Test fun schemaContainsAgentRegistryAndLedgerTables() {
         assertNotNull(NovaStoreSchema.table("agents"))
         assertNotNull(NovaStoreSchema.table("agent_runs"))
         assertNotNull(NovaStoreSchema.table("agent_steps"))
         assertNotNull(NovaStoreSchema.table("agent_events"))
+        assertNotNull(NovaStoreSchema.table("agent_memory"))
     }
 }
