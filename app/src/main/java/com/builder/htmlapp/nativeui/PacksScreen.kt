@@ -31,6 +31,10 @@ class PacksScreen(private val act: Activity) : NativeShellActivity.Screen {
     private val list = LinearLayout(act)
     private val note = TextView(act)
     private var busy: String? = null
+    /* آخر حاجة حصلت («بينزّل …» أو نتيجة التنزيل) وسطر الأعداد — الاتنين بيتكتبوا من مكان واحد،
+       فـrender() مابيمسحش النتيجة اللي المستخدم لسه بيقراها. */
+    private var status: String? = null
+    private var counts: String = ""
 
     init {
         val root = LinearLayout(act)
@@ -59,7 +63,15 @@ class PacksScreen(private val act: Activity) : NativeShellActivity.Screen {
         render()
     }
 
-    override fun resume() = render()
+    override fun resume() {
+        /* الرجوع للشاشة صفحة جديدة: الحالة القديمة مابتفضلش معروضة، والأعداد هي الحقيقة. */
+        status = null
+        render()
+    }
+
+    private fun refreshNote() {
+        note.text = PackNote.text(counts, status)
+    }
 
     /** بيبني القايمة من جديد من السجل ومن الجهاز. مفيش حالة قديمة بتفضل معروضة. */
     private fun render() {
@@ -71,10 +83,12 @@ class PacksScreen(private val act: Activity) : NativeShellActivity.Screen {
         val items = PackStore.items(registry, installed.keys)
         if (items.isEmpty()) {
             list.addView(line("مفيش حزم في السجل", DIM, 13f))
-            note.text = ""
+            counts = ""
+            refreshNote()
             return
         }
-        note.text = "المتاح: " + items.size + " · المتسطّب: " + installed.size
+        counts = PackNote.counts(items.size, installed.size)
+        refreshNote()
         for (item in items) {
             list.addView(row(item, installed[item.id]))
         }
@@ -123,12 +137,13 @@ class PacksScreen(private val act: Activity) : NativeShellActivity.Screen {
     private fun start(item: PackStore.Item) {
         if (busy != null) return
         busy = item.id
-        note.text = "بينزّل «" + item.titleAr + "»…"
+        status = "بينزّل «" + item.titleAr + "»…"
         render()
         PackStore.install(act, item.id) { outcome ->
             act.runOnUiThread {
                 busy = null
-                note.text = outcome.text
+                /* النتيجة بتفضل معروضة بعد render(): الأعداد بتتحدّث، والنتيجة مابتتمسحش. */
+                status = outcome.text
                 render()
             }
         }
