@@ -17,6 +17,8 @@ internal object Labs {
     /** The one capability the tools grid is allowed: a fixed, allowlisted command. */
     private fun shellOut(ctx: android.content.Context, cmd: String): String {
         val r = Broker.run(Capability.SHELL, mapOf("cmd" to cmd))
+        /* الفشل بيتسجل هنا، وقت ما يحصل — مش بيتقري من كلام النتيجة بعدين. */
+        if (!r.ok) failedNow.set(true)
         return if (r.ok) r.out else r.why
     }
 
@@ -79,6 +81,31 @@ internal object Labs {
 
     /** Undo is not always the safe half: putting an app back is harmless, removing it is not. */
     private val UNDO_RISK = mapOf("installer" to "destructive")
+
+    /** نتيجة أداة Labs: نجحت ولا لأ، والنص زي ما هو. */
+    data class Outcome(val ok: Boolean, val text: String)
+
+    /** فشل حصل في التنفيذ الحالي (أمر شل رجع فاشل أو وسيط ناقص) — لكل خيط لوحده. */
+    private val failedNow: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
+
+    /**
+     * زي [run] بس بتقول كمان إذا كانت نجحت. الفشل بيتسجل وقت حدوثه في [shellOut] و[need]، والرفض
+     * بيتعرف من نصه الثابت — مش تخمين على كلمات.
+     */
+    fun runOutcome(ctx: Context, id: String, arg: String): Outcome {
+        failedNow.set(false)
+        val text = run(ctx, id, arg)
+        val refused = text == CONFIRM_NEEDED
+        return Outcome(LabsOutcome.ok(failedNow.get(), refused), text)
+    }
+
+    /** نفس الحكاية للتراجع. */
+    fun undoOutcome(ctx: Context, id: String, arg: String): Outcome {
+        failedNow.set(false)
+        val text = undo(ctx, id, arg)
+        val refused = text == CONFIRM_NEEDED
+        return Outcome(LabsOutcome.ok(failedNow.get(), refused), text)
+    }
 
     /** One confirmed action, valid for two minutes and used once. */
     private val approvals = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -297,5 +324,8 @@ internal object Labs {
     }
 
     private inline fun need(arg: String, block: () -> String): String =
-        if (arg.isBlank()) "محتاج تكتب اسم الحزمة الأول" else block()
+        if (arg.isBlank()) {
+            failedNow.set(true)
+            "محتاج تكتب اسم الحزمة الأول"
+        } else block()
 }
