@@ -185,6 +185,15 @@ class SettingsScreen(
             val cleared = host.newChat()
             note(if (cleared) "المحادثة القديمة اتمسحت." else "المحادثة مامسحتش — بص على الشات، فيه الرد اللي بيقول إيه اللي حصل.")
         })
+        /* الوحش: مفتاح واحد بيشيله من فوق مربع الكتابة والمساحة ترجع. */
+        val avatarOn = AvatarPreference(act).enabled
+        list.addView(action("الوحش فوق مربع الكتابة: " + (if (avatarOn) "أيوه" else "لأ"), false) {
+            AvatarPreference(act).enabled = !avatarOn
+            note(if (!avatarOn) "اتفتح: الوحش بيظهر فوق مربع الكتابة وبيتحرك مع الكلام."
+                 else "اتقفل: الوحش اتشال والمساحة رجعت.")
+            last = null
+            render()
+        })
         /* المفتاح اللي بيخلي الشل هو اللي بيفتح من أيقونة نوفا العادية. مقفول افتراضيًا. */
         val asDefault = try { NativeUiFlag.chatEnabled(act) } catch (_: Throwable) { false }
         list.addView(action("الواجهة الجديدة هي الافتراضية: " + (if (asDefault) "أيوه" else "لأ"), false) {
@@ -242,6 +251,17 @@ class SettingsScreen(
         card.addView(state)
         stateViews[row.tier] = state
 
+        /* سطر مش تير في الجدول (LiteRT-LM): بيتعرض بحالته بس. أزرار التيّرز مالهاش معنى عليه. */
+        if (!row.managed) {
+            val hint = TextView(act)
+            hint.setTextColor(NOTE)
+            hint.textSize = 11f
+            hint.setPadding(0, dp(6), 0, 0)
+            hint.text = "المحرك بيتغيّر من فوق (llama.cpp / LiteRT-LM)."
+            card.addView(hint)
+            return card
+        }
+
         val actions = LinearLayout(act)
         actions.orientation = LinearLayout.HORIZONTAL
         actions.setPadding(0, dp(6), 0, 0)
@@ -255,7 +275,8 @@ class SettingsScreen(
         )
         actions.addView(
             action("نزّل", false, enabled = !row.ready && !row.downloading) {
-                note(NativeModels.download(act))
+                /* التير بتاع الصف نفسه، مش اللي الخطة اختارته. */
+                note(NativeModels.download(act, row.tier))
                 last = null
                 render()
             },
