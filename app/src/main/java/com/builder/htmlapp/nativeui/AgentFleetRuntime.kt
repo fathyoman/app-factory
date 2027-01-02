@@ -107,7 +107,7 @@ class AgentFleetRuntime(
                 if (System.currentTimeMillis() - startedAt > RUN_TIMEOUT_MS) return@checkpoint false
                 val used = factory.steps(run.id).size
                 if (used >= run.maxSteps) return@checkpoint false
-                factory.recordStep(run.id, cp.kind, cp.toolId, cp.status, cp.inputSummary, cp.outputSummary)
+                return@checkpoint factory.recordStep(run.id, cp.kind, cp.toolId, cp.status, cp.inputSummary, cp.outputSummary)
                     is AgentFactoryCore.Result.Ok
             }
             val latest = factory.run(run.id)
