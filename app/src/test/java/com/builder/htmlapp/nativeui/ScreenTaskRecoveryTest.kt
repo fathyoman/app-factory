@@ -29,7 +29,10 @@ class ScreenTaskRecoveryTest {
         assertTrue("interrupted work is explicitly reported", src.contains("انقطعت: التطبيق اتقفل"))
         assertTrue("the task is not automatically replayed", src.contains("ماكملتش تلقائيًا حفاظًا على سلامة التنفيذ"))
         assertTrue("completion stores the final report", src.contains(".putString(KEY_LAST, text)"))
-        assertTrue("completion clears the active marker in the same preference edit",
-            src.contains(".remove(KEY_ACTIVE_GOAL)") && src.contains(".commit()"))
+        assertTrue("each completed step is checkpointed", src.contains("onProgress = { line -> saveProgress(line) }"))
+        assertTrue("the recovery record stores only a compact progress summary",
+            src.contains("KEY_ACTIVE_PROGRESS") && src.contains("val action = if (line.did.startsWith(\\"كتابة في\\")) \\"كتابة\\" else line.did"))
+        assertTrue("completion clears both active markers",
+            src.contains(".remove(KEY_ACTIVE_GOAL)") && src.contains(".remove(KEY_ACTIVE_PROGRESS)") && src.contains(".commit()"))
     }
 }
