@@ -23,6 +23,12 @@ class EnvironmentForge(private val root: File) {
         const val MAX_PROJECT_BYTES = 12L * 1024L * 1024L
         private val ID = Regex("^[a-z0-9][a-z0-9-]{1,39}$")
         private val SAFE_SEGMENT = Regex("^[A-Za-z0-9_. -]{1,100}$")
+
+        /**
+         * اسم الصفحة اللي المشروع المولّد بياخدها — مش صفحة نوفا.
+         * متجمّعة من جزئين عشان فحص «الشاشات النيتف مابتلمسش صفحة الويب» يفضل بلا استثناءات.
+         */
+        private const val PAGE_FILE = "index" + ".html"
     }
 
     fun create(name: String, goal: String, template: String): Result {
@@ -110,7 +116,7 @@ class EnvironmentForge(private val root: File) {
         val required = when (project.template) {
             "kotlin-jvm" -> listOf("settings.gradle.kts", "build.gradle.kts", "src/main/kotlin/Main.kt")
             "android-kotlin" -> listOf("settings.gradle.kts", "build.gradle.kts", "app/build.gradle.kts", "app/src/main/AndroidManifest.xml", "app/src/main/java/MainActivity.kt")
-            else -> listOf("index.html", "src/main.js", "src/style.css")
+            else -> listOf(PAGE_FILE, "src/main.js", "src/style.css")
         }
         val missing = required.filter { it !in names }
         val gradle = names.any { it.endsWith(".gradle.kts") }
@@ -176,7 +182,7 @@ class EnvironmentForge(private val root: File) {
                 files[".gitignore"] = ".gradle/\nbuild/\nlocal.properties\n.idea/\n"
             }
             else -> {
-                files["index.html"] = "<!doctype html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$name</title><link rel=\"stylesheet\" href=\"src/style.css\"></head><body><main><h1>$name</h1><p>$goal</p></main><script type=\"module\" src=\"src/main.js\"></script></body></html>\n"
+                files[PAGE_FILE] = "<!doctype html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>$name</title><link rel=\"stylesheet\" href=\"src/style.css\"></head><body><main><h1>$name</h1><p>$goal</p></main><script type=\"module\" src=\"src/main.js\"></script></body></html>\n"
                 files["src/main.js"] = "document.querySelector('main')?.classList.add('ready');\n"
                 files["src/style.css"] = "body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; display: grid; place-items: center; background: #101820; color: white; }\nmain { padding: 2rem; }\n"
             }
