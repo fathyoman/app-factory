@@ -11,7 +11,13 @@ import com.builder.htmlapp.localbrain.QwenToolLoop
 object AgentFleetWiring {
     fun build(ctx: Context, store: NovaStore, allTools: List<ToolSkill>): List<ToolSkill> {
         val app = ctx.applicationContext
-        val safeTools = allTools.filter { it.id in AgentToolPolicy.SAFE_TOOL_IDS }
+        val nativeRead = NativeSkills.read { tool, args ->
+            val answer = NativeToolRunner.runBlocking(app, tool, args, "مهمة الوكيل")
+            answer.ok to answer.text
+        }
+        val safeTools = (allTools + nativeRead)
+            .filter { it.id in AgentToolPolicy.SAFE_TOOL_IDS }
+            .distinctBy { it.id }
         val factory = AgentFactoryCore(store, safeTools.map { it.id }.toSet() + AgentMemorySkills.IDS)
         val runtime = AgentFleetRuntimeRegistry.getOrCreate(app.filesDir.absolutePath) {
             val worker = AgentFleetRuntime(factory, object : AgentFleetRuntime.AgentExecutor {
