@@ -1,38 +1,72 @@
 package com.builder.htmlapp.engine.keys
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.InetSocketAddress
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 
 /**
  * النداء على شبكة حقيقية: سيرفر محلي بيرد بالكود اللي بنحدده، فالتصنيف والسياسة بيتقاسوا على
- * HTTP فعلي مش على محاكاة.
+ * HTTP فعلي مش على محاكاة. السيرفر مكتوب بـServerSocket عشان com.sun.net.httpserver مش موجود
+ * في مسار اختبارات أندرويد.
  */
 class ProviderHttpTest {
 
-    private val servers = ArrayList<HttpServer>()
+    private val servers = ArrayList<ServerSocket>()
 
     private fun serve(code: Int, body: String, retryAfter: String? = null, hits: MutableList<Int>? = null): String {
-        val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        s.createContext("/v1/chat/completions") { ex: HttpExchange ->
-            hits?.add(1)
-            if (retryAfter != null) ex.responseHeaders.add("Retry-After", retryAfter)
-            val bytes = body.toByteArray(Charsets.UTF_8)
-            ex.sendResponseHeaders(code, bytes.size.toLong())
-            ex.responseBody.use { it.write(bytes) }
-        }
-        s.start()
+        val s = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         servers.add(s)
-        return "http://127.0.0.1:" + s.address.port + "/v1"
+        val t = Thread {
+            while (!s.isClosed) {
+                val c = try { s.accept() } catch (e: Throwable) { break }
+                try { answer(c, code, body, retryAfter, hits) } catch (e: Throwable) { }
+            }
+        }
+        t.isDaemon = true
+        t.start()
+        return "http://127.0.0.1:" + s.localPort + "/v1"
+    }
+
+    private fun answer(c: Socket, code: Int, body: String, retryAfter: String?, hits: MutableList<Int>?) {
+        c.use { sock ->
+            val input = sock.getInputStream()
+            val head = StringBuilder()
+            var last = 0
+            while (true) {
+                val b = input.read()
+                if (b < 0) break
+                head.append(b.toChar())
+                last = (last shl 8) or b
+                if (last == 0x0d0a0d0a) break
+            }
+            val length = Regex("(?i)content-length:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
+            var left = length
+            while (left > 0) {
+                val n = input.read(ByteArray(minOf(left, 8192)))
+                if (n < 0) break
+                left -= n
+            }
+            hits?.add(1)
+            val bytes = body.toByteArray(Charsets.UTF_8)
+            val out = StringBuilder("HTTP/1.1 " + code + " X\r\n")
+            out.append("Content-Type: application/json\r\n")
+            if (retryAfter != null) out.append("Retry-After: " + retryAfter + "\r\n")
+            out.append("Content-Length: " + bytes.size + "\r\n")
+            out.append("Connection: close\r\n\r\n")
+            val os = sock.getOutputStream()
+            os.write(out.toString().toByteArray(Charsets.UTF_8))
+            os.write(bytes)
+            os.flush()
+        }
     }
 
     @After
     fun stop() {
-        for (s in servers) try { s.stop(0) } catch (t: Throwable) { }
+        for (s in servers) try { s.close() } catch (t: Throwable) { }
     }
 
     private fun key(base: String, id: String = "p") =
