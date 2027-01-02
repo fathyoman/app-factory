@@ -138,12 +138,26 @@ object NativeAgent {
                         "كاميرا" to NativePhotoSkills.ids(true, AndroidPhotos(app)),
                         "صوت" to NativeVoiceNoteSkills.ids(true, AndroidVoiceNote(app))
                     )
-                }).let { base -> withFleetTools(app, store, base) }
+                }).let { base -> withFleetTools(app, store, withForgeTools(app, base)) }
         }
     } catch (t: Throwable) {
         /* الشجرة كلها فشلت: بنقولها في اللوج بدل ما نسيب ٢٢ مجموعة أدوات تختفي في السكات. */
         android.util.Log.e("NOVA_TOOLS", "storeSkills failed — every store tool is missing now", t)
         emptyList()
+    }
+
+    /**
+     * أدوات مصنع البيئة بتتضاف لوحدها برضه: نفس القاعدة اللي اتعلّمت من مصنع الوكلاء —
+     * فشل مجموعة جديدة مايفضّيش اللي قبلها، وبيتكتب في اللوج.
+     */
+    private fun withForgeTools(
+        app: android.content.Context,
+        base: List<com.builder.htmlapp.engine.ToolSkill>
+    ): List<com.builder.htmlapp.engine.ToolSkill> = try {
+        base + EnvironmentForgeSkills.build(app)
+    } catch (t: Throwable) {
+        android.util.Log.e("NOVA_TOOLS", "environment forge tools failed to build — the rest are intact", t)
+        base
     }
 
     /**
