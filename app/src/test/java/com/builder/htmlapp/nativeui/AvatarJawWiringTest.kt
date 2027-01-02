@@ -28,7 +28,7 @@ class AvatarJawWiringTest {
         val arz = read("native-tts/NativeArz.java")
         assertTrue("مستوى الفك متاح للوحش", arz.contains("public static float jawLevel()"))
         assertTrue("بيتحسب من الـPCM", arz.contains("private static byte[] levels(short[] pcm, int rate)"))
-        assertTrue("وبيتقرا مع راس التشغيل", arz.contains("publishJaw(jawLevels, jawBlock"))
+        assertTrue("وبيتقرا مع راس التشغيل", arz.contains("publishJaw(jawLevels, jawBrightness, jawBlock"))
         assertTrue("مش مع اللي اتكتب", arz.contains("getPlaybackHeadPosition"))
         assertTrue("وبيقفل لما الصوت يخلص", arz.contains("jawLevel = 0f;"))
         assertTrue("وبريق المقطع من نفس البلوكات", arz.contains("private static byte[] brightness(short[] pcm, int rate)"))
