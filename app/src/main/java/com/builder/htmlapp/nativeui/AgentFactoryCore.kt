@@ -175,10 +175,24 @@ class AgentFactoryCore(
         finish(runId, FAILED, "", (code + ": " + message).take(2000))
 
     @Synchronized
-    fun cancelRun(runId: Long, reason: String): Result<Run> =
-        finish(runId, CANCELLED, "", reason.take(1000))
+    fun cancelRun(runId: Long, reason: String): Result<Run> {
+        val current = run(runId) ?: return error("run_not_found", "التشغيل مش موجود.")
+        if (current.status != RUNNING && current.status != QUEUED)
+            return error("invalid_transition", "ماينفعش تلغي تشغيل حالته " + current.status + ".")
+        if (store.update("agent_runs", runId, mapOf(
+                "status" to CANCELLED, "result" to "", "error" to reason.take(1000),
+                "finished_ts" to now(), "heartbeat_ts" to now()
+            )) != 1) return error("write_failed", "فشل إلغاء التشغيل.")
+        val updated = run(runId) ?: return error("verify_failed", "تعذر التحقق من الإلغاء.")
+        event(runId, "warning", "run_cancelled", reason.take(200))
+        return Result.Ok(updated)
+    }
 
     fun run(id: Long): Run? = if (id <= 0L) null else store.read("agent_runs", id)?.toRun()
+
+    fun queuedRuns(limit: Int = 100): List<Run> =
+        store.readAll("agent_runs").filter { it.text("status") == QUEUED }
+            .take(limit.coerceIn(1, 500)).map { it.toRun() }
 
     fun runs(agentId: Long, limit: Int = 20): List<Run> =
         store.readAll("agent_runs").filter { it.text("agent_id") == agentId.toString() }
