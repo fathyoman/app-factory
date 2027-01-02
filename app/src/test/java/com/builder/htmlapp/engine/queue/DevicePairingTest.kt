@@ -103,6 +103,24 @@ class DevicePairingTest {
     }
 
     @Test
+    fun aTokenFromTheOneTapFlowIsStoredSealed() {
+        val prefs = FakePrefs()
+        val p = pairing(prefs, Http())
+        assertTrue(p.storeToken("ab12".repeat(12)))
+        val stored = prefs.map[DevicePairing.KEY_TOKEN]!!
+        assertTrue("مش باين زي ما هو", !stored.contains("ab12"))
+        assertEquals("ab12".repeat(12), p.token())
+        assertTrue(p.state().paired)
+    }
+
+    @Test
+    fun aBlankTokenIsNotStored() {
+        val prefs = FakePrefs()
+        assertTrue(!pairing(prefs, Http()).storeToken("   "))
+        assertNull(prefs.map[DevicePairing.KEY_TOKEN])
+    }
+
+    @Test
     fun forgettingRemovesTheToken() {
         val prefs = FakePrefs()
         val p = pairing(prefs, Http())

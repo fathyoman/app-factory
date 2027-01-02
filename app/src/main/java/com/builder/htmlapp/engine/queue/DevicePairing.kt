@@ -90,6 +90,21 @@ class DevicePairing(
         }
     }
 
+    /**
+     * توكن جاهز جه من `/pair/status` (اقتران الدوسة الواحدة): بيتخزن مشفّر بنفس الطريقة بالظبط.
+     * بيرجع false لو التشفير وقع — السكوت هنا معناه سر مكتوب بالعادي.
+     */
+    fun storeToken(token: String): Boolean {
+        val t = token.trim()
+        if (t.isEmpty()) return false
+        return try {
+            prefs.put(KEY_TOKEN, box.seal(t))
+            true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
     fun forget(): String {
         prefs.remove(KEY_TOKEN)
         return "اتفصل. التوكن اتمسح من الموبايل، والأوامر مش هتوصل تاني لحد ما تقرن من جديد."

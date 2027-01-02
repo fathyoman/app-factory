@@ -15,7 +15,16 @@ class CommandQueueClient(
 ) {
 
     /** أمر واحد من الطابور. */
-    data class Command(val id: Long, val text: String, val destructive: Boolean, val type: String, val query: String, val limit: Int)
+    data class Command(
+        val id: Long,
+        val text: String,
+        val destructive: Boolean,
+        val type: String,
+        val query: String,
+        val limit: Int,
+        /** وسايط النوع المكتوب (زي set_setting: key/value، وrun_skill: id/args) زي ما البوت بعتها. */
+        val args: Map<String, String> = emptyMap()
+    )
 
     sealed class Pending {
         data class One(val command: Command) : Pending()
@@ -137,7 +146,14 @@ class CommandQueueClient(
             /* أمر بحث من غير نص: السؤال نفسه هو النص، وإلا البلاغ بيرجع فاضي. */
             val text = raw.ifEmpty { query }
             if (id <= 0L || text.isEmpty()) return null
-            return Command(id, text, c.optBoolean("destructive", false), type, query, limit)
+            val args = LinkedHashMap<String, String>()
+            if (payload != null) {
+                for (k in payload.keys()) {
+                    val v = payload.opt(k)
+                    if (v != null && v != JSONObject.NULL) args[k] = v.toString()
+                }
+            }
+            return Command(id, text, c.optBoolean("destructive", false), type, query, limit, args)
         }
 
         private fun typedOf(raw: String): JSONObject? {
@@ -172,7 +188,9 @@ class CommandRunner(
     /** اللي اتنفّذ قبل كده. null = من غير منع تكرار (زي التستات القديمة). */
     private val ran: RanIds? = null,
     /** البلاغ: على السوكت لو مفتوح، وعلى /result لو لأ. null = /result على طول. */
-    private val report: ((Long, Boolean, String) -> Boolean)? = null
+    private val report: ((Long, Boolean, String) -> Boolean)? = null,
+    /** إعدادات التطبيق ومهاراته. null = النسخة دي مابتعرّضهمش. */
+    private val settings: SettingsPort? = null
 ) {
 
     /** اللي بيحصل في أمر واحد. [posted] = البلاغ اتبعت فعلًا. */
@@ -205,6 +223,34 @@ class CommandRunner(
             val text = "الأمر ده محتاج تأكيدك في التطبيق — مافيش حاجة اتنفّذت من تليجرام."
             return false to text
         }
+        if (settings != null) {
+            when (c.type) {
+                SettingsCommands.TYPE_GET_SETTINGS -> {
+                    val out = SettingsCommands.getSettings(settings, pairingState(), replySource())
+                    return out.ok to out.text
+                }
+                SettingsCommands.TYPE_SET_SETTING -> {
+                    val out = SettingsCommands.setSetting(settings, c.args["key"] ?: "", c.args["value"] ?: "")
+                    if (out.needsConfirm) {
+                        /* اللي بيصرف أو بيمسح أو بيغيّر مصدر الرد: كارت على الموبايل، ومفيش كتابة. */
+                        try {
+                            confirmInApp(c)
+                        } catch (t: Throwable) {
+                        }
+                    }
+                    return out.ok to out.text
+                }
+                SettingsCommands.TYPE_GET_SKILLS -> {
+                    val out = SettingsCommands.getSkills(settings)
+                    return out.ok to out.text
+                }
+                SettingsCommands.TYPE_RUN_SKILL -> {
+                    val id = c.args["skill"] ?: c.args["id"] ?: c.text
+                    val out = SettingsCommands.runSkill(settings, id, c.args)
+                    return out.ok to out.text
+                }
+            }
+        }
         if (c.type == CommandQueueClient.TYPE_SEARCH_BOOKS) {
             val r = try {
                 searchBooks(c.query, c.limit)
@@ -221,6 +267,20 @@ class CommandRunner(
             NativeBookQueueAnswer(false, "الأمر وقع قبل ما يخلص: " + t.javaClass.simpleName)
         }
         return r.ok to r.output
+    }
+
+    /** حالة الاقتران زي ما الشات والأمر بيشوفوها. */
+    private fun pairingState(): String = try {
+        if (settings?.pairing() == true) "مقرون" else "مش مقرون"
+    } catch (t: Throwable) {
+        "مش معروف"
+    }
+
+    /** الرد من البوت ولا من موديل التطبيق؟ */
+    private fun replySource(): String = try {
+        settings?.replySource() ?: "مش معروف"
+    } catch (t: Throwable) {
+        "مش معروف"
     }
 
     private fun post(id: Long, ok: Boolean, output: String): Boolean {
