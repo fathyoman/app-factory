@@ -17,6 +17,9 @@ object AgentFactorySkills {
                 is AgentFactoryCore.Result.Error -> false to (r.message + " [" + r.code + "]")
             }
         },
+        tool("agent_tools", "اعرض الأدوات الآمنة المتاحة لمصنع الوكلاء ومعرّفاتها التي تستخدم في إنشاء الوكيل.", emptyMap()) { _ ->
+            true to factory.allowedTools().joinToString("\\n")
+        },
         tool("agent_list", "اعرض الوكلاء المحفوظين وحالتهم وتخصصهم.", emptyMap()) { _ ->
             val all = factory.agents()
             if (all.isEmpty()) true to "لسه مفيش وكلاء محفوظين."
@@ -32,7 +35,7 @@ object AgentFactorySkills {
         },
         tool("agent_run", "شغّل وكيلًا في الخلفية لهدف محدد. الوسائط: agent_id, goal, request_key اختياري فريد لإعادة المحاولة بأمان, max_steps اختياري. يرجع رقم التشغيل؛ التنفيذ لا يُعتبر ناجحًا إلا بعد التقرير النهائي.", mapOf("agent_id" to "رقم الوكيل", "goal" to "المهمة")) { a ->
             val id = a["agent_id"]?.toLongOrNull() ?: return@tool false to "رقم الوكيل غير صحيح."
-            val key = a["request_key"]?.trim().takeUnless { it.isNullOrEmpty() } ?: ("manual-" + now() + "-" + id)
+            val key = a["request_key"]?.trim().takeUnless { it.isNullOrEmpty() } ?: ("manual-" + java.util.UUID.randomUUID().toString())
             val budget = a["max_steps"]?.toIntOrNull() ?: AgentFactoryCore.DEFAULT_STEPS
             when (val r = factory.enqueue(id, key, a["goal"].orEmpty(), budget)) {
                 is AgentFactoryCore.Result.Error -> false to r.message
