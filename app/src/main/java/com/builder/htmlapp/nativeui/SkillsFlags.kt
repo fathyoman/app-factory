@@ -14,8 +14,8 @@ data class CustomSkill(val id: String, val name: String, val text: String)
 object SkillsFlags {
 
     /**
-     * الافتراضي: نفس قايمة `SKSTART` في `ai-agent/index.html` بالحرف. دي بذرة الصفحة نفسها،
-     * مش تخمين — ولو اتغيّرت هناك، دي لازم تتغيّر معاها.
+     * الافتراضي: نفس قايمة بداية المهارات اللي في موديول الوكيل بتاع الواجهة القديمة، بالحرف.
+     * دي بذرة الصفحة نفسها، مش تخمين — ولو اتغيّرت هناك، دي لازم تتغيّر معاها.
      */
     val SEED: List<String> = listOf(
         "masry", "translator", "reader", "research", "planner", "writenote2", "rememberpref",
