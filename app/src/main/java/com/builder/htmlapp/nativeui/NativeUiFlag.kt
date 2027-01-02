@@ -5,8 +5,9 @@ import android.content.Context
 /**
  * مفتاح الواجهة الأصلية.
  *
- * مقفول افتراضيًا بقصد: طول ما هو مقفول، التطبيق بيفتح الصفحة زي ما هي حرفيًا، ومفيش أي مسار
- * جديد بيتنفّذ. اللي بيغيّره بيغيّره بنداء صريح، مش بتخمين.
+ * **مفتوح افتراضيًا** من ٢ يناير: الشل بقى هو الواجهة اللي بتفتح من أيقونة نوفا، لأن الشاشات
+ * اللي كان ناقصة بقت كلها كوتلن (المكتبة، المخ، الذاكرة، المهارات). الصفحة لسه موجودة وبتفتح
+ * من زرار «الواجهة القديمة» جوه الشل، ومن السويتش ده لو حد قفله — فمفيش حاجة اتشالت.
  */
 object NativeUiFlag {
     const val PREFS = "nova_native_ui"
@@ -17,9 +18,10 @@ object NativeUiFlag {
 
     @JvmStatic
     fun chatEnabled(ctx: Context): Boolean = try {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CHAT, false)
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CHAT, true)
     } catch (_: Throwable) {
-        false
+        /* لو التخزين نفسه بايظ، الشل هو الأمان: هو مش محتاج التخزين ده عشان يقوم. */
+        true
     }
 
     /** النطق شغال افتراضيًا: الصوت هو اللي فا طلبه من الأول، والمفتاح ده لللي مش عايزه. */

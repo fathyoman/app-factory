@@ -47,6 +47,13 @@ class ChatExtrasTest {
     }
 
     @Test
+    fun theHandoffNotePointsAtTheOnlyWayLeft() {
+        val n = ChatExtras.handoffNote()
+        assertTrue(n.contains("الواجهة القديمة"))
+        assertTrue(n.contains("الافتراضي"))
+    }
+
+    @Test
     fun seeWithMeSaysWhyItCannotStart() {
         assertTrue(ChatExtras.seeNeedsAccessibility().contains("إمكانية الوصول"))
         assertNotEquals(ChatExtras.seeStarted(), ChatExtras.seeStopped())

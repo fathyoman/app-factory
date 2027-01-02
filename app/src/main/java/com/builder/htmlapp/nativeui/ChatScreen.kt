@@ -93,6 +93,11 @@ class ChatScreen(
         store = try { SqliteMemoryStore(act) } catch (_: Throwable) { null }
         view = build()
         restoreHistory()
+        /* الشل بقى الافتراضي، فالصفحة مش هتفتح لوحدها — والنسخ بيحصل جواها. سطر واحد مرة كل
+           تشغيل لحد ما يتم، وبعدها ما بيظهرش تاني. */
+        if (!SkillsStore(act).imported()) {
+            addBubble(ChatExtras.handoffNote(), mine = false, failed = false)
+        }
         refreshPersona()
         refreshStatus()
         /* تقرير المهمة على الشاشة بيوصل هنا: الحلقة بتشتغل في الخلفية، والتقرير بيتحط في الشات. */
