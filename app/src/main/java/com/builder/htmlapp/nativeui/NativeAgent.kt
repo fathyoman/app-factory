@@ -27,8 +27,12 @@ object NativeAgent {
 
     const val TAG = "NOVA_TOOLS"
 
-    /** سقف خطوات صغير بقصد: كل خطوة نداء موديل كامل على موبايل. */
-    const val MAX_STEPS = 3
+    /**
+     * سقف محافظ لطلبات الأدوات داخل الشات: خمس دورات كحد أقصى.
+     * كل دورة قد تستدعي الموديل المحلي كاملًا، لذلك لا نرفع السقف إلى أرقام كبيرة قبل قياس
+     * زمن الاستجابة والذاكرة على الهاتف الحقيقي. المهام الطويلة على الشاشة لها ScreenTask مستقل.
+     */
+    const val MAX_STEPS = 5
 
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread(r, "nova-native-agent").apply { isDaemon = true }

@@ -125,7 +125,8 @@ object ScreenTask {
         goal: String,
         host: Host,
         plan: (seen: String, history: List<String>) -> String,
-        cancelled: () -> Boolean = { false }
+        cancelled: () -> Boolean = { false },
+        onProgress: (Line) -> Unit = {}
     ): Outcome {
         val t0 = host.now()
         val lines = ArrayList<Line>()
@@ -191,7 +192,9 @@ object ScreenTask {
                 Step.Back -> "رجوع"
                 else -> "?"
             }
-            lines.add(Line(steps, firstLine(seen), did, verified))
+            val line = Line(steps, firstLine(seen), did, verified)
+            lines.add(line)
+            try { onProgress(line) } catch (_: Throwable) { /* persistence must not break screen execution */ }
             history.add(did + " → " + verified)
             if (ok) failures = 0 else {
                 failures++
