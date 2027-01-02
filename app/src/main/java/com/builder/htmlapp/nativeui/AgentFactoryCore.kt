@@ -79,6 +79,8 @@ class AgentFactoryCore(
         return Result.Ok(agent)
     }
 
+    fun allowedTools(): List<String> = allowedToolIds.sorted()
+
     fun agent(id: Long): Agent? = if (id <= 0L) null else store.read("agents", id)?.toAgent()
 
     fun agents(includePaused: Boolean = true): List<Agent> =
