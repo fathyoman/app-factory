@@ -30,7 +30,7 @@ class AgentFleetRuntime(
     }
 
     companion object {
-        const val DEFAULT_CONCURRENCY = 2
+        const val DEFAULT_CONCURRENCY = 1
         const val MAX_CONCURRENCY = 4
     }
 
